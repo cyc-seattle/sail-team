@@ -13,9 +13,6 @@ import {
 import { canRead, canSeeTeams, readableFields, type Permissions } from "./access.ts";
 import { appDirectus } from "./app.ts";
 
-// Platform's published schema types don't have program groups, race teams, or crew_terms.race_team_id yet
-// (cyc-seattle/platform#404), so these read by path into the app's own row types.
-
 const client = () => appDirectus().client;
 
 // Everyone stays on a team for 12 months after its last offering ends (platform's TEAM_MONTHS).

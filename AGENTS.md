@@ -144,8 +144,7 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   race team, or can't be read, is top-level (`src/model/teams.ts`). A program is on a team when its
   `program_group_id` is the team's group. `/teams` lists the top-level teams, each with its pods, and
   `/teams/<group id>` is a team's Overview: its Google Group, its pods, who holds a position on it today
-  (`crew_terms.race_team_id`), and the offerings of its programs and its pods' that haven't ended. Until platform
-  publishes these tables' types, they're read by path into the app's own types.
+  (`crew_terms.race_team_id`), and the offerings of its programs and its pods' that haven't ended.
 - `src/directus/roster.ts` reads the rosters. A roster is a top-level race team's, and its divisions are its pods, or,
   for a team with none, its programs. It reads each program's current or most recent offering, its confirmed
   registrations, the sailors' guardians, their names and schools, and the email and phone Directus lets the person
