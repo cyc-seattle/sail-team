@@ -14,7 +14,8 @@ each person can see and change. The app adds no security of its own.
 The app serves all of `cycsail.team`, which isthmia's portal had until #1, and puts its built files under `/_app`
 (`vite.config.ts`). The home page (`/`) lists announcements, newest first, and `/links` the other sites the team
 uses, both from Directus, so adding one needs no deploy. `/rosters`, where the roster was while the portal had its
-own, sends old links to `/roster`, and `/welcome`, where the portal's sign-in pages sent people, sends them to `/`.
+own, and `/roster`, where it was until each race team had its own, send old links to the person's own team's roster,
+and `/welcome`, where the portal's sign-in pages sent people, sends them to `/`.
 
 ## Tasks
 
@@ -22,7 +23,8 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
 
 - `mise run ci`: `check`, then `test`
 - `mise run check`: build, typecheck, Prettier check, ESLint
-- `mise run dev`: serve the app locally, with made-up data from `src/mocks/` in place of Directus
+- `mise run dev`: serve the app locally, with made-up data from `src/mocks/` in place of Directus, signed in as a
+  planner who is also a parent on a team, or, after `?as=team` or `?as=community`, as a parent on a team or on none
 - `mise run storybook`: serve Storybook, the catalog of every component. Each push to `main` publishes it to
   [cyc-seattle.github.io/sail-team](https://cyc-seattle.github.io/sail-team/) (`.github/workflows/storybook.yml`).
 - `mise run build-storybook`: build Storybook into `storybook-static/`
@@ -52,6 +54,8 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   Planning Page that lists every Financial Plan, and a Financial Plan's reports, each on a Report Page with its Report
   Nav: Overview, Calendar (Plan Calendar), Assumptions (Rates Report, with Storage), one Program Area Report for each
   area, and Non-program, with Fundraising and Capital ([#63](https://github.com/cyc-seattle/sail-team/issues/63)).
+  `src/components/teams/` holds Teams: the Teams List, and a race team's Team Page, with its Overview and its Roster
+  (`src/components/roster/`).
   `src/components/home/` holds the home page's Announcement List, and `src/components/links/` the Links page's Link
   List. `src/components/household/` holds the household page's
   Share Contact, Member Card, School Field, and Household View, and `src/components/phone-field.tsx` the Phone Field. `src/components/shell/` holds the App Shell around every
@@ -111,13 +115,14 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   (`disposed_on`), and Bring back clears it. An asset and its boat details are written in one request, so they never
   disagree. Boat rates belong to each plan, on its Assumptions, not here. Anyone who reads `assets` sees Inventory.
 - `src/directus/catalog.ts` reads the catalog for `/catalog`, read only, for anyone who reads `accounts`: Programs
-  (each product under its program area, with the revenue account it's booked to, and a program's team, color, and
-  Google Group), Offerings (`catalog_offerings`, under their program), Accounts (the chart of accounts by type, and
+  (each product under its program area, with the revenue account it's booked to, and a program's color, its program
+  group, whether that's a race team, and the race team's Google Group), Offerings (`catalog_offerings`, under their program), Accounts (the chart of accounts by type, and
   where each cost the planning engine works out is booked, `organization_cost_accounts`), and Qualifications, each with
   the others it also meets. It reads only the tables the person can read.
 - `src/directus/crew.ts` reads and writes Crew ([cyc-seattle/platform#263](https://github.com/cyc-seattle/platform/issues/263)):
   `crew_members`, each someone already in People; `crew_positions`, each with the qualifications it needs;
-  `crew_terms`, one crew member in one position, maybe in a program or program area, from a day to a day; and
+  `crew_terms`, one crew member in one position, maybe on a race team (`race_team_id`) or in a program area, from a day
+  to a day; and
   `crew_qualifications`, each earned on a day and maybe expiring on one. The app never says "term", which already
   means the part of the year an offering runs in: a crew member holds a position. `/crew` lists everyone by name, with
   their current positions and what they're missing or must renew in the next 90 days (`src/model/crew.ts`), its
@@ -133,16 +138,22 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   `src/directus/links.ts` reads `links`, which a Link Writer keeps in order (`sort`). Platform's hook fills each one's
   preview from the site (`preview_description`, `preview_image`), and the page's content security policy lets images
   load from any https site for it.
-- `src/directus/roster.ts` reads the team rosters. A team is a program area, such as Doublehanded, and its programs
-  marked as a team, such as J-Pod and K-Pod, are its divisions; a program that isn't a team has no roster. It reads
-  each division's current or most recent offering, its confirmed registrations, the sailors' guardians, their names
-  and schools, the email and phone Directus lets the person see, and each division's Google Group. Directus's rules
-  decide who appears, so the page filters only on ids, statuses, and dates, which platform's query guard allows, and
-  joins the rest in the browser (`src/model/roster.ts`). `/roster` shows one team at a time, opening on the person's
-  own: a table on a laptop and a card each on a phone, narrowed to one of its divisions or a school, with a search by
-  sailor's or guardian's name that looks across every team. All of it is kept in the address. `/roster/<area id>`,
-  where each team had its own page, sends people to `/roster?team=<area id>`. Only households on a team and Crew see
-  them (`canSeeRosters`).
+- `src/directus/teams.ts` reads the race teams ([cyc-seattle/platform#404](https://github.com/cyc-seattle/platform/issues/404)):
+  a race team is a program group (`program_groups`) with a `race_teams` row, and the groups form a tree, such as
+  Junior Race Teams > Doublehanded Race Team > J-Pod. A race team inside another is a pod; one whose parent isn't a
+  race team, or can't be read, is top-level (`src/model/teams.ts`). A program is on a team when its
+  `program_group_id` is the team's group. `/teams` lists the top-level teams, each with its pods, and
+  `/teams/<group id>` is a team's Overview: its Google Group, its pods, who holds a position on it today
+  (`crew_terms.race_team_id`), and the offerings of its programs and its pods' that haven't ended.
+- `src/directus/roster.ts` reads the rosters. A roster is a top-level race team's, and its divisions are its pods, or,
+  for a team with none, its programs. It reads each program's current or most recent offering, its confirmed
+  registrations, the sailors' guardians, their names and schools, and the email and phone Directus lets the person
+  see. Directus's rules decide who appears, so the page filters only on ids, statuses, and dates, which platform's
+  query guard allows, and joins the rest in the browser (`src/model/roster.ts`). `/teams/<group id>/roster` is a
+  team's Roster: a table on a laptop and a card each on a phone, narrowed to one of its divisions or a school, with a
+  search by sailor's or guardian's name that looks across every team. All of it is kept in the address. A pod's
+  roster is its team's, narrowed to the pod. `/roster` opens the person's own team's roster, or the first they can
+  see. Only households on a team and Crew, Staff, and Admin see Teams (`canSeeTeams`, from `race_teams`).
 - `src/directus/household.ts` reads the signed-in person's household: the people Clubspot links through a shared
   sailor, which platform's sync groups (`people.household_id`). It finds their own record by
   `id = $CURRENT_USER.person_id`, the person their login is linked to (a person can have several logins), then their household with its `members`, since the query guard refuses a Team
@@ -163,7 +174,7 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   time. Every other journey gives its visitor a password and signs in to Directus directly, three scenarios at a
   time. A plans scenario also makes a made-up organization (`test/features/club.ts`): its accounts, a program area and
   product, and Financial Plans, each holding an Operations Plan and an area's plan with its program's settings and
-  blocks, frozen the way a Plan Admin freezes them, so platform works out their results. A rosters scenario makes a team, its divisions, and
+  blocks, frozen the way a Plan Admin freezes them, so platform works out their results. A teams scenario makes a race team, its pods and programs, its crew, and
   households (`test/features/squad.ts`), with the Clubspot rows
   clubspot-sync would read them from, and waits for platform's hook to move a parent on a team to the Team role. The CI stack's `backend:frozenPlansDeletable` lets its admin delete them afterwards; prod refuses it.
   Everything is deleted when the scenario ends, and a later run on the same stack deletes what an earlier one left.

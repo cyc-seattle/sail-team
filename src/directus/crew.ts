@@ -30,7 +30,7 @@ const termFields = [
   "id",
   "crew_member_id",
   "position_id",
-  "program_id",
+  "race_team_id",
   "program_area_id",
   "starts_on",
   "ends_on",
@@ -49,6 +49,20 @@ type PositionRow = Omit<CrewPosition, "qualification_ids" | "links"> & { qualifi
 const readIf = <T>(permissions: Permissions | undefined, table: string, fields: string[]) =>
   canRead(permissions, table) ? readAll<T>(table, undefined, fields) : Promise.resolve([] as T[]);
 
+/** Every race team, by its race_teams id, named by its program group, which a term on it names. */
+async function readTeams(permissions: Permissions | undefined): Promise<Named[]> {
+  const named = canRead(permissions, "program_groups");
+  const rows = await readIf<{ id: string; program_group_id: string | { name: string } | null }>(
+    permissions,
+    "race_teams",
+    ["id", named ? "program_group_id.name" : "program_group_id"],
+  );
+  return rows.map((t) => ({
+    id: t.id,
+    name: t.program_group_id && typeof t.program_group_id === "object" ? t.program_group_id.name : "Race team",
+  }));
+}
+
 /** Whether someone may open Crew: Crew Readers and Writers, who read qualifications held. */
 export const canSeeCrew = (permissions: Permissions | undefined) => canRead(permissions, "crew_qualifications");
 
@@ -58,42 +72,40 @@ export const canSeePay = (permissions: Permissions | undefined) =>
 
 /**
  * Everyone on Crew with their person's name and email, every position with what it needs, every term, with its pay
- * only for those who read it, every qualification held, and the catalog's qualifications, programs, program areas, and
+ * only for those who read it, every qualification held, and the catalog's qualifications, race teams, program areas, and
  * staff levels to name them by.
  */
 export const crewQuery = (permissions: Permissions | undefined) =>
   queryOptions({
     queryKey: ["crew"],
     queryFn: async (): Promise<CrewData> => {
-      const [members, positions, terms, held, qualifications, covers, programs, areas, staffLevels] = await Promise.all(
-        [
-          readAll<MemberRow>("crew_members", undefined, memberFields),
-          readAll<PositionRow>("crew_positions", undefined, [
-            "id",
-            "name",
-            "description",
-            "qualifications.id",
-            "qualifications.qualification_id",
-          ]),
-          readAll<CrewTerm>("crew_terms", undefined, readableFields(permissions, "crew_terms", termFields)),
-          readAll<HeldQualification>("crew_qualifications", undefined, [
-            "id",
-            "crew_member_id",
-            "qualification_id",
-            "earned_on",
-            "expires_on",
-            "note",
-          ]),
-          readIf<Named>(permissions, "qualifications", ["id", "name"]),
-          readIf<{ qualification_id: string; covers_id: string }>(permissions, "qualification_covers", [
-            "qualification_id",
-            "covers_id",
-          ]),
-          readIf<Named>(permissions, "programs", ["id", "name"]),
-          readIf<Named>(permissions, "program_areas", ["id", "name"]),
-          readIf<StaffLevel>(permissions, "staff_levels", ["id", "name", "archived_at"]),
-        ],
-      );
+      const [members, positions, terms, held, qualifications, covers, teams, areas, staffLevels] = await Promise.all([
+        readAll<MemberRow>("crew_members", undefined, memberFields),
+        readAll<PositionRow>("crew_positions", undefined, [
+          "id",
+          "name",
+          "description",
+          "qualifications.id",
+          "qualifications.qualification_id",
+        ]),
+        readAll<CrewTerm>("crew_terms", undefined, readableFields(permissions, "crew_terms", termFields)),
+        readAll<HeldQualification>("crew_qualifications", undefined, [
+          "id",
+          "crew_member_id",
+          "qualification_id",
+          "earned_on",
+          "expires_on",
+          "note",
+        ]),
+        readIf<Named>(permissions, "qualifications", ["id", "name"]),
+        readIf<{ qualification_id: string; covers_id: string }>(permissions, "qualification_covers", [
+          "qualification_id",
+          "covers_id",
+        ]),
+        readTeams(permissions),
+        readIf<Named>(permissions, "program_areas", ["id", "name"]),
+        readIf<StaffLevel>(permissions, "staff_levels", ["id", "name", "archived_at"]),
+      ]);
       const byName = (a: Named, b: Named) => a.name.localeCompare(b.name);
       return {
         members: members.map(({ person_id, ...m }) => ({ ...m, person: person_id })),
@@ -108,7 +120,7 @@ export const crewQuery = (permissions: Permissions | undefined) =>
           ...q,
           covers: covers.filter((c) => c.qualification_id === q.id).map((c) => c.covers_id),
         })),
-        programs: programs.sort(byName),
+        teams: teams.sort(byName),
         areas: areas.sort(byName),
         staffLevels: staffLevels.sort(byName),
       };

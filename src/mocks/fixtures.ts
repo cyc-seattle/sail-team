@@ -10,6 +10,10 @@ export const planner: Me = {
   role: { name: "Crew" },
 };
 
+/** A parent on a team, and one on none, for `mise run dev` as `?as=team` and `?as=community` (src/mocks/browser.ts). */
+export const teamParent: Me = { ...planner, role: { name: "Team" } };
+export const communityParent: Me = { ...planner, role: { name: "Community" } };
+
 const none = { access: "none" } as const;
 const read = (access: "partial" | "full", fields = ["*"]) => ({
   create: none,
@@ -45,14 +49,19 @@ export const parentPermissions: Permissions = {
 };
 
 /**
- * A household on a team, as Team's rules give it: names, sailors' schools, the email and phone of adults who share, and
- * each team's program area and Google Group.
+ * A household on a team, as Team's rules give it: names, sailors' schools, the email and phone of adults who share, the
+ * race teams with their Google Groups, and who holds a position on each today.
  */
 export const teamPermissions: Permissions = {
   ...parentPermissions,
-  programs: read("partial", ["id", "name", "team", "product_id", "google_group_id"]),
+  programs: read("partial", ["id", "name", "product_id", "program_group_id"]),
   products: read("partial", ["id", "name", "program_area_id"]),
+  program_groups: read("partial", ["id", "name", "kind", "parent_id", "sort", "archived_at", "race_teams"]),
+  race_teams: read("full", ["id", "program_group_id", "google_group_id"]),
   google_groups: read("partial", ["id", "name", "email"]),
+  crew_terms: read("partial", ["id", "crew_member_id", "position_id", "race_team_id", "starts_on", "ends_on"]),
+  crew_members: read("partial", ["id", "person_id"]),
+  crew_positions: read("full", ["id", "name"]),
 };
 
 /** A Plan Writer, who can start Financial Plans, change them, and delete drafts. */
@@ -63,7 +72,7 @@ const write = () => ({
   delete: { access: "full" as const },
 });
 
-/** A planner who is also a parent on a team, so `mise run dev` shows both Planning and Rosters. */
+/** A planner who is also a parent on a team, so `mise run dev` shows both Planning and Teams. */
 export const plannerPermissions: Permissions = {
   ...teamPermissions,
   plans: read("full"),
@@ -76,6 +85,8 @@ export const plannerPermissions: Permissions = {
   program_areas: read("full"),
   products: read("full"),
   programs: read("full"),
+  program_groups: read("full"),
+  race_teams: read("full"),
   google_groups: read("full"),
   // A Catalog Writer for offerings too, so `mise run dev` shows the sync from plan.
   offerings: write(),
@@ -106,7 +117,7 @@ export const crewReaderPermissions: Permissions = {
     "id",
     "crew_member_id",
     "position_id",
-    "program_id",
+    "race_team_id",
     "program_area_id",
     "starts_on",
     "ends_on",
@@ -117,6 +128,8 @@ export const crewReaderPermissions: Permissions = {
   people: read("full", ["id", "first_name", "last_name", "email"]),
   programs: read("full", ["id", "name"]),
   program_areas: read("full", ["id", "name"]),
+  program_groups: read("full", ["id", "name"]),
+  race_teams: read("full", ["id", "program_group_id"]),
   qualifications: read("full"),
   qualification_covers: read("full"),
   staff_levels: read("full", ["id", "name", "archived_at"]),

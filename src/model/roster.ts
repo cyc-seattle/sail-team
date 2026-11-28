@@ -1,21 +1,19 @@
+import type { GoogleGroup, RaceTeam } from "./teams.ts";
+import { withPods } from "./teams.ts";
+
 // What the team rosters show, worked out from the rows Directus lets the signed-in person read. Directus decides who
 // they see and whose email and phone come back; this only arranges it.
 
-export interface GoogleGroup {
-  email: string;
-  name: string | null;
-}
+export type { GoogleGroup } from "./teams.ts";
 
+/** A program on a race team, in its program group. */
 export interface ProgramRow {
   id: string;
   /** The product it's a program of, which its offerings belong to. */
   productId: string;
   name: string;
-  /** Null when the person can't read whether a program is a team. */
-  team?: boolean | null;
-  /** The program area it's in, which the rosters treat as its team. Null when unknown or unreadable. */
-  area?: { id: string; name: string } | null;
-  group?: GoogleGroup | null;
+  /** Its program group, by id. */
+  groupId: string | null;
 }
 export interface OfferingRow {
   id: string;
@@ -61,20 +59,19 @@ export interface RosterSailor extends RosterPerson {
   guardians: RosterPerson[];
 }
 
-/** One team program, such as J-Pod, in its current or most recent offering. */
+/** A part of a team's roster: one of its pods, such as J-Pod, or, for a team with none, one of its programs. */
 export interface Division {
   id: string;
   name: string;
   group: GoogleGroup | null;
-  startsOn: string | null;
-  endsOn: string | null;
   sailors: RosterSailor[];
 }
 
-/** A program area's team programs, such as Doublehanded's J-Pod, K-Pod, and L-Pod. */
+/** A top-level race team's roster, such as Doublehanded Race Team's, with its pods or programs as its divisions. */
 export interface TeamRoster {
   id: string;
   name: string;
+  group: GoogleGroup | null;
   divisions: Division[];
 }
 /** Today in Seattle, as `YYYY-MM-DD`, which compares with an offering's dates as text. */
@@ -129,17 +126,18 @@ function rosterPerson(id: string, people: Map<string, PersonRow>): RosterPerson 
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
 
 /**
- * Each program area's teams, by area name, each team program a division of it with its confirmed sailors by name. A
- * program that isn't a team has no roster. A team whose area the person can't read stands on its own.
+ * Each top-level race team's roster, in the teams' order. Its divisions are its pods, each with the programs of the pod
+ * and the pods inside it, and any program in the team's own group. Each division lists its confirmed sailors by name,
+ * from each program's current or most recent offering. A division with no one in it is left out.
  */
 export function buildTeams(rows: {
+  teams: RaceTeam[];
   programs: ProgramRow[];
   offerings: OfferingRow[];
   registrations: RegistrationRow[];
   contacts: ContactRow[];
   people: PersonRow[];
 }): TeamRoster[] {
-  const programs = new Map(rows.programs.map((p) => [p.productId, p]));
   const people = new Map(rows.people.map((p) => [p.id, p]));
   const guardiansOf = new Map<string, string[]>();
   for (const link of rows.contacts) {
@@ -147,39 +145,43 @@ export function buildTeams(rows: {
       guardiansOf.set(link.subject_id, [...new Set([...(guardiansOf.get(link.subject_id) ?? []), link.contact_id])]);
     }
   }
-  const teams = new Map<string, TeamRoster>();
-  for (const offering of rows.offerings) {
-    const program = programs.get(offering.product_id);
-    if (program?.team !== true) {
-      continue;
-    }
-    const sailorIds = new Set(
+  const sailorsIn = (programs: ProgramRow[]): RosterSailor[] => {
+    const products = new Set(programs.map((p) => p.productId));
+    const offerings = new Set(rows.offerings.filter((o) => products.has(o.product_id)).map((o) => o.id));
+    const ids = new Set(
       rows.registrations
-        .filter((r) => r.offering_id === offering.id && r.status === "confirmed")
+        .filter((r) => offerings.has(r.offering_id) && r.status === "confirmed")
         .map((r) => r.person_id),
     );
-    if (sailorIds.size === 0) {
-      continue;
-    }
-    const area = program.area ?? { id: program.id, name: program.name };
-    const team = teams.get(area.id) ?? { id: area.id, name: area.name, divisions: [] };
-    teams.set(area.id, team);
-    team.divisions.push({
-      id: program.id,
-      name: program.name,
-      group: program.group ?? null,
-      startsOn: offering.starts_on,
-      endsOn: offering.ends_on,
-      sailors: [...sailorIds]
-        .map((id) => ({
-          ...rosterPerson(id, people),
-          school: people.get(id)?.school_id?.name || people.get(id)?.school || null,
-          guardians: (guardiansOf.get(id) ?? []).map((guardian) => rosterPerson(guardian, people)).sort(byName),
-        }))
-        .sort(byName),
-    });
-  }
-  return [...teams.values()].map((team) => ({ ...team, divisions: team.divisions.sort(byName) })).sort(byName);
+    return [...ids]
+      .map((id) => ({
+        ...rosterPerson(id, people),
+        school: people.get(id)?.school_id?.name || people.get(id)?.school || null,
+        guardians: (guardiansOf.get(id) ?? []).map((guardian) => rosterPerson(guardian, people)).sort(byName),
+      }))
+      .sort(byName);
+  };
+  const programsIn = (groups: RaceTeam[]) => {
+    const ids = new Set(groups.map((g) => g.id));
+    return rows.programs.filter((p) => ids.has(p.groupId ?? ""));
+  };
+  return rows.teams.map((team) => {
+    const pods: Division[] = team.pods.map((pod) => ({
+      id: pod.id,
+      name: pod.name,
+      group: pod.group,
+      sailors: sailorsIn(programsIn(withPods(pod))),
+    }));
+    const own: Division[] = programsIn([team])
+      .map((program) => ({ id: program.id, name: program.name, group: null, sailors: sailorsIn([program]) }))
+      .sort(byName);
+    return {
+      id: team.id,
+      name: team.name,
+      group: team.group,
+      divisions: [...pods, ...own].filter((d) => d.sailors.length > 0),
+    };
+  });
 }
 
 /** Whether `personId` is a sailor or a sailor's guardian on `team`. */

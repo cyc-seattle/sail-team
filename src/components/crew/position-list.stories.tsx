@@ -25,7 +25,7 @@ type Story = StoryObj<typeof meta>;
 export const ByName: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByRole("row", { name: /^Parent Coordinator/ })).toHaveTextContent(
-      "Casey Nguyen (J-Pod)Priya Patel (Opti Race Team)",
+      "Casey Nguyen (Doublehanded Race Team)Pat Doe (J-Pod)Priya Patel (Opti Race Team)",
     );
     await expect(canvas.getByRole("row", { name: /^Director 2A/ })).toHaveTextContent("No one");
   },

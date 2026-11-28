@@ -17,7 +17,7 @@ const screen: { size: keyof typeof sizes } = { size: "laptop" };
 const headings: Record<string, string> = {
   Home: "Sail Team",
   Planning: "Planning",
-  Rosters: "Rosters",
+  Teams: "Teams",
   Household: "Household",
   Links: "Links",
 };
@@ -123,7 +123,7 @@ Then("the menu doesn't offer Planning", async ({ page }) => {
     );
     await page.getByRole("button", { name: "More" }).click();
   }
-  await expect(page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Rosters" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Teams" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Planning" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   // The next step reopens More only if it's shut, so wait out its closing.

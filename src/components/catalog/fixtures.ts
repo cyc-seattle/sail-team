@@ -9,10 +9,14 @@ export const catalog: Catalog = {
   areas: tables["program_areas"] as unknown as Catalog["areas"],
   products: catalogTables["products"]!.map((p) => ({
     ...(p as unknown as Catalog["products"][number]),
-    programs: (p["programs"] as Row[]).map(({ google_group_id, ...program }) => ({
-      ...(program as unknown as Catalog["products"][number]["programs"][number]),
-      google_group: google_group_id as { name: string; email: string } | null,
-    })),
+    programs: (p["programs"] as Row[]).map(({ program_group_id, ...program }) => {
+      const group = program_group_id as { name: string; race_teams: Row[] } | null;
+      const google = group?.race_teams[0]?.["google_group_id"] as { name: string; email: string } | null | undefined;
+      return {
+        ...(program as unknown as Catalog["products"][number]["programs"][number]),
+        group: group && { name: group.name, raceTeam: group.race_teams.length > 0, googleGroup: google ?? null },
+      };
+    }),
   })),
   offerings: catalogTables["offerings"] as unknown as Catalog["offerings"],
   accounts: catalogTables["accounts"] as unknown as Catalog["accounts"],

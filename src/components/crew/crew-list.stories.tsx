@@ -18,7 +18,7 @@ const meta = {
   decorators: [withRouter("/crew", ["/crew", "/crew/$memberId"])],
   args: {
     rows: crewRows(crew, day),
-    programs: crew.programs,
+    teams: crew.teams,
     areas: crew.areas,
     qualifications: crew.qualifications,
     filters: {},
@@ -79,16 +79,16 @@ export const Past: Story = {
 export const OnlyMissingOrExpiring: Story = {
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByRole("switch", { name: "Show only missing or expiring" }));
-    await expect(names()).toEqual(["Casey Nguyen", "Jordan Lee", "Priya Patel"]);
+    await expect(names()).toEqual(["Casey Nguyen", "Jordan Lee", "Pat Doe", "Priya Patel"]);
   },
 };
 
-/** In narrows to one program or program area. */
-export const InAProgram: Story = {
+/** In narrows to one race team or program area. */
+export const InATeam: Story = {
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByRole("combobox", { name: "In" }));
     await userEvent.click(await screen.findByRole("option", { name: "J-Pod" }));
-    await waitFor(() => expect(names()).toEqual(["Casey Nguyen"]));
+    await waitFor(() => expect(names()).toEqual(["Pat Doe"]));
     // The menu's focus guards linger until it's gone.
     await waitFor(() => expect(document.querySelector("[data-base-ui-focus-guard]")).toBeNull());
   },

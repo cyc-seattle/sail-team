@@ -16,6 +16,9 @@ describe("the router", () => {
     ["/", "/"],
     ["/plans", "/plans/"],
     ["/roster", "/roster/"],
+    ["/teams", "/teams/"],
+    ["/teams/abc", "/teams/$teamId/"],
+    ["/teams/abc/roster", "/teams/$teamId/roster"],
     ["/plans/financial/abc", "/plans/financial/$setId/"],
     ["/plans/financial/abc/def", "/plans/financial/$setId/$planId"],
     ["/roster/abc", "/roster/$teamId"],
@@ -26,24 +29,17 @@ describe("the router", () => {
   });
 
   // router.load() doesn't follow a redirect outside a browser, so this calls the route's beforeLoad itself.
-  it("sends /rosters, where the page used to be, to /roster", () => {
+  it.each([
+    ["/rosters, where the page used to be,", rostersRoute],
+    ["a program area team's old page", teamRoute],
+  ])("sends %s to /roster, which opens the person's own team's roster, keeping the search", (_, route) => {
     let thrown: unknown;
     try {
-      (rostersRoute.options.beforeLoad as () => void)();
+      (route.options.beforeLoad as (ctx: { search: object }) => void)({ search: { q: "kai" } });
     } catch (error) {
       thrown = error;
     }
-    expect(isRedirect(thrown) && thrown.options.to).toBe("/roster");
-  });
-
-  it("sends a team's old page to the roster, narrowed to the team", () => {
-    let thrown: unknown;
-    try {
-      (teamRoute.options.beforeLoad as (ctx: { params: { teamId: string } }) => void)({ params: { teamId: "abc" } });
-    } catch (error) {
-      thrown = error;
-    }
-    expect(isRedirect(thrown) && thrown.options).toMatchObject({ to: "/roster", search: { team: "abc" } });
+    expect(isRedirect(thrown) && thrown.options).toMatchObject({ to: "/roster", search: { q: "kai" } });
   });
 
   it("sends a club plan's old address to its Financial Plan", () => {

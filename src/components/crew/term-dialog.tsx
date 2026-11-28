@@ -25,12 +25,12 @@ export const NOTE_LENGTH = 280;
 
 const text = (value: string) => value.trim() || null;
 
-/** A term's program or program area, as one choice: `program:<id>`, `area:<id>`, or none. */
+/** A term's race team or program area, as one choice: `team:<id>`, `area:<id>`, or none. */
 const placeOf = (t: CrewTerm | null) =>
-  t?.program_id ? `program:${t.program_id}` : t?.program_area_id ? `area:${t.program_area_id}` : NONE;
+  t?.race_team_id ? `team:${t.race_team_id}` : t?.program_area_id ? `area:${t.program_area_id}` : NONE;
 
 /**
- * A dialog that puts a crew member in a position, or changes one they hold: the position, the program or program area
+ * A dialog that puts a crew member in a position, or changes one they hold: the position, the race team or program area
  * it's in, if any, its first and last days, and, for a Crew Writer, its pay.
  */
 export function TermDialog({
@@ -45,7 +45,7 @@ export function TermDialog({
   onOpenChange: (open: boolean) => void;
   /** The term to change, or none to add one. */
   term: CrewTerm | null;
-  data: Pick<CrewData, "positions" | "programs" | "areas" | "staffLevels">;
+  data: Pick<CrewData, "positions" | "teams" | "areas" | "staffLevels">;
   /** Whether to show and send its pay. */
   pay: boolean;
   onSave: (input: TermInput) => Promise<void>;
@@ -67,7 +67,7 @@ function TermForm({
   onDone,
 }: {
   term: CrewTerm | null;
-  data: Pick<CrewData, "positions" | "programs" | "areas" | "staffLevels">;
+  data: Pick<CrewData, "positions" | "teams" | "areas" | "staffLevels">;
   pay: boolean;
   onSave: (input: TermInput) => Promise<void>;
   onDone: () => void;
@@ -89,7 +89,7 @@ function TermForm({
   const placeItems = [
     { value: NONE, label: "None" },
     ...data.areas.map((a) => ({ value: `area:${a.id}`, label: a.name })),
-    ...data.programs.map((p) => ({ value: `program:${p.id}`, label: p.name })),
+    ...data.teams.map((p) => ({ value: `team:${p.id}`, label: p.name })),
   ];
   // An archived staff level stays on the terms that have it, but isn't offered for others.
   const levels = data.staffLevels.filter((l) => !l.archived_at || l.id === term?.staff_level_id);
@@ -106,7 +106,7 @@ function TermForm({
             onSave({
               crew_member_id: term?.crew_member_id ?? "",
               position_id: positionId,
-              program_id: kind === "program" ? placeId! : null,
+              race_team_id: kind === "team" ? placeId! : null,
               program_area_id: kind === "area" ? placeId! : null,
               starts_on: startsOn || null,
               ends_on: endsOn || null,
@@ -163,9 +163,9 @@ function TermForm({
                   ))}
                 </SelectGroup>
                 <SelectGroup>
-                  <SelectLabel>Programs</SelectLabel>
-                  {data.programs.map((p) => (
-                    <SelectItem key={p.id} value={`program:${p.id}`}>
+                  <SelectLabel>Race teams</SelectLabel>
+                  {data.teams.map((p) => (
+                    <SelectItem key={p.id} value={`team:${p.id}`}>
                       {p.name}
                     </SelectItem>
                   ))}

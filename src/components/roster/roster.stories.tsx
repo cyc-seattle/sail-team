@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, fn, waitFor, within } from "storybook/test";
 import type { RosterFilters } from "@/model/roster";
-import { doublehanded, singlehanded } from "./fixtures";
+import { doublehanded, opti } from "./fixtures";
 import { Roster, type RosterProps } from "./roster";
 
 // The filters live in the page's address, so the stories hold them the same way the page does.
@@ -28,7 +28,8 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// Kai is on both of the team's pods, and shows once with both. A guardian who shares shows their email and phone.
+// Kai is on both of the team's pods, and shows once with both. A guardian who shares shows their email and phone. Its
+// pods' Google Groups show above.
 export const OneTeam: Story = {
   play: async ({ canvas }) => {
     const kai = await canvas.findAllByText("Kai Halyard");
@@ -78,24 +79,33 @@ export const BySchool: Story = {
   },
 };
 
-// One team at a time: picking a division under another team shows just it.
-export const SeveralTeams: Story = {
-  args: { teams: [doublehanded, singlehanded], filters: { team: "singlehanded" } },
+// Picking one of the team's divisions shows just it.
+export const ByDivision: Story = {
   play: async ({ args, canvas, canvasElement, userEvent }) => {
+    await userEvent.click(canvas.getByRole("combobox", { name: "Division" }));
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await body.findByRole("option", { name: "K-Pod" }));
+    await waitFor(() => expect(canvas.queryByText("Ada Bowline")).toBeNull());
+    await expect(canvas.getByText("Mia Cleat")).toBeVisible();
+    await expect(args.onFiltersChange).toHaveBeenLastCalledWith({ team: "doublehanded", division: "k-pod" });
+    // The menu's focus guards linger until it's gone.
+    await waitFor(() => expect(canvasElement.ownerDocument.querySelector("[data-base-ui-focus-guard]")).toBeNull());
+  },
+};
+
+// A team with one division has nothing to pick.
+export const OneDivision: Story = {
+  args: { teams: [doublehanded, opti], filters: { team: "opti" } },
+  play: async ({ canvas }) => {
     await expect(canvas.getByText("Ada Bowline")).toBeVisible();
     await expect(canvas.queryByText("Kai Halyard")).toBeNull();
-    await userEvent.click(canvas.getByRole("combobox", { name: "Team and division" }));
-    const body = within(canvasElement.ownerDocument.body);
-    await userEvent.click(await body.findByRole("option", { name: "J-Pod" }));
-    await waitFor(() => expect(canvas.getByText("Kai Halyard")).toBeVisible());
-    await expect(canvas.queryByText("Mia Cleat")).toBeNull();
-    await expect(args.onFiltersChange).toHaveBeenLastCalledWith({ team: "doublehanded", division: "j-pod" });
+    await expect(canvas.queryByRole("combobox", { name: "Division" })).toBeNull();
   },
 };
 
 // A search looks across every team, and says which team each match is on. Ada is on both.
 export const SearchEveryTeam: Story = {
-  args: { teams: [doublehanded, singlehanded], filters: { team: "singlehanded", q: "ada" } },
+  args: { teams: [doublehanded, opti], filters: { team: "opti", q: "ada" } },
   play: async ({ canvas }) => {
     await expect(canvas.getByText("Showing matches on every team.")).toBeVisible();
     await expect(canvas.getAllByText("Ada Bowline")).toHaveLength(2);
@@ -103,7 +113,7 @@ export const SearchEveryTeam: Story = {
     const roster = within(
       canvas.queryByRole("table", { name: "Roster" }) ?? canvas.getByRole("list", { name: "Roster" }),
     );
-    for (const team of ["Doublehanded", "Singlehanded"]) {
+    for (const team of ["Doublehanded Race Team", "Opti Race Team"]) {
       await expect(roster.getByText(new RegExp(`^${team}( ·|$)`))).toBeVisible();
     }
   },
@@ -118,4 +128,9 @@ export const NoMatch: Story = {
   },
 };
 
-export const NoTeams: Story = { args: { teams: [] } };
+export const NoSailors: Story = {
+  args: { teams: [{ ...opti, divisions: [] }], filters: { team: "opti" } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText("No sailors on this team yet.")).toBeVisible();
+  },
+};

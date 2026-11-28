@@ -32,7 +32,10 @@ export const crew: CrewData = {
       (c) => c["covers_id"] as string,
     ),
   })),
-  programs: named(rosterTables["programs"]!),
+  teams: rosterTables["race_teams"]!.map((t) => ({
+    id: t["id"] as string,
+    name: (t["program_group_id"] as { name: string }).name,
+  })),
   areas: named(tables["program_areas"]!),
   staffLevels: crewTables["staff_levels"]!.map((l) => ({
     id: l["id"] as string,

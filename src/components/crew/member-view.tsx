@@ -172,7 +172,7 @@ export function MemberView({
                         <NoteInfo note={t.note} label={`Note on ${position}`} />
                       </span>
                     </TableCell>
-                    <TableCell>{termPlace(t, data.programs, data.areas)}</TableCell>
+                    <TableCell>{termPlace(t, data.teams, data.areas)}</TableCell>
                     <TableCell className="whitespace-nowrap tabular-nums">
                       {t.starts_on && formatDay(t.starts_on)}
                     </TableCell>

@@ -3,13 +3,20 @@ import { expect } from "@playwright/test";
 import { asAdmin, newRunId } from "./support";
 import type { Visitor } from "./visitors";
 
-// Made-up programs and families, made by Directus's admin and deleted when the scenario ends. Each offering and
+// Made-up race teams, programs, and households, made by Directus's admin and deleted when the scenario ends. Each offering and
 // registration is the one clubspot-sync would make from Clubspot's mirrors, as platform's own features make them, so
 // a sync run leaves them be. Every name is made up.
 
 type Row = Record<string, unknown>;
 
 const daysFromNow = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+
+/** A race team: its program group, which its page is at, and its race_teams row. */
+export interface RaceTeam {
+  name: string;
+  groupId: string;
+  raceTeamId: string;
+}
 
 export interface Program {
   name: string;
@@ -24,8 +31,10 @@ export class Squad {
   readonly run = newRunId();
   /** Every row made, oldest first, so cleanup deletes the newest first. */
   private readonly made: { collection: string; id: string }[] = [];
-  /** The made-up program area every program here is in: the team, on the rosters. */
-  areaId?: string;
+  /** The made-up program area every program here is in. */
+  private areaId?: string;
+  /** The run's top-level race team, made with its first program on a team. */
+  team?: RaceTeam;
   private serial = 0;
 
   private key(prefix: string) {
@@ -47,19 +56,43 @@ export class Squad {
         type: "revenue",
         retired: false,
       });
-      this.areaId = (await this.create("program_areas", { name: this.teamName, revenue_account_id: account["id"] }))[
-        "id"
-      ] as string;
+      this.areaId = (
+        await this.create("program_areas", { name: `Racing ${this.run}`, revenue_account_id: account["id"] })
+      )["id"] as string;
     }
     return (await this.create("products", { name, kind: "program", program_area_id: this.areaId }))["id"] as string;
   }
 
-  /** A program running now, with one class in a Clubspot camp, and its offering. */
-  async program(name: string, { team }: { team: boolean }): Promise<Program> {
+  /** A race team, as a program group of kind race_team with its race_teams row, inside `parent` if given. */
+  private async raceTeam(name: string, parent?: RaceTeam): Promise<RaceTeam> {
+    const group = await this.create("program_groups", {
+      name,
+      kind: "race_team",
+      parent_id: parent?.groupId ?? null,
+    });
+    const raceTeam = await this.create("race_teams", { program_group_id: group["id"] });
+    return { name, groupId: group["id"] as string, raceTeamId: raceTeam["id"] as string };
+  }
+
+  /** The run's top-level race team. */
+  async theTeam(): Promise<RaceTeam> {
+    return (this.team ??= await this.raceTeam(this.teamName));
+  }
+
+  /** A pod: a race team inside the run's team. */
+  async pod(name: string): Promise<RaceTeam> {
+    return this.raceTeam(`${name} ${this.run}`, await this.theTeam());
+  }
+
+  /**
+   * A program running now, with one class in a Clubspot camp, and its offering. A program `on` a race team is in its
+   * program group; any other is in none.
+   */
+  async program(name: string, { on }: { on: RaceTeam | null }): Promise<Program> {
     const programName = `${name} ${this.run}`;
     const program = await this.create("programs", {
       name: programName,
-      team,
+      program_group_id: on?.groupId ?? null,
       product_id: await this.product(programName),
     });
     const [startsOn, endsOn] = [daysFromNow(-7), daysFromNow(7)];
@@ -114,17 +147,37 @@ export class Squad {
     return { id: row["id"] as string, name: `${first} ${last}`, email, phone };
   }
 
-  /** The made-up program area's name, which is the team's on the rosters. */
+  /** The run's top-level race team's name. */
   get teamName(): string {
     return `Racing ${this.run}`;
   }
 
-  /** A Google Group for `program`, archived so platform's gsuite-sync leaves it alone. */
-  async googleGroup(program: Program): Promise<string> {
+  /** A Google Group for a race team, archived so platform's gsuite-sync leaves it alone. */
+  async googleGroup(team: RaceTeam): Promise<string> {
     const email = `sail-team.squad.${this.run}.${++this.serial}@example.com`;
-    const group = await this.create("google_groups", { email, name: program.name, archived: true });
-    await asAdmin("PATCH", `/items/programs/${program.id}`, { google_group_id: group["id"] });
+    const group = await this.create("google_groups", { email, name: team.name, archived: true });
+    await asAdmin("PATCH", `/items/race_teams/${team.raceTeamId}`, { google_group_id: group["id"] });
     return email;
+  }
+
+  /**
+   * Someone on Crew who holds `position` on `team` from today, with no end. Every run shares one row for each
+   * position, as CSC has one, so it's found or made, and never deleted.
+   */
+  async crewOn(team: RaceTeam, position: string, first: string): Promise<{ name: string }> {
+    const filter = encodeURIComponent(JSON.stringify({ name: { _eq: position } }));
+    const [existing] = await asAdmin("GET", `/items/crew_positions?filter=${filter}&limit=1&fields=id`);
+    const positionId = existing?.id ?? (await asAdmin("POST", "/items/crew_positions", { name: position })).id;
+    const person = await this.person(first);
+    const member = await this.create("crew_members", { person_id: person.id });
+    await this.create("crew_terms", {
+      crew_member_id: member["id"],
+      position_id: positionId,
+      race_team_id: team.raceTeamId,
+      starts_on: daysFromNow(-1),
+      ends_on: null,
+    });
+    return { name: person.name };
   }
 
   /** A child, with no email or phone of their own. */

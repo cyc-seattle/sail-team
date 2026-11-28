@@ -14,7 +14,7 @@ export const Route = createRootRoute({
   notFoundComponent: () => <NoticePage title="There's no page here" />,
   errorComponent: () => (
     <NoticePage title="Something went wrong">
-      <p>The club's system didn't answer. Reload the page to try again.</p>
+      <p>Sail Team couldn't load this. Reload the page to try again.</p>
     </NoticePage>
   ),
 });

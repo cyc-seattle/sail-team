@@ -10,7 +10,7 @@ Feature: Getting around
     And I can read plans
     And I'm on a <screen>
     And I've signed in
-    Then I can open Home, Planning, Rosters, and Links from the menu
+    Then I can open Home, Planning, Teams, and Links from the menu
     And the menu offers Support
     And my account menu shows my name, my email, and my role
 
@@ -23,7 +23,7 @@ Feature: Getting around
     Given I'm a guardian whose child is on a team
     And I'm on a <screen>
     And I've signed in
-    Then I can open Home, Rosters, Household, and Links from the menu
+    Then I can open Home, Teams, Household, and Links from the menu
     But the menu doesn't offer Planning
     And my account menu shows my name, my email, and my role
 

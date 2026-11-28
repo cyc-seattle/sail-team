@@ -36,7 +36,7 @@ type Pending = { kind: "add" } | { kind: "edit" | "delete"; position: CrewPositi
 
 /**
  * Every position, by name: the qualifications it needs, and who holds it today, with the
- * program or program area they hold it in. A Crew Writer adds and changes positions, and deletes one no one has held.
+ * race team or program area they hold it in. A Crew Writer adds and changes positions, and deletes one no one has held.
  */
 export function PositionList({
   rows,

@@ -5,7 +5,7 @@ import { NoticePage } from "./notice-page";
 export function SignInBlocked({ signInUrl }: { signInUrl: string }) {
   return (
     <NoticePage title="Sign-in didn't finish">
-      <p>You came back from signing in, but the club's system didn't recognize you.</p>
+      <p>You came back from signing in, but Sail Team didn't recognize you.</p>
       <p className="mt-4">
         <a className={buttonVariants()} href={signInUrl}>
           Try again

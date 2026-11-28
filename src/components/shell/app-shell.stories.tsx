@@ -9,14 +9,14 @@ const directus = "https://directus.cycsail.team";
 const staff = [
   { to: "/", label: "Home" },
   { to: "/plans", label: "Planning" },
-  { to: "/roster", label: "Rosters" },
+  { to: "/teams", label: "Teams" },
   { to: "/links", label: "Links" },
 ];
 const links = staff[3]!;
 
 const meta = {
   component: AppShell,
-  decorators: [withRouter("/roster", ["/", "/plans", "/links"])],
+  decorators: [withRouter("/teams", ["/", "/plans", "/links"])],
   parameters: { layout: "fullscreen" },
   args: {
     name: "Robin Tiller",
@@ -27,7 +27,7 @@ const meta = {
     onSignOut: fn(),
     children: (
       <main className="p-card">
-        <h1 className="text-2xl font-semibold tracking-tight">Rosters</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Teams</h1>
       </main>
     ),
   },
@@ -35,10 +35,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A staff member, who can open Planning and Rosters. */
+/** A staff member, who can open Planning and Teams. */
 export const Staff: Story = {
   play: async ({ canvas }) => {
-    const links = await canvas.findAllByRole("link", { name: "Rosters" });
+    const links = await canvas.findAllByRole("link", { name: "Teams" });
     const visible = links.find((link) => link.checkVisibility());
     await expect(visible).toHaveAttribute("aria-current", "page");
   },
@@ -108,7 +108,7 @@ export const AdminTools: Story = {
   },
 };
 
-/** A parent on a team, who can open Rosters but not Planning. */
+/** A parent on a team, who can open Teams but not Planning. */
 export const TeamParent: Story = { args: { name: "Lee Halyard", pages: [staff[0]!, staff[2]!, links] } };
 
 /** A name too long for the sidebar is cut short, and the page never scrolls sideways. */

@@ -2,10 +2,10 @@ import { expect, type Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { formatPhone } from "../../src/model/phone.ts";
 import { app, test } from "./fixtures";
-import { hasRole, setRole, type Program, type Squad } from "./squad";
+import { hasRole, setRole, type Program, type RaceTeam, type Squad } from "./squad";
 import { makeDirectusUser, type Visitor } from "./visitors";
 
-// Steps for features/rosters.feature, with made-up programs and families (./squad.ts). Directus's rules
+// Steps for features/teams.feature, with made-up race teams, programs, and households (./squad.ts). Directus's rules
 // decide what the visitor sees, so these check what the page shows, not what it asked for.
 
 const { Given, When, Then } = createBdd(test);
@@ -20,22 +20,31 @@ interface Person {
 /** What the scenario's Givens made, for its Thens. A worker runs one scenario at a time. */
 const scene: {
   program?: Program;
+  /** The race team the child's program is on: the run's team, or a pod of it. */
+  on?: RaceTeam | undefined;
   child?: Person;
   others: { sailor: Person; guardian: Required<Person>; shares: boolean }[];
   group?: string | undefined;
-  /** The sailor in the team's second division. */
+  /** The sailor in the team's second pod. */
   eastlake?: Person | undefined;
+  /** Who holds a position on the team. */
+  crew: { position: string; name: string }[];
 } = {
+  crew: [],
   others: [],
 };
 
-async function guardianOf(squad: Squad, visitor: Visitor, team: boolean, school?: string) {
+/** The visitor, a guardian of a child in a program on `on`: the run's team, one of its pods, or no team. */
+async function guardianOf(squad: Squad, visitor: Visitor, on: "team" | "pod" | null, school?: string) {
   scene.others = [];
+  scene.crew = [];
   scene.group = undefined;
   scene.eastlake = undefined;
   await makeDirectusUser(visitor);
   const me = await squad.visitorPerson(visitor);
-  scene.program = await squad.program(team ? "J-Pod" : "Learn to sail", { team });
+  const team = on !== null;
+  scene.on = on === "pod" ? await squad.pod("J-Pod") : on === "team" ? await squad.theTeam() : undefined;
+  scene.program = await squad.program(team ? "J-Pod" : "Learn to sail", { on: scene.on ?? null });
   scene.child = await squad.child("Ada", { school: school ?? null });
   await squad.guardian(scene.child.id, me);
   await squad.household([me, scene.child.id], null);
@@ -63,21 +72,21 @@ async function shows(page: Page, run: string, sailors: string[]) {
   }
 }
 
-async function pick(page: Page, filter: "Team and division" | "School", option: string) {
+async function pick(page: Page, filter: "Division" | "School", option: string) {
   await page.getByRole("combobox", { name: filter }).click();
   await page.getByRole("option", { name: option, exact: true }).click();
 }
 
 Given("I'm a guardian whose child is on a team", async ({ squad, visitor }) => {
-  await guardianOf(squad, visitor, true);
+  await guardianOf(squad, visitor, "team");
 });
 
-Given("I'm a guardian whose child is on a team, at Lakeside Middle School", async ({ squad, visitor }) => {
-  await guardianOf(squad, visitor, true, "Lakeside Middle School");
+Given("I'm a guardian whose child is in a pod of a team, at Lakeside Middle School", async ({ squad, visitor }) => {
+  await guardianOf(squad, visitor, "pod", "Lakeside Middle School");
 });
 
-Given("I'm a guardian whose child is in a program that isn't a team", async ({ squad, visitor }) => {
-  await guardianOf(squad, visitor, false);
+Given("I'm a guardian whose child is in a program on no team", async ({ squad, visitor }) => {
+  await guardianOf(squad, visitor, null);
 });
 
 Given("a teammate whose guardian shares their email and phone", async ({ squad }) => {
@@ -88,12 +97,22 @@ Given("a teammate whose guardian doesn't share", async ({ squad }) => {
   await another(squad, "Ren", false);
 });
 
-Given("the team's division has a Google Group", async ({ squad }) => {
-  scene.group = await squad.googleGroup(scene.program!);
+Given(/^the (?:team|pod) has a Google Group$/, async ({ squad }) => {
+  scene.group = await squad.googleGroup(scene.on!);
 });
 
-Given("a second division of the team, with a sailor at Eastlake High School", async ({ squad }) => {
-  const kPod = await squad.program("K-Pod", { team: true });
+Given("the team has a Head Coach and a Parent Coordinator", async ({ squad }) => {
+  const team = await squad.theTeam();
+  for (const [position, first] of [
+    ["Head Coach", "Riley"],
+    ["Parent Coordinator", "Casey"],
+  ] as const) {
+    scene.crew.push({ position, ...(await squad.crewOn(team, position, first)) });
+  }
+});
+
+Given("a second pod of the team, with a sailor at Eastlake High School", async ({ squad }) => {
+  const kPod = await squad.program("K-Pod", { on: await squad.pod("K-Pod") });
   scene.eastlake = await squad.child("Mia", { school: "Eastlake High School" });
   await squad.signUp(scene.eastlake.id, kPod);
 });
@@ -105,13 +124,47 @@ Given("I'm on the Crew", async ({ visitor }) => {
 });
 
 Given("a team with a sailor whose guardian doesn't share", async ({ squad }) => {
-  scene.program = await squad.program("J-Pod", { team: true });
+  scene.on = await squad.theTeam();
+  scene.program = await squad.program("J-Pod", { on: scene.on });
   await another(squad, "Ren", false);
 });
 
-When("I open Rosters", async ({ page }) => {
+/** The roster's heading is its team's name, with Roster the current page under it. */
+async function onRoster(page: Page, squad: Squad) {
+  await expect(page.getByRole("heading", { level: 1, name: squad.teamName })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Roster", exact: true })).toHaveAttribute("aria-current", "page");
+}
+
+// The roster's old address, which opens the person's own team's.
+When("I open my team's roster", async ({ page, squad }) => {
   await page.goto(`${await app()}/roster`);
-  await expect(page.getByRole("heading", { level: 1, name: "Rosters" })).toBeVisible();
+  await onRoster(page, squad);
+});
+
+When("I open the team's roster", async ({ page, squad }) => {
+  await page.goto(`${await app()}/teams/${(await squad.theTeam()).groupId}/roster`);
+  await onRoster(page, squad);
+});
+
+When("I open my child's team from Teams", async ({ page, squad }) => {
+  await page.goto(`${await app()}/teams`);
+  await page.getByRole("link", { name: squad.teamName, exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: squad.teamName })).toBeVisible();
+});
+
+When("I open Teams", async ({ page }) => {
+  await page.goto(`${await app()}/teams`);
+});
+
+Then("the team's page shows its Head Coach and its Parent Coordinator by name", async ({ page }) => {
+  const crew = page.getByRole("table", { name: "Crew" });
+  for (const { position, name } of scene.crew) {
+    await expect(crew.getByRole("row").filter({ hasText: name })).toContainText(position);
+  }
+});
+
+Then("the team's page links its Google Group's address", async ({ page }) => {
+  await expect(page.getByRole("link", { name: scene.group! })).toHaveAttribute("href", `mailto:${scene.group!}`);
 });
 
 When(/^I search for (?:the sharing|that) guardian's name$/, async ({ page }) => {
@@ -140,8 +193,8 @@ Then("the roster says the other guardian hasn't shared", async ({ page }) => {
 });
 
 Then("the roster is on my child's team", async ({ page, squad }) => {
-  await expect(page.getByRole("combobox", { name: "Team and division" })).toContainText(squad.teamName);
-  expect(new URL(page.url()).searchParams.get("team")).toBe(squad.areaId);
+  await onRoster(page, squad);
+  expect(new URL(page.url()).pathname).toBe(`/teams/${(await squad.theTeam()).groupId}/roster`);
 });
 
 Then(
@@ -153,7 +206,7 @@ Then(
   },
 );
 
-Then("the roster links the division's Google Group", async ({ page }) => {
+Then("the roster links the pod's Google Group", async ({ page }) => {
   const group = scene.group!;
   const [name, domain] = group.split("@");
   await expect(page.getByRole("link", { name: group })).toHaveAttribute(
@@ -162,16 +215,16 @@ Then("the roster links the division's Google Group", async ({ page }) => {
   );
 });
 
-When("I pick the second division", async ({ page, squad }) => {
-  await pick(page, "Team and division", `K-Pod ${squad.run}`);
+When("I pick the second pod", async ({ page, squad }) => {
+  await pick(page, "Division", `K-Pod ${squad.run}`);
 });
 
 Then("the roster shows only the sailor at Eastlake High School", async ({ page, squad }) => {
   await shows(page, squad.run, [scene.eastlake!.name]);
 });
 
-When("I pick the whole team, and Lakeside Middle School", async ({ page, squad }) => {
-  await pick(page, "Team and division", squad.teamName);
+When("I pick all divisions, and Lakeside Middle School", async ({ page }) => {
+  await pick(page, "Division", "All divisions");
   await pick(page, "School", "Lakeside Middle School");
 });
 
@@ -181,7 +234,7 @@ Then("the roster shows only my child", async ({ page, squad }) => {
 
 Then("the page's address keeps the filters, so I can share it", async ({ page, squad }) => {
   await expect(page).toHaveURL(/[?&]school=Lakeside(\+|%20)Middle(\+|%20)School(&|$)/);
-  expect(new URL(page.url()).searchParams.get("team")).toBe(squad.areaId);
+  expect(new URL(page.url()).pathname).toBe(`/teams/${(await squad.theTeam()).groupId}/roster`);
   await page.reload();
   await expect(page.getByRole("combobox", { name: "School" })).toHaveText(/Lakeside Middle School/);
   await shows(page, squad.run, [scene.child!.name]);
@@ -194,14 +247,14 @@ Then("the roster shows only that guardian's child, with the guardian's email and
   await expect(row(page, sailor.name).getByRole("link", { name: formatPhone(guardian.phone!) })).toBeVisible();
 });
 
-Then("I don't see Rosters in the menu", async ({ page }) => {
+Then("I don't see Teams in the menu", async ({ page }) => {
   // The sidebar on a laptop and the tab bar on a phone both start with Home.
   await expect(page.getByRole("navigation").getByRole("link", { name: "Home" }).first()).toBeVisible();
-  await expect(page.getByRole("navigation").getByRole("link", { name: "Rosters" })).toHaveCount(0);
+  await expect(page.getByRole("navigation").getByRole("link", { name: "Teams" })).toHaveCount(0);
 });
 
-Then("the page says I don't have access to rosters", async ({ page }) => {
-  await expect(page.getByRole("heading", { name: "You don't have access to rosters" })).toBeVisible();
+Then("the page says I don't have access to teams", async ({ page }) => {
+  await expect(page.getByRole("heading", { name: "You don't have access to teams" })).toBeVisible();
 });
 
 Then("the roster shows that guardian's email and phone", async ({ page, squad }) => {

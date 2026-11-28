@@ -16,7 +16,7 @@ const icons: Record<string, LucideIcon> = {
   "/plans": ChartColumnIcon,
   "/inventory": PackageIcon,
   "/catalog": BookOpenIcon,
-  "/roster": UsersIcon,
+  "/teams": UsersIcon,
   "/crew": IdCardIcon,
   "/household": ContactIcon,
   "/links": LinkIcon,
