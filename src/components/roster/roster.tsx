@@ -24,39 +24,49 @@ export interface RosterProps {
 
 /**
  * One team's sailors, or one division's, with how to reach their guardians: a table on a laptop and a card for each
- * sailor on a phone. A search looks across every team, and says which team each match is on.
+ * sailor on a phone. `teams` is every team's roster, since a search looks across them all, and says which team each
+ * match is on. `filters.team` is the team the roster is on.
  */
 export function Roster({ teams, filters, onFiltersChange }: RosterProps) {
   const entries = useMemo(() => rosterEntries(teams), [teams]);
   const schools = useMemo(() => schoolsOn(entries), [entries]);
   const phone = useIsMobile();
-  if (teams.length === 0) {
-    return <p className="text-sm text-muted-foreground">There's no one on a team for you to see right now.</p>;
+  const team = teams.find((t) => t.id === filters.team);
+  if (!team) {
+    return <p className="text-sm text-muted-foreground">No sailors on this team yet.</p>;
   }
   const shown = filterRoster(entries, filters);
   const searching = Boolean(filters.q);
-  const groups = searching ? [] : divisionsIn(teams, filters).filter((d) => d.group);
+  const groups = searching
+    ? []
+    : [...(filters.division ? [] : [team]), ...divisionsIn(teams, filters)].flatMap((g) =>
+        g.group ? [{ id: g.id, email: g.group.email }] : [],
+      );
   const withTeam = searching && teams.length > 1;
   return (
     <div className="grid gap-card">
-      <RosterFilterBar teams={teams} schools={schools} filters={filters} onChange={onFiltersChange} />
+      <RosterFilterBar team={team} schools={schools} filters={filters} onChange={onFiltersChange} />
       {withTeam && <p className="text-sm text-muted-foreground">Showing matches on every team.</p>}
       {groups.length > 0 && (
         <p className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
           Google Groups:
-          {groups.map((d) => (
+          {groups.map((g) => (
             <a
-              key={d.id}
-              href={groupUrl(d.group!.email)}
+              key={g.id}
+              href={groupUrl(g.email)}
               className={`inline-flex items-center text-link hover:underline ${phone ? "min-h-tap" : ""}`}
             >
-              {d.group!.email}
+              {g.email}
             </a>
           ))}
         </p>
       )}
       {shown.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No one on the roster matches.</p>
+        <p className="text-sm text-muted-foreground">
+          {filters.division || filters.school || filters.q
+            ? "No one on the roster matches."
+            : "No sailors on this team yet."}
+        </p>
       ) : phone ? (
         <ul className="grid gap-2" aria-label="Roster">
           {shown.map((entry) => (

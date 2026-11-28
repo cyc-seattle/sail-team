@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canRead, canSeeRosters, canWrite } from "../src/directus/access.ts";
+import { canRead, canSeeTeams, canWrite } from "../src/directus/access.ts";
 import { parentPermissions, plannerPermissions, teamPermissions } from "../src/mocks/fixtures.ts";
 
 describe("canRead", () => {
@@ -26,13 +26,13 @@ describe("canWrite", () => {
   });
 });
 
-describe("canSeeRosters", () => {
-  it("is true for a household on a team, who read other adults' email", () => {
-    expect(canSeeRosters(teamPermissions)).toBe(true);
+describe("canSeeTeams", () => {
+  it("is true for a household on a team, who read the race teams", () => {
+    expect(canSeeTeams(teamPermissions)).toBe(true);
   });
 
   it("is false for a household on no team, or before permissions load", () => {
-    expect(canSeeRosters(parentPermissions)).toBe(false);
-    expect(canSeeRosters(undefined)).toBe(false);
+    expect(canSeeTeams(parentPermissions)).toBe(false);
+    expect(canSeeTeams(undefined)).toBe(false);
   });
 });

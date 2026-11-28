@@ -1,7 +1,7 @@
 import { setupServer } from "msw/node";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { readableFields } from "../src/directus/access.ts";
-import { myIdQuery, teamsQuery } from "../src/directus/roster.ts";
+import { myIdQuery, rosterQuery } from "../src/directus/roster.ts";
 import { parentPermissions, teamPermissions } from "../src/mocks/fixtures.ts";
 import { handlers } from "../src/mocks/handlers.ts";
 import { rosterIds } from "../src/mocks/roster.ts";
@@ -23,6 +23,7 @@ import {
   type OfferingRow,
   type TeamRoster,
 } from "../src/model/roster.ts";
+import { buildRaceTeams } from "../src/model/teams.ts";
 
 const offering = (id: string, starts_on: string | null, ends_on: string | null, product_id = "p"): OfferingRow => ({
   id,
@@ -70,14 +71,27 @@ describe("buildTeams", () => {
     { id: "quiet", first_name: "Sam", last_name: "Bowline", email: null, phone: null },
     { id: "other", first_name: "Kai", last_name: "Halyard", school: "" },
   ];
-  const area = { id: "dh", name: "Doublehanded" };
+  // Doublehanded Race Team, with J-Pod and K-Pod in it, and a camp whose group isn't a race team.
   const group = { email: "j-pod@example.org", name: "J-Pod" };
+  const raceTeams = buildRaceTeams(
+    [
+      { id: "dh", name: "Doublehanded Race Team", parent_id: null },
+      { id: "j-group", name: "J-Pod", parent_id: "dh", sort: 1 },
+      { id: "k-group", name: "K-Pod", parent_id: "dh", sort: 2 },
+    ],
+    [
+      { id: "rt-dh", program_group_id: "dh", google_group: { email: "dh@example.org", name: null } },
+      { id: "rt-j", program_group_id: "j-group", google_group: group },
+      { id: "rt-k", program_group_id: "k-group" },
+    ],
+  );
   const programs = [
-    { id: "j", productId: "j", name: "J-Pod", team: true, area, group },
-    { id: "k", productId: "k", name: "K-Pod", team: true, area },
-    { id: "camp", productId: "camp", name: "Summer Camp", team: false, area: { id: "summer", name: "Summer" } },
+    { id: "j", productId: "j", name: "J-Pod", groupId: "j-group" },
+    { id: "k", productId: "k", name: "K-Pod", groupId: "k-group" },
+    { id: "camp", productId: "camp", name: "Summer Camp", groupId: "camps" },
   ];
   const teams = buildTeams({
+    teams: raceTeams,
     programs,
     offerings: [
       offering("j-fall", "2026-09-08", "2026-11-20", "j"),
@@ -99,9 +113,12 @@ describe("buildTeams", () => {
     people,
   });
 
-  it("makes one team of an area's team programs, each a division, and none of a program that isn't a team", () => {
-    expect(teams.map((t) => [t.name, t.divisions.map((d) => d.name)])).toEqual([["Doublehanded", ["J-Pod", "K-Pod"]]]);
-    expect(teams[0]!.divisions[0]).toMatchObject({ group, startsOn: "2026-09-08" });
+  it("makes one roster of a top-level race team, its pods its divisions, and none of a program on no race team", () => {
+    expect(teams.map((t) => [t.name, t.divisions.map((d) => d.name)])).toEqual([
+      ["Doublehanded Race Team", ["J-Pod", "K-Pod"]],
+    ]);
+    expect(teams[0]).toMatchObject({ id: "dh", group: { email: "dh@example.org" } });
+    expect(teams[0]!.divisions[0]).toMatchObject({ id: "j-group", group });
   });
 
   it("lists confirmed sailors by name, each with their school and guardians, and their guardians' details when shared", () => {
@@ -125,21 +142,36 @@ describe("buildTeams", () => {
     ]);
   });
 
-  it("lets a team stand on its own when the person can't read its area", () => {
+  it("makes a team's programs its divisions when it has no pods", () => {
     const [team] = buildTeams({
-      programs: [{ id: "j", productId: "j", name: "J-Pod", team: true }],
-      offerings: [offering("j-fall", "2026-09-08", null, "j")],
-      registrations: [{ person_id: "child", offering_id: "j-fall", status: "confirmed" }],
+      teams: buildRaceTeams(
+        [{ id: "opti", name: "Opti Race Team", parent_id: null }],
+        [{ id: "rt-opti", program_group_id: "opti" }],
+      ),
+      programs: [
+        { id: "a", productId: "a", name: "Opti A", groupId: "opti" },
+        { id: "b", productId: "b", name: "Opti B", groupId: "opti" },
+      ],
+      offerings: [offering("a-fall", "2026-09-08", null, "a"), offering("b-fall", "2026-09-08", null, "b")],
+      registrations: [
+        { person_id: "child", offering_id: "a-fall", status: "confirmed" },
+        { person_id: "other", offering_id: "b-fall", status: "confirmed" },
+      ],
       contacts: [],
       people,
     });
-    expect(team).toMatchObject({ id: "j", name: "J-Pod" });
+    expect(team).toMatchObject({ id: "opti", name: "Opti Race Team" });
+    expect(team!.divisions.map((d) => [d.id, d.name])).toEqual([
+      ["a", "Opti A"],
+      ["b", "Opti B"],
+    ]);
   });
 
   // Kai is on Singlehanded's Opti too.
   const singlehanded: TeamRoster = {
     id: "sh",
     name: "Singlehanded",
+    group: null,
     divisions: [{ ...teams[0]!.divisions[1]!, id: "opti", name: "Opti" }],
   };
   const entries = rosterEntries([...teams, singlehanded]);
@@ -148,27 +180,30 @@ describe("buildTeams", () => {
 
   it("lists each sailor once on each team they're on, by name, with the team's divisions they're on", () => {
     expect(entries.map((e) => [e.name, e.team, e.divisions.map((d) => d.name)])).toEqual([
-      ["Ada Bowline", "Doublehanded", ["J-Pod"]],
-      ["Kai Halyard", "Doublehanded", ["J-Pod", "K-Pod"]],
+      ["Ada Bowline", "Doublehanded Race Team", ["J-Pod"]],
+      ["Kai Halyard", "Doublehanded Race Team", ["J-Pod", "K-Pod"]],
       ["Kai Halyard", "Singlehanded", ["Opti"]],
     ]);
   });
 
   it("narrows the roster to a team, one of its divisions, or a school", () => {
-    expect(names({ team: "dh" })).toEqual(["Ada Bowline (Doublehanded)", "Kai Halyard (Doublehanded)"]);
+    expect(names({ team: "dh" })).toEqual([
+      "Ada Bowline (Doublehanded Race Team)",
+      "Kai Halyard (Doublehanded Race Team)",
+    ]);
     expect(names({ team: "sh" })).toEqual(["Kai Halyard (Singlehanded)"]);
-    expect(names({ team: "dh", division: "k" })).toEqual(["Kai Halyard (Doublehanded)"]);
-    expect(names({ team: "dh", school: "Lakeside" })).toEqual(["Ada Bowline (Doublehanded)"]);
-    expect(names({ team: "dh", school: NO_SCHOOL })).toEqual(["Kai Halyard (Doublehanded)"]);
+    expect(names({ team: "dh", division: "k-group" })).toEqual(["Kai Halyard (Doublehanded Race Team)"]);
+    expect(names({ team: "dh", school: "Lakeside" })).toEqual(["Ada Bowline (Doublehanded Race Team)"]);
+    expect(names({ team: "dh", school: NO_SCHOOL })).toEqual(["Kai Halyard (Doublehanded Race Team)"]);
   });
 
   it("finds a sailor on every team by their own name or a guardian's, whatever the case, accents, or spaces", () => {
-    expect(names({ team: "dh", division: "j", q: "kai" })).toEqual([
-      "Kai Halyard (Doublehanded)",
+    expect(names({ team: "dh", division: "j-group", q: "kai" })).toEqual([
+      "Kai Halyard (Doublehanded Race Team)",
       "Kai Halyard (Singlehanded)",
     ]);
-    expect(names({ team: "sh", q: "SAM  bowline" })).toEqual(["Ada Bowline (Doublehanded)"]);
-    expect(names({ q: "Bówline" })).toEqual(["Ada Bowline (Doublehanded)"]);
+    expect(names({ team: "sh", q: "SAM  bowline" })).toEqual(["Ada Bowline (Doublehanded Race Team)"]);
+    expect(names({ q: "Bówline" })).toEqual(["Ada Bowline (Doublehanded Race Team)"]);
     expect(names({ q: "nobody" })).toEqual([]);
   });
 
@@ -187,7 +222,7 @@ describe("buildTeams", () => {
   it("lists the schools on the roster, and the divisions a filter picks", () => {
     expect(schoolsOn(entries)).toEqual(["Lakeside"]);
     expect(divisionsIn(teams, {}).map((d) => d.name)).toEqual(["J-Pod", "K-Pod"]);
-    expect(divisionsIn(teams, { division: "k" }).map((d) => d.name)).toEqual(["K-Pod"]);
+    expect(divisionsIn(teams, { division: "k-group" }).map((d) => d.name)).toEqual(["K-Pod"]);
     expect(divisionsIn(teams, { team: "other" })).toEqual([]);
   });
 
@@ -220,7 +255,7 @@ describe("readableFields", () => {
 
   it("asks only for the fields some rule gives", () => {
     expect(readableFields(permissions, "people", ["id", "first_name", "email"])).toEqual(["id", "first_name"]);
-    expect(readableFields(permissions, "programs", ["id", "team"])).toEqual(["id", "team"]);
+    expect(readableFields(permissions, "programs", ["id", "program_group_id"])).toEqual(["id", "program_group_id"]);
   });
 });
 
@@ -232,12 +267,13 @@ afterAll(() => server.close());
 const run = <T>(options: { queryFn?: unknown }) => (options.queryFn as () => Promise<T>)();
 
 describe("reading rosters from Directus", () => {
-  it("reads each team's divisions in their current or most recent offering, with schools and Google Groups", async () => {
-    const teams = await run<TeamRoster[]>(teamsQuery(teamPermissions));
+  it("reads each top-level race team's pods in their current or most recent offering, with schools and Google Groups", async () => {
+    const teams = await run<TeamRoster[]>(rosterQuery(teamPermissions));
     expect(teams.map((t) => [t.id, t.name, t.divisions.map((d) => d.name)])).toEqual([
-      [rosterIds.doublehanded, "Doublehanded", ["J-Pod", "K-Pod"]],
-      [rosterIds.singlehanded, "Singlehanded", ["Opti Race Team"]],
+      [rosterIds.doublehanded, "Doublehanded Race Team", ["J-Pod", "K-Pod"]],
+      [rosterIds.opti, "Opti Race Team", ["Opti Race Team"]],
     ]);
+    expect(teams[0]!.group?.email).toBe("doublehanded@example.org");
     const jPod = teams[0]!.divisions[0]!;
     expect(jPod.group?.email).toBe("j-pod@example.org");
     expect(jPod.sailors.find((s) => s.id === rosterIds.child)?.school).toBe("Lakeside Middle School");
@@ -246,8 +282,8 @@ describe("reading rosters from Directus", () => {
     ]);
   });
 
-  it("asks only for what a household on no team can read, and finds no team", async () => {
-    expect(await run(teamsQuery(parentPermissions))).toEqual([]);
+  it("reads nothing for a household on no team", async () => {
+    expect(await run(rosterQuery(parentPermissions))).toEqual([]);
   });
 
   it("finds the signed-in person's own record by their login, so the roster opens on their team", async () => {

@@ -18,9 +18,16 @@ export interface CatalogAccount {
 export interface CatalogProgram {
   id: string;
   name: string;
-  team: boolean;
   color: string | null;
-  google_group: { name: string; email: string } | null;
+  /** Its program group, such as J-Pod. Null when it's in none, or the person can't read groups. */
+  group: CatalogGroup | null;
+}
+
+/** A program group, whether it's a race team, and the race team's Google Group. */
+export interface CatalogGroup {
+  name: string;
+  raceTeam: boolean;
+  googleGroup: { name: string; email: string } | null;
 }
 
 /** A lasting thing the club sells, with its program details when it's a program. */

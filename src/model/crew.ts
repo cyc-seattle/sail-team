@@ -39,7 +39,8 @@ export interface CrewTerm {
   id: string;
   crew_member_id: string;
   position_id: string;
-  program_id: string | null;
+  /** The race team it's on, by its race_teams id. */
+  race_team_id: string | null;
   program_area_id: string | null;
   /** The first day. None for one that began before anyone wrote it down. */
   starts_on: string | null;
@@ -179,10 +180,10 @@ export function expiringQualifications(held: HeldQualification[], day: string): 
     .sort((a, b) => a.expires_on!.localeCompare(b.expires_on!));
 }
 
-/** Where a term's job is: its program or program area, by name, or none. */
-export function termPlace(t: Pick<CrewTerm, "program_id" | "program_area_id">, programs: Named[], areas: Named[]) {
+/** Where a term's job is: its race team or program area, by name, or none. */
+export function termPlace(t: Pick<CrewTerm, "race_team_id" | "program_area_id">, teams: Named[], areas: Named[]) {
   return (
-    programs.find((p) => p.id === t.program_id)?.name ?? areas.find((a) => a.id === t.program_area_id)?.name ?? null
+    teams.find((p) => p.id === t.race_team_id)?.name ?? areas.find((a) => a.id === t.program_area_id)?.name ?? null
   );
 }
 
@@ -198,7 +199,7 @@ export interface CrewRow {
   ended_on: string | null;
   missing: string[];
   expiring: HeldQualification[];
-  /** The programs and program areas of their current terms, by id, for the list's filter. */
+  /** The race teams and program areas of their current terms, by id, for the list's filter. */
   places: string[];
 }
 
@@ -208,15 +209,16 @@ export interface CrewData {
   terms: CrewTerm[];
   held: HeldQualification[];
   qualifications: CatalogQualification[];
-  programs: Named[];
+  /** The race teams, by their race_teams id, named by their program group. */
+  teams: Named[];
   areas: Named[];
   staffLevels: StaffLevel[];
 }
 
 /** A term's position, with where it is: "Parent Coordinator, J-Pod". */
-export function termLabel(t: CrewTerm, data: Pick<CrewData, "positions" | "programs" | "areas">): string {
+export function termLabel(t: CrewTerm, data: Pick<CrewData, "positions" | "teams" | "areas">): string {
   const name = data.positions.find((p) => p.id === t.position_id)?.name ?? "";
-  const place = termPlace(t, data.programs, data.areas);
+  const place = termPlace(t, data.teams, data.areas);
   return place ? `${name}, ${place}` : name;
 }
 
@@ -241,7 +243,7 @@ export function crewRows(data: CrewData, day: string): CrewRow[] {
           : null,
         missing: missingQualifications(terms, data.positions, held, data.qualifications, day),
         expiring: expiringQualifications(held, day),
-        places: current.flatMap((t) => [t.program_id, t.program_area_id]).filter((id): id is string => id !== null),
+        places: current.flatMap((t) => [t.race_team_id, t.program_area_id]).filter((id): id is string => id !== null),
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -268,7 +270,7 @@ export function positionRows(data: CrewData, day: string): PositionRow[] {
         .map((t) => {
           const member = data.members.find((m) => m.id === t.crew_member_id);
           const name = member ? personName(member.person) : "";
-          const place = termPlace(t, data.programs, data.areas);
+          const place = termPlace(t, data.teams, data.areas);
           return place ? `${name} (${place})` : name;
         })
         .sort((a, b) => a.localeCompare(b));
@@ -299,7 +301,7 @@ export function sortHeld(held: HeldQualification[], catalog: CatalogQualificatio
 export interface CrewFilters {
   /** Part of a name. */
   q?: string | undefined;
-  /** A program or program area, by id. */
+  /** A race team or program area, by id. */
   in?: string | undefined;
   show?: "past" | "all" | undefined;
   /** Only those missing a qualification or with one expiring. */

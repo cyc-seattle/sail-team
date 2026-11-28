@@ -64,7 +64,7 @@ export const Missing: Story = {
   },
 };
 
-/** Assigning a position, in a program, with its pay. An archived staff level isn't offered. */
+/** Assigning a position, on a race team, with its pay. An archived staff level isn't offered. */
 export const AssignAPosition: Story = {
   globals: { viewport: { value: "laptop" } },
   play: async ({ canvas, args }) => {
@@ -85,7 +85,7 @@ export const AssignAPosition: Story = {
       expect.objectContaining({
         crew_member_id: args.member.id,
         position_id: crew.positions.find((p) => p.name === "Parent Coordinator")!.id,
-        program_id: crew.programs.find((p) => p.name === "J-Pod")!.id,
+        race_team_id: crew.teams.find((p) => p.name === "J-Pod")!.id,
         program_area_id: null,
         hourly_rate_cents: 3250,
       }),

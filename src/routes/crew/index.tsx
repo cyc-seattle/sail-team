@@ -29,7 +29,7 @@ function AllCrew() {
     <CrewPage current="members">
       <CrewList
         rows={crewRows(data, today())}
-        programs={data.programs}
+        teams={data.teams}
         areas={data.areas}
         qualifications={data.qualifications}
         filters={filters}

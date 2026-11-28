@@ -48,12 +48,12 @@ export interface AddMember {
 
 /**
  * Everyone on Crew, by name: their current positions, what they're missing or must renew soon, and whether the website
- * shows them. Narrow it to a program or program area, to those whose terms have all ended, or to those who need
+ * shows them. Narrow it to a race team or program area, to those whose terms have all ended, or to those who need
  * something. A Crew Writer adds someone already in People.
  */
 export function CrewList({
   rows,
-  programs,
+  teams,
   areas,
   qualifications,
   filters,
@@ -61,7 +61,7 @@ export function CrewList({
   addMember,
 }: {
   rows: CrewRow[];
-  programs: Named[];
+  teams: Named[];
   areas: Named[];
   qualifications: CatalogQualification[];
   filters: CrewFilters;
@@ -73,11 +73,11 @@ export function CrewList({
   const phone = useIsMobile();
   const shown = filterCrew(rows, filters);
   const set = (changes: Partial<CrewFilters>) => onFiltersChange({ ...filters, ...changes });
-  // Only the programs and areas someone on Crew is in now.
+  // Only the race teams and areas someone on Crew is in now.
   const inUse = new Set(rows.flatMap((r) => r.places));
   const groups = [
     { label: "Program areas", items: areas.filter((a) => inUse.has(a.id)) },
-    { label: "Programs", items: programs.filter((p) => inUse.has(p.id)) },
+    { label: "Race teams", items: teams.filter((p) => inUse.has(p.id)) },
   ].filter((g) => g.items.length > 0);
   const placeItems = [
     { value: EVERYWHERE, label: "All programs" },

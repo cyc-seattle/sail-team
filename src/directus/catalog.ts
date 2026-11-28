@@ -20,7 +20,45 @@ export interface Catalog {
   qualifications: Qualification[];
 }
 
-type ProgramRow = Omit<CatalogProgram, "google_group"> & { google_group_id: { name: string; email: string } | null };
+interface GroupRead {
+  name: string;
+  race_teams?: { google_group_id?: { name: string; email: string } | string | null }[] | null;
+}
+type ProgramRow = Omit<CatalogProgram, "group"> & { program_group_id: GroupRead | string | null };
+
+/** The program fields to read: its group, and the group's race team and its Google Group, as far as the person may. */
+function programFields(permissions: Permissions | undefined): string[] {
+  const groups = canRead(permissions, "program_groups");
+  const teams = groups && canRead(permissions, "race_teams");
+  const google = teams && canRead(permissions, "google_groups");
+  return [
+    "programs.id",
+    "programs.name",
+    "programs.color",
+    ...(groups ? ["programs.program_group_id.name"] : []),
+    ...(teams ? ["programs.program_group_id.race_teams.id"] : []),
+    ...(google
+      ? [
+          "programs.program_group_id.race_teams.google_group_id.name",
+          "programs.program_group_id.race_teams.google_group_id.email",
+        ]
+      : []),
+  ];
+}
+
+/** A program's group as the catalog shows it. A related row's id comes back alone when its fields can't be read. */
+function groupOf(row: GroupRead | string | null): CatalogProgram["group"] {
+  if (!row || typeof row !== "object") {
+    return null;
+  }
+  const raceTeam = row.race_teams?.[0];
+  const google = raceTeam?.google_group_id;
+  return {
+    name: row.name,
+    raceTeam: raceTeam !== undefined,
+    googleGroup: google && typeof google === "object" ? google : null,
+  };
+}
 type ProductRow = Omit<CatalogProduct, "programs"> & { programs: ProgramRow[] };
 
 /** Every row of `table`, or none when the person can't read it, so one page needn't wait on a table it doesn't show. */
@@ -40,13 +78,7 @@ export const catalogQuery = (permissions: Permissions | undefined) =>
           "kind",
           "program_area_id",
           "revenue_account_id",
-          "programs.id",
-          "programs.name",
-          "programs.team",
-          "programs.color",
-          ...(canRead(permissions, "google_groups")
-            ? ["programs.google_group_id.name", "programs.google_group_id.email"]
-            : []),
+          ...programFields(permissions),
         ]),
         readIf<CatalogOffering>(permissions, "offerings", [
           "id",
@@ -81,10 +113,9 @@ export const catalogQuery = (permissions: Permissions | undefined) =>
         areas,
         products: products.map(({ programs, ...product }) => ({
           ...product,
-          programs: (programs ?? []).map(({ google_group_id, ...program }) => ({
+          programs: (programs ?? []).map(({ program_group_id, ...program }) => ({
             ...program,
-            // A group's id comes back alone when the person can't read groups.
-            google_group: google_group_id && typeof google_group_id === "object" ? google_group_id : null,
+            group: groupOf(program_group_id),
           })),
         })),
         offerings,

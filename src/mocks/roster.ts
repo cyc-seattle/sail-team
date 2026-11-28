@@ -5,6 +5,44 @@ const doublehanded = { id: "00000000-0000-4000-8000-000000000731", name: "Double
 const singlehanded = { id: "00000000-0000-4000-8000-000000000732", name: "Singlehanded" };
 const summer = { id: "00000000-0000-4000-8000-000000000733", name: "Summer" };
 
+// The program groups, as a tree: Junior Race Teams, which isn't a race team, holds Doublehanded Race Team, with its
+// pods, and Opti Race Team.
+const group = (n: number, name: string, kind: "group" | "race_team", parent: string | null, sort: number) => ({
+  id: `00000000-0000-4000-8000-00000000076${n}`,
+  name,
+  kind,
+  parent_id: parent,
+  sort,
+  archived_at: null,
+});
+const juniors = group(0, "Junior Race Teams", "group", null, 1);
+const dhTeam = group(1, "Doublehanded Race Team", "race_team", juniors.id, 1);
+const jPodGroup = group(2, "J-Pod", "race_team", dhTeam.id, 1);
+const kPodGroup = group(3, "K-Pod", "race_team", dhTeam.id, 2);
+const optiGroup = group(4, "Opti Race Team", "race_team", juniors.id, 2);
+const camps = group(5, "Summer Camps", "group", null, 2);
+// An old team, archived, which no page shows.
+const oldTeam = { ...group(6, "Laser Race Team", "race_team", juniors.id, 3), archived_at: "2025-12-01T00:00:00Z" };
+const programGroups = [juniors, dhTeam, jPodGroup, kPodGroup, optiGroup, camps, oldTeam];
+
+const googleGroup = (n: number, email: string, name: string) => ({
+  id: `00000000-0000-4000-8000-00000000078${n}`,
+  email,
+  name,
+});
+const raceTeam = (n: number, of: (typeof programGroups)[number], google: ReturnType<typeof googleGroup> | null) => ({
+  id: `00000000-0000-4000-8000-00000000077${n}`,
+  program_group_id: of,
+  google_group_id: google,
+});
+const raceTeams = [
+  raceTeam(1, dhTeam, googleGroup(1, "doublehanded@example.org", "Doublehanded Race Team")),
+  raceTeam(2, jPodGroup, googleGroup(2, "j-pod@example.org", "J-Pod")),
+  raceTeam(3, kPodGroup, null),
+  raceTeam(4, optiGroup, googleGroup(4, "opti-team@example.org", "Opti Race Team")),
+  raceTeam(6, oldTeam, null),
+];
+
 const jPod = "00000000-0000-4000-8000-000000000701";
 const camp = "00000000-0000-4000-8000-000000000702";
 const kPod = "00000000-0000-4000-8000-000000000703";
@@ -13,6 +51,7 @@ const jFall = "00000000-0000-4000-8000-000000000711";
 const campSummer = "00000000-0000-4000-8000-000000000712";
 const kFall = "00000000-0000-4000-8000-000000000713";
 const optiFall = "00000000-0000-4000-8000-000000000714";
+const jSpring = "00000000-0000-4000-8000-000000000718";
 // Sign-ups that aren't on a team, so Household has more to show than the rosters do.
 const clinic = "00000000-0000-4000-8000-000000000705";
 const keelboat = "00000000-0000-4000-8000-000000000706";
@@ -21,8 +60,12 @@ const campLongAgo = "00000000-0000-4000-8000-000000000716";
 const keelboatSpring = "00000000-0000-4000-8000-000000000717";
 
 export const rosterIds = {
-  doublehanded: doublehanded.id,
-  singlehanded: singlehanded.id,
+  doublehanded: dhTeam.id,
+  jPod: jPodGroup.id,
+  kPod: kPodGroup.id,
+  opti: optiGroup.id,
+  juniors: juniors.id,
+  raceTeams: Object.fromEntries(raceTeams.map((t) => [t.program_group_id.name, t.id])),
   me: "00000000-0000-4000-8000-000000000721",
   child: "00000000-0000-4000-8000-000000000722",
   teammate: "00000000-0000-4000-8000-000000000723",
@@ -73,12 +116,16 @@ const person = (id: string, first: string, last: string, rest: Record<string, un
   ...rest,
 });
 
-const program = (id: string, name: string, team: boolean, area: { id: string; name: string }, group?: string) => ({
+const program = (
+  id: string,
+  name: string,
+  area: { id: string; name: string },
+  programGroup: (typeof programGroups)[number] | null,
+) => ({
   id,
   name,
-  team,
   product_id: { id: `${id}-product`, program_area_id: area },
-  google_group_id: group ? { id: `${id}-group`, email: group, name } : null,
+  program_group_id: programGroup,
 });
 
 // More made-up sailors, each with one guardian, so a team is long enough to see how it reads.
@@ -94,16 +141,20 @@ const moreId = (i: number, guardian = false) => `00000000-0000-4000-8000-0000000
 
 export const rosterTables: Record<string, Record<string, unknown>[]> = {
   schools: Object.values(schools),
+  program_groups: programGroups,
+  race_teams: raceTeams,
+  google_groups: raceTeams.flatMap((t) => (t.google_group_id ? [t.google_group_id] : [])),
   programs: [
-    program(jPod, "J-Pod", true, doublehanded, "j-pod@example.org"),
-    program(kPod, "K-Pod", true, doublehanded),
-    program(optiTeam, "Opti Race Team", true, singlehanded, "opti-team@example.org"),
-    program(camp, "Summer Camp", false, summer),
-    program(clinic, "Winter Race Clinic", false, singlehanded),
-    program(keelboat, "Adult Keelboat Basics", false, summer),
+    program(jPod, "J-Pod", doublehanded, jPodGroup),
+    program(kPod, "K-Pod", doublehanded, kPodGroup),
+    program(optiTeam, "Opti Race Team", singlehanded, optiGroup),
+    program(camp, "Summer Camp", summer, camps),
+    program(clinic, "Winter Race Clinic", singlehanded, null),
+    program(keelboat, "Adult Keelboat Basics", summer, null),
   ],
   offerings: [
     { id: jFall, product_id: `${jPod}-product`, starts_on: day(-30), ends_on: day(40) },
+    { id: jSpring, product_id: `${jPod}-product`, starts_on: day(100), ends_on: day(170) },
     { id: kFall, product_id: `${kPod}-product`, starts_on: day(-30), ends_on: day(40) },
     { id: optiFall, product_id: `${optiTeam}-product`, starts_on: day(-30), ends_on: day(40) },
     { id: campSummer, product_id: `${camp}-product`, starts_on: day(-120), ends_on: day(-110) },

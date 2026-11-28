@@ -26,8 +26,11 @@ import { Route as PlansIndexRouteImport } from './routes/plans/index'
 import { Route as RosterIndexRouteImport } from './routes/roster/index'
 import { Route as RosterTeamIdRouteImport } from './routes/roster/$teamId'
 import { Route as RostersIndexRouteImport } from './routes/rosters/index'
+import { Route as TeamsIndexRouteImport } from './routes/teams/index'
 import { Route as CatalogOfferingsSyncRouteImport } from './routes/catalog/offerings_.sync'
 import { Route as PlansPlanIdIndexRouteImport } from './routes/plans/$planId/index'
+import { Route as TeamsTeamIdIndexRouteImport } from './routes/teams/$teamId/index'
+import { Route as TeamsTeamIdRosterRouteImport } from './routes/teams/$teamId/roster'
 import { Route as PlansClubSetIdIndexRouteImport } from './routes/plans/club/$setId/index'
 import { Route as PlansFinancialSetIdIndexRouteImport } from './routes/plans/financial/$setId/index'
 import { Route as PlansFinancialSetIdPlanIdRouteImport } from './routes/plans/financial/$setId/$planId'
@@ -117,6 +120,11 @@ const RostersIndexRoute = RostersIndexRouteImport.update({
   path: '/rosters/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TeamsIndexRoute = TeamsIndexRouteImport.update({
+  id: '/teams/',
+  path: '/teams/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CatalogOfferingsSyncRoute = CatalogOfferingsSyncRouteImport.update({
   id: '/catalog/offerings_/sync',
   path: '/catalog/offerings/sync',
@@ -125,6 +133,16 @@ const CatalogOfferingsSyncRoute = CatalogOfferingsSyncRouteImport.update({
 const PlansPlanIdIndexRoute = PlansPlanIdIndexRouteImport.update({
   id: '/plans/$planId/',
   path: '/plans/$planId/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TeamsTeamIdIndexRoute = TeamsTeamIdIndexRouteImport.update({
+  id: '/teams/$teamId/',
+  path: '/teams/$teamId/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TeamsTeamIdRosterRoute = TeamsTeamIdRosterRouteImport.update({
+  id: '/teams/$teamId/roster',
+  path: '/teams/$teamId/roster',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PlansClubSetIdIndexRoute = PlansClubSetIdIndexRouteImport.update({
@@ -163,8 +181,11 @@ export interface FileRoutesByFullPath {
   '/plans/': typeof PlansIndexRoute
   '/roster/': typeof RosterIndexRoute
   '/rosters/': typeof RostersIndexRoute
+  '/teams/': typeof TeamsIndexRoute
   '/catalog/offerings/sync': typeof CatalogOfferingsSyncRoute
+  '/teams/$teamId/roster': typeof TeamsTeamIdRosterRoute
   '/plans/$planId/': typeof PlansPlanIdIndexRoute
+  '/teams/$teamId/': typeof TeamsTeamIdIndexRoute
   '/plans/financial/$setId/$planId': typeof PlansFinancialSetIdPlanIdRoute
   '/plans/club/$setId/': typeof PlansClubSetIdIndexRoute
   '/plans/financial/$setId/': typeof PlansFinancialSetIdIndexRoute
@@ -187,8 +208,11 @@ export interface FileRoutesByTo {
   '/plans': typeof PlansIndexRoute
   '/roster': typeof RosterIndexRoute
   '/rosters': typeof RostersIndexRoute
+  '/teams': typeof TeamsIndexRoute
   '/catalog/offerings/sync': typeof CatalogOfferingsSyncRoute
+  '/teams/$teamId/roster': typeof TeamsTeamIdRosterRoute
   '/plans/$planId': typeof PlansPlanIdIndexRoute
+  '/teams/$teamId': typeof TeamsTeamIdIndexRoute
   '/plans/financial/$setId/$planId': typeof PlansFinancialSetIdPlanIdRoute
   '/plans/club/$setId': typeof PlansClubSetIdIndexRoute
   '/plans/financial/$setId': typeof PlansFinancialSetIdIndexRoute
@@ -212,8 +236,11 @@ export interface FileRoutesById {
   '/plans/': typeof PlansIndexRoute
   '/roster/': typeof RosterIndexRoute
   '/rosters/': typeof RostersIndexRoute
+  '/teams/': typeof TeamsIndexRoute
   '/catalog/offerings_/sync': typeof CatalogOfferingsSyncRoute
+  '/teams/$teamId/roster': typeof TeamsTeamIdRosterRoute
   '/plans/$planId/': typeof PlansPlanIdIndexRoute
+  '/teams/$teamId/': typeof TeamsTeamIdIndexRoute
   '/plans/financial/$setId/$planId': typeof PlansFinancialSetIdPlanIdRoute
   '/plans/club/$setId/': typeof PlansClubSetIdIndexRoute
   '/plans/financial/$setId/': typeof PlansFinancialSetIdIndexRoute
@@ -238,8 +265,11 @@ export interface FileRouteTypes {
     | '/plans/'
     | '/roster/'
     | '/rosters/'
+    | '/teams/'
     | '/catalog/offerings/sync'
+    | '/teams/$teamId/roster'
     | '/plans/$planId/'
+    | '/teams/$teamId/'
     | '/plans/financial/$setId/$planId'
     | '/plans/club/$setId/'
     | '/plans/financial/$setId/'
@@ -262,8 +292,11 @@ export interface FileRouteTypes {
     | '/plans'
     | '/roster'
     | '/rosters'
+    | '/teams'
     | '/catalog/offerings/sync'
+    | '/teams/$teamId/roster'
     | '/plans/$planId'
+    | '/teams/$teamId'
     | '/plans/financial/$setId/$planId'
     | '/plans/club/$setId'
     | '/plans/financial/$setId'
@@ -286,8 +319,11 @@ export interface FileRouteTypes {
     | '/plans/'
     | '/roster/'
     | '/rosters/'
+    | '/teams/'
     | '/catalog/offerings_/sync'
+    | '/teams/$teamId/roster'
     | '/plans/$planId/'
+    | '/teams/$teamId/'
     | '/plans/financial/$setId/$planId'
     | '/plans/club/$setId/'
     | '/plans/financial/$setId/'
@@ -311,8 +347,11 @@ export interface RootRouteChildren {
   PlansIndexRoute: typeof PlansIndexRoute
   RosterIndexRoute: typeof RosterIndexRoute
   RostersIndexRoute: typeof RostersIndexRoute
+  TeamsIndexRoute: typeof TeamsIndexRoute
   CatalogOfferingsSyncRoute: typeof CatalogOfferingsSyncRoute
+  TeamsTeamIdRosterRoute: typeof TeamsTeamIdRosterRoute
   PlansPlanIdIndexRoute: typeof PlansPlanIdIndexRoute
+  TeamsTeamIdIndexRoute: typeof TeamsTeamIdIndexRoute
   PlansFinancialSetIdPlanIdRoute: typeof PlansFinancialSetIdPlanIdRoute
   PlansClubSetIdIndexRoute: typeof PlansClubSetIdIndexRoute
   PlansFinancialSetIdIndexRoute: typeof PlansFinancialSetIdIndexRoute
@@ -439,6 +478,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RostersIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/teams/': {
+      id: '/teams/'
+      path: '/teams'
+      fullPath: '/teams/'
+      preLoaderRoute: typeof TeamsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/catalog/offerings_/sync': {
       id: '/catalog/offerings_/sync'
       path: '/catalog/offerings/sync'
@@ -451,6 +497,20 @@ declare module '@tanstack/react-router' {
       path: '/plans/$planId'
       fullPath: '/plans/$planId/'
       preLoaderRoute: typeof PlansPlanIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/teams/$teamId/': {
+      id: '/teams/$teamId/'
+      path: '/teams/$teamId'
+      fullPath: '/teams/$teamId/'
+      preLoaderRoute: typeof TeamsTeamIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/teams/$teamId/roster': {
+      id: '/teams/$teamId/roster'
+      path: '/teams/$teamId/roster'
+      fullPath: '/teams/$teamId/roster'
+      preLoaderRoute: typeof TeamsTeamIdRosterRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/plans/club/$setId/': {
@@ -495,8 +555,11 @@ const rootRouteChildren: RootRouteChildren = {
   PlansIndexRoute: PlansIndexRoute,
   RosterIndexRoute: RosterIndexRoute,
   RostersIndexRoute: RostersIndexRoute,
+  TeamsIndexRoute: TeamsIndexRoute,
   CatalogOfferingsSyncRoute: CatalogOfferingsSyncRoute,
+  TeamsTeamIdRosterRoute: TeamsTeamIdRosterRoute,
   PlansPlanIdIndexRoute: PlansPlanIdIndexRoute,
+  TeamsTeamIdIndexRoute: TeamsTeamIdIndexRoute,
   PlansFinancialSetIdPlanIdRoute: PlansFinancialSetIdPlanIdRoute,
   PlansClubSetIdIndexRoute: PlansClubSetIdIndexRoute,
   PlansFinancialSetIdIndexRoute: PlansFinancialSetIdIndexRoute,

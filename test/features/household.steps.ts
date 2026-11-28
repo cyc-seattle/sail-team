@@ -24,7 +24,7 @@ async function family(squad: Squad, visitor: Visitor, shares: boolean | null) {
   await squad.guardian(scene.child.id, me);
   await squad.guardian(scene.child.id, scene.otherGuardian.id);
   scene.household = await squad.household([me, scene.otherGuardian.id, scene.child.id], shares);
-  await squad.signUp(scene.child.id, await squad.program("J-Pod", { team: true }));
+  await squad.signUp(scene.child.id, await squad.program("J-Pod", { on: await squad.theTeam() }));
   await hasRole(visitor, "Team");
 }
 

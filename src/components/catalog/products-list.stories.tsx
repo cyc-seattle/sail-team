@@ -18,9 +18,9 @@ export const ByArea: Story = {
       "Summer",
       "No program area",
     ]);
-    await expect(canvas.getByRole("link", { name: "jpod@example.org" })).toHaveAttribute(
+    await expect(canvas.getByRole("link", { name: "j-pod@example.org" })).toHaveAttribute(
       "href",
-      "https://groups.google.com/a/example.org/g/jpod",
+      "https://groups.google.com/a/example.org/g/j-pod",
     );
   },
 };

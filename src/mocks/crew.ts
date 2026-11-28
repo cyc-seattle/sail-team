@@ -1,7 +1,7 @@
 // Made-up crew, for local work and tests. Never real club data.
 import { catalogTables } from "./catalog";
 import { ids, staffLevels } from "./plans";
-import { rosterTables } from "./roster";
+import { rosterIds, rosterTables } from "./roster";
 
 type Row = Record<string, unknown>;
 
@@ -16,7 +16,7 @@ const level2 = qualification("US Sailing Level 2");
 const firstAid = qualification("First Aid and CPR");
 const safeSport = qualification("SafeSport");
 
-const program = (name: string) => rosterTables["programs"]!.find((p) => p["name"] === name)!["id"] as string;
+const raceTeam = (name: string) => rosterIds.raceTeams[name]!;
 const summer = ids.summer;
 
 const people: Row[] = [
@@ -101,7 +101,7 @@ const term = (first: string, name: string, rest: Row = {}): Row => ({
   id: id(9800 + terms++),
   crew_member_id: memberId(first),
   position_id: positionId(name),
-  program_id: null,
+  race_team_id: null,
   program_area_id: null,
   starts_on: null,
   ends_on: null,
@@ -119,14 +119,14 @@ const crewTerms: Row[] = [
   term("Alex", "Sailing Director", { starts_on: "2019-03-01" }),
   term("Sam", "Treasurer", { starts_on: "2024-01-01", ends_on: "2026-12-31" }),
   term("Priya", "Head Coach", { starts_on: "2025-03-01", staff_level_id: id(99), profit_share: true }),
-  term("Priya", "Parent Coordinator", { program_id: program("Opti Race Team") }),
+  term("Priya", "Parent Coordinator", { race_team_id: raceTeam("Opti Race Team") }),
   term("Priya", "Sailing Instructor", {
     starts_on: "2023-06-01",
     ends_on: "2025-02-28",
     staff_level_id: instructor,
   }),
   term("Jordan", "Sailing Instructor", { starts_on: "2026-06-01", staff_level_id: instructor }),
-  term("Casey", "Parent Coordinator", { program_id: program("J-Pod") }),
+  term("Casey", "Parent Coordinator", { race_team_id: raceTeam("Doublehanded Race Team") }),
   term("Morgan", "Sailing Instructor", {
     starts_on: "2024-06-01",
     ends_on: day(-21),
@@ -137,6 +137,14 @@ const crewTerms: Row[] = [
   term("Taylor", "Area Director", { program_area_id: summer, starts_on: "2025-01-01", staff_level_id: id(99) }),
   term("Riley", "Sailing Instructor", { starts_on: "2025-06-01", staff_level_id: instructor }),
   term("Pat", "Director 1A", { starts_on: "2024-07-01", ends_on: "2027-06-30" }),
+  term("Riley", "Head Coach", { race_team_id: raceTeam("Doublehanded Race Team"), starts_on: "2026-03-01" }),
+  term("Pat", "Parent Coordinator", { race_team_id: raceTeam("J-Pod"), starts_on: "2026-09-01" }),
+  // Ended, so the team's page leaves it out.
+  term("Jordan", "Parent Coordinator", {
+    race_team_id: raceTeam("Doublehanded Race Team"),
+    starts_on: "2025-09-01",
+    ends_on: "2026-06-30",
+  }),
 ];
 
 let held = 0;

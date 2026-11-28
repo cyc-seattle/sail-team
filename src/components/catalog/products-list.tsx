@@ -16,8 +16,8 @@ const pinned = "sticky left-0 z-10 bg-background";
 
 /**
  * Every product the club sells, under its program area, with the revenue account its sales are booked to: the area's,
- * or the product's own when it's in none. A program shows its color, whether it has a roster (a team), and its Google
- * Group.
+ * or the product's own when it's in none. A program shows its color and its program group, and whether that's a race
+ * team, with the race team's Google Group.
  */
 export function ProductsList({
   areas,
@@ -40,7 +40,8 @@ export function ProductsList({
             <TableRow>
               <TableHead className={pinned}>Name</TableHead>
               <TableHead>Kind</TableHead>
-              <TableHead>Roster</TableHead>
+              <TableHead>Group</TableHead>
+              <TableHead>Race team</TableHead>
               <TableHead>Google Group</TableHead>
               <AccountHeads label="Revenue" />
             </TableRow>
@@ -48,7 +49,7 @@ export function ProductsList({
           {groups.map(({ area, products }) => (
             <TableBody key={area?.id ?? "none"}>
               <TableRow highlight={false} className="bg-muted/50">
-                <TableHead scope="rowgroup" colSpan={4} className={pinned + " bg-transparent"}>
+                <TableHead scope="rowgroup" colSpan={5} className={pinned + " bg-transparent"}>
                   {area?.name ?? "No program area"}
                 </TableHead>
                 {area ? <AccountCells account={accountOf(area.revenue_account_id)} /> : <TableCell colSpan={2} />}
@@ -70,11 +71,14 @@ export function ProductsList({
                       </span>
                     </TableCell>
                     <TableCell>{kindLabels[product.kind]}</TableCell>
-                    <TableCell>{program && <BooleanCheck checked={program.team} label="Roster" />}</TableCell>
+                    <TableCell>{program?.group?.name}</TableCell>
+                    <TableCell>
+                      {program && <BooleanCheck checked={program.group?.raceTeam ?? false} label="Race team" />}
+                    </TableCell>
                     <TableCell className="whitespace-nowrap">
-                      {program?.google_group && (
-                        <a href={groupUrl(program.google_group.email)} className="text-link underline">
-                          {program.google_group.email}
+                      {program?.group?.googleGroup && (
+                        <a href={groupUrl(program.group.googleGroup.email)} className="text-link underline">
+                          {program.group.googleGroup.email}
                         </a>
                       )}
                     </TableCell>

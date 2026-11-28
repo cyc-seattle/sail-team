@@ -49,12 +49,22 @@ const accounts: Row[] = [
   },
 ];
 
-/** Each program's details: whether it's a team, its color, and its Google Group. */
-const programDetails: Record<string, { team?: boolean; color?: string; group?: string }> = {
-  Guppies: { color: "#0274c7" },
-  "J-Pod": { team: true, group: "jpod@example.org" },
-  "Opti Camp": { color: "#e8a33d" },
+/** Each program's details: its color, and its program group by name. */
+const programDetails: Record<string, { color?: string; group?: string }> = {
+  Guppies: { color: "#0274c7", group: "Summer Camps" },
+  "J-Pod": { group: "J-Pod" },
+  "Opti Camp": { color: "#e8a33d", group: "Summer Camps" },
 };
+
+/** A program group as Directus returns it with its race team and the race team's Google Group asked for. */
+function programGroup(name: string | undefined): Row | null {
+  const group = rosterTables["program_groups"]!.find((g) => g["name"] === name);
+  if (!group) {
+    return null;
+  }
+  const raceTeams = rosterTables["race_teams"]!.filter((t) => (t["program_group_id"] as Row)["id"] === group["id"]);
+  return { ...group, race_teams: raceTeams.map((t) => ({ id: t["id"], google_group_id: t["google_group_id"] })) };
+}
 
 const products: Row[] = tables["products"]!.map((p) => {
   const name = p["name"] as string;
@@ -67,9 +77,8 @@ const products: Row[] = tables["products"]!.map((p) => {
             {
               id: `program-${p["id"] as string}`,
               name,
-              team: details.team ?? false,
               color: details.color ?? null,
-              google_group_id: details.group ? { name: `${name} parents`, email: details.group } : null,
+              program_group_id: programGroup(details.group),
             },
           ]
         : [],

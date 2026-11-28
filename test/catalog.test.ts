@@ -14,7 +14,7 @@ const product = (id: string, name: string, area: string | null, programs = true)
   kind: programs ? "program" : "storage_lease",
   program_area_id: area,
   revenue_account_id: null,
-  programs: programs ? [{ id: `p-${id}`, name, team: false, color: null, google_group: null }] : [],
+  programs: programs ? [{ id: `p-${id}`, name, color: null, group: null }] : [],
 });
 
 describe("productsByArea", () => {

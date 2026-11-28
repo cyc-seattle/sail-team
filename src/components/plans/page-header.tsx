@@ -7,7 +7,7 @@ export interface PageHeaderProps {
   /** Beside the title, such as its status. */
   badge?: ReactNode;
   /** Where the back link above the title goes, and what it says. */
-  back?: { to: string; label: string };
+  back?: { to: string; label: string } | undefined;
   /** Buttons for the page, on the right. */
   actions?: ReactNode;
 }

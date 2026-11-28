@@ -51,12 +51,10 @@ export function readableFields(permissions: Permissions | undefined, collection:
 }
 
 /**
- * Whether someone may open the team rosters: households on a team and Crew. Both read which programs are teams, which
- * Community's rules never give. Community reads email too, for its own household, so email can't tell them apart.
+ * Whether someone may open Teams and the rosters: households on a team and Crew, Staff, and Admin, who read the race
+ * teams. Community reads none of them.
  */
-export function canSeeRosters(permissions: Permissions | undefined): boolean {
-  return canRead(permissions, "programs") && readableFields(permissions, "programs", ["team"]).length > 0;
-}
+export const canSeeTeams = (permissions: Permissions | undefined) => canRead(permissions, "race_teams");
 
 /** Whether someone may open the Household page: anyone Directus links to a household. */
 export function canSeeHousehold(permissions: Permissions | undefined): boolean {

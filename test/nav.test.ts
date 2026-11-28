@@ -8,11 +8,11 @@ const studio = { href: directus, label: "Directus" };
 const impersonate = { href: "https://login.example.org/if/admin/#/identity/users", label: "Sign in as someone" };
 
 describe("navFor", () => {
-  it("shows Planning to someone who can read plans, Inventory to someone who can read assets, Rosters to a household on a team, Crew to a Crew Reader or Writer, Household to a household, and Catalog to someone who can read accounts", () => {
+  it("shows Planning to someone who can read plans, Inventory to someone who can read assets, Teams to a household on a team, Crew to a Crew Reader or Writer, Household to a household, and Catalog to someone who can read accounts", () => {
     expect(navFor(plannerPermissions)).toEqual([
       { to: "/plans", label: "Planning" },
       { to: "/inventory", label: "Inventory" },
-      { to: "/roster", label: "Rosters" },
+      { to: "/teams", label: "Teams" },
       { to: "/crew", label: "Crew" },
       { to: "/household", label: "Household" },
       { to: "/catalog", label: "Catalog" },
@@ -26,7 +26,7 @@ describe("navFor", () => {
     expect(navFor(crmReader)).not.toContainEqual({ to: "/crew", label: "Crew" });
   });
 
-  it("hides Rosters from a household on no team", () => {
+  it("hides Teams from a household on no team", () => {
     expect(navFor(parentPermissions)).toEqual([{ to: "/household", label: "Household" }]);
   });
 

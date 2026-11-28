@@ -38,7 +38,7 @@ const term = (id: string, changes: Partial<CrewTerm> = {}): CrewTerm => ({
   id,
   crew_member_id: "m1",
   position_id: "instructor",
-  program_id: null,
+  race_team_id: null,
   program_area_id: null,
   starts_on: null,
   ends_on: null,
@@ -144,7 +144,7 @@ const data: CrewData = {
   members: [member("m1", "Jordan"), member("m2", "Morgan"), member("m3", "Alex")],
   positions: [instructor, position("coordinator", ["safesport"])],
   terms: [
-    term("t1", { program_id: "jpod", position_id: "coordinator" }),
+    term("t1", { race_team_id: "jpod", position_id: "coordinator" }),
     term("t2", { crew_member_id: "m2", ends_on: "2026-10-31" }),
     term("t3", { crew_member_id: "m3" }),
   ],
@@ -153,7 +153,7 @@ const data: CrewData = {
     { ...held("q2", "safesport", "2026-01-01", null), crew_member_id: "m3" },
   ],
   qualifications: catalog,
-  programs: [{ id: "jpod", name: "J-Pod" }],
+  teams: [{ id: "jpod", name: "J-Pod" }],
   areas: [],
   staffLevels: [],
 };
@@ -185,7 +185,7 @@ describe("filterCrew", () => {
     expect(names({ show: "all" })).toHaveLength(3);
   });
 
-  it("narrows to a program, to those who need something, and by name or email", () => {
+  it("narrows to a race team, to those who need something, and by name or email", () => {
     expect(names({ in: "jpod" })).toEqual(["Jordan Example"]);
     expect(names({ flagged: true })).toEqual(["Alex Example", "Jordan Example"]);
     expect(names({ q: "alex@" })).toEqual(["Alex Example"]);
