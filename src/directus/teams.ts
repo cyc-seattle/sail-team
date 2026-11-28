@@ -88,15 +88,17 @@ interface ProgramRead {
   program_group_id: string | null;
 }
 
-/** The programs in any of these race teams' groups. */
+/**
+ * The programs in any of these race teams' groups. Everyone reads every program's name, but a household on a team
+ * reads `program_group_id` only on team programs, so the query guard refuses a filter on it: this reads them all and
+ * keeps the teams' here.
+ */
 export async function readTeamPrograms(teams: RaceTeam[]): Promise<TeamProgramRow[]> {
-  const programs = await readByIds<ProgramRead>(
-    "programs",
-    "program_group_id",
-    teams.flatMap(withPods).map((t) => t.id),
-    ["id", "name", "product_id", "program_group_id"],
-  );
-  return programs.map((p) => ({ id: p.id, name: p.name, productId: p.product_id, groupId: p.program_group_id }));
+  const groups = new Set(teams.flatMap(withPods).map((t) => t.id));
+  const programs = await readAll<ProgramRead>("programs", ["id", "name", "product_id", "program_group_id"]);
+  return programs
+    .filter((p) => p.program_group_id != null && groups.has(p.program_group_id))
+    .map((p) => ({ id: p.id, name: p.name, productId: p.product_id, groupId: p.program_group_id }));
 }
 
 /** Everything a team's page shows beyond the team itself: its programs' offerings, and who holds a position on it. */
