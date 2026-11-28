@@ -31,14 +31,16 @@ export const WithPods: Story = {
     );
     await expect(canvas.getByRole("link", { name: "J-Pod" })).toHaveAttribute("href", "/teams/j-pod");
     await expect(canvas.getByRole("table", { name: "Crew" })).toHaveTextContent("Head CoachRiley Kim");
-    await expect(canvas.getByRole("table", { name: "Offerings" })).toHaveTextContent("J-Pod SpringMar 1, 2027");
+    await expect(canvas.getByRole("table", { name: "Offerings" })).toHaveTextContent(
+      "J-PodFallSep 8, 2026 to Dec 10, 2026SpringMar 1, 2027",
+    );
     await expect(canvas.getByRole("link", { name: "Teams" })).toHaveAttribute("href", "/teams");
   },
 };
 
 /** A pod, which links back to its team. */
 export const Pod: Story = {
-  args: { team: jPod, crew: crew.slice(2), offerings: [offerings[0]!, offerings[2]!] },
+  args: { team: jPod, crew: crew.slice(2), offerings: offerings.slice(0, 2) },
   play: async ({ canvas }) => {
     await expect(await canvas.findByRole("link", { name: "Doublehanded Race Team" })).toHaveAttribute(
       "href",
@@ -50,11 +52,20 @@ export const Pod: Story = {
 
 export const OnAPhone: Story = { globals: { viewport: { value: "phone" } } };
 
+/** A household on a team, who can't read an offering's own name, sees each program's by their dates. */
+export const Unnamed: Story = {
+  args: { offerings: offerings.map((o) => ({ ...o, name: null })) },
+  play: async ({ canvas }) => {
+    const table = await canvas.findByRole("table", { name: "Offerings" });
+    await expect(table).toHaveTextContent("DatesJ-PodSep 8, 2026 to Dec 10, 2026Mar 1, 2027 to May 30, 2027K-Pod");
+  },
+};
+
 /** A team with no Google Group, no one on Crew, and nothing coming up. */
 export const Empty: Story = {
   args: { team: teams[2]!, crew: [], offerings: [] },
   play: async ({ canvas }) => {
-    await expect(await canvas.findByText("No crew yet.")).toBeVisible();
+    await expect(await canvas.findByText("No crew members yet.")).toBeVisible();
     await expect(canvas.getByText("No offerings coming up.")).toBeVisible();
     await expect(canvas.queryByRole("heading", { name: "Google Group" })).toBeNull();
   },

@@ -40,7 +40,7 @@ export function ProductsList({
             <TableRow>
               <TableHead className={pinned}>Name</TableHead>
               <TableHead>Kind</TableHead>
-              <TableHead>Group</TableHead>
+              <TableHead>Program group</TableHead>
               <TableHead>Race team</TableHead>
               <TableHead>Google Group</TableHead>
               <AccountHeads label="Revenue" />

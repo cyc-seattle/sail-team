@@ -32,7 +32,7 @@ export const crew: TeamCrew[] = [
 ];
 
 export const offerings: TeamOffering[] = [
-  { id: "o1", name: "J-Pod Fall", startsOn: "2026-09-08", endsOn: "2026-12-10" },
-  { id: "o2", name: "K-Pod Fall", startsOn: "2026-09-08", endsOn: "2026-12-10" },
-  { id: "o3", name: "J-Pod Spring", startsOn: "2027-03-01", endsOn: "2027-05-30" },
+  { id: "o1", program: "J-Pod", name: "Fall", startsOn: "2026-09-08", endsOn: "2026-12-10" },
+  { id: "o3", program: "J-Pod", name: "Spring", startsOn: "2027-03-01", endsOn: "2027-05-30" },
+  { id: "o2", program: "K-Pod", name: "Fall", startsOn: "2026-09-08", endsOn: "2026-12-10" },
 ];

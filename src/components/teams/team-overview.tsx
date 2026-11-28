@@ -13,8 +13,13 @@ export interface TeamOverviewProps {
   offerings: TeamOffering[];
 }
 
-/** A race team's Overview: its Google Group, its pods, its coaches and Parent Coordinators, and its offerings. */
+/**
+ * A race team's Overview: its Google Group, its pods, its coaches and Parent Coordinators, and its offerings under
+ * their programs, as the Catalog shows them.
+ */
 export function TeamOverview({ team, crew, offerings }: TeamOverviewProps) {
+  // A household on a team can't read an offering's own name, such as Fall, so it sees each program's by their dates.
+  const named = offerings.some((o) => o.name);
   return (
     <>
       {team.group && (
@@ -47,7 +52,7 @@ export function TeamOverview({ team, crew, offerings }: TeamOverviewProps) {
       )}
       <ReportSection id="crew" title="Crew">
         {crew.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No crew yet.</p>
+          <p className="text-sm text-muted-foreground">No crew members yet.</p>
         ) : (
           <Table aria-label="Crew">
             <TableHeader>
@@ -74,18 +79,27 @@ export function TeamOverview({ team, crew, offerings }: TeamOverviewProps) {
           <Table aria-label="Offerings">
             <TableHeader>
               <TableRow>
-                <TableHead>Offering</TableHead>
+                {named && <TableHead>Offering</TableHead>}
                 <TableHead>Dates</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
-              {offerings.map((o) => (
-                <TableRow key={o.id}>
-                  <TableCell>{o.name}</TableCell>
-                  <TableCell className="tabular-nums">{formatDays(o.startsOn, o.endsOn)}</TableCell>
+            {[...new Set(offerings.map((o) => o.program))].map((program) => (
+              <TableBody key={program}>
+                <TableRow highlight={false} className="bg-muted/50">
+                  <TableHead scope="rowgroup" colSpan={named ? 2 : 1}>
+                    {program}
+                  </TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
+                {offerings
+                  .filter((o) => o.program === program)
+                  .map((o) => (
+                    <TableRow key={o.id}>
+                      {named && <TableCell>{o.name}</TableCell>}
+                      <TableCell className="tabular-nums">{formatDays(o.startsOn, o.endsOn)}</TableCell>
+                    </TableRow>
+                  ))}
+              </TableBody>
+            ))}
           </Table>
         )}
       </ReportSection>

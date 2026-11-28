@@ -72,12 +72,14 @@ describe("teamOfferings", () => {
     { id: "opti", product_id: "op", name: "Fall", starts_on: "2026-09-08", ends_on: "2026-12-10" },
   ];
 
-  it("lists a parent team's pods' offerings that haven't ended, by start, named by program", () => {
-    expect(teamOfferings(teams[0]!, programs, offerings, "2026-11-28").map((o) => o.name)).toEqual([
-      "J-Pod",
-      "J-Pod Spring",
+  it("lists a parent team's pods' offerings that haven't ended, by program then start", () => {
+    const named = (team: RaceTeam) =>
+      teamOfferings(team, programs, offerings, "2026-11-28").map((o) => [o.program, o.name]);
+    expect(named(teams[0]!)).toEqual([
+      ["J-Pod", null],
+      ["J-Pod", "Spring"],
     ]);
-    expect(teamOfferings(teams[1]!, programs, offerings, "2026-11-28").map((o) => o.name)).toEqual(["Opti Fall"]);
+    expect(named(teams[1]!)).toEqual([["Opti", "Fall"]]);
   });
 });
 
@@ -136,10 +138,10 @@ describe("reading race teams from Directus", () => {
       "Head Coach: Riley Kim",
       "Parent Coordinator: Casey Nguyen",
     ]);
-    expect(teamOfferings(read[0]!, details.programs, details.offerings, today).map((o) => o.name)).toEqual([
+    expect(teamOfferings(read[0]!, details.programs, details.offerings, today).map((o) => o.program)).toEqual([
+      "J-Pod",
       "J-Pod",
       "K-Pod",
-      "J-Pod",
     ]);
   });
 

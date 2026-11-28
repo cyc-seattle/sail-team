@@ -39,9 +39,7 @@ export function Roster({ teams, filters, onFiltersChange }: RosterProps) {
   const searching = Boolean(filters.q);
   const groups = searching
     ? []
-    : [...(filters.division ? [] : [team]), ...divisionsIn(teams, filters)].flatMap((g) =>
-        g.group ? [{ id: g.id, email: g.group.email }] : [],
-      );
+    : divisionsIn(teams, filters).flatMap((g) => (g.group ? [{ id: g.id, email: g.group.email }] : []));
   const withTeam = searching && teams.length > 1;
   return (
     <div className="grid gap-card">

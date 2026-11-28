@@ -28,8 +28,8 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// Kai is on both of the team's pods, and shows once with both. A guardian who shares shows their email and phone. The
-// team's Google Group and its pods' show above.
+// Kai is on both of the team's pods, and shows once with both. A guardian who shares shows their email and phone. Its
+// pods' Google Groups show above.
 export const OneTeam: Story = {
   play: async ({ canvas }) => {
     const kai = await canvas.findAllByText("Kai Halyard");
@@ -39,7 +39,6 @@ export const OneTeam: Story = {
       "href",
       "mailto:pat.bowline@example.org",
     );
-    await expect(canvas.getByRole("link", { name: "doublehanded@example.org" })).toBeVisible();
     await expect(canvas.getByRole("link", { name: "j-pod@example.org" })).toHaveAttribute(
       "href",
       "https://groups.google.com/a/example.org/g/j-pod",
@@ -89,6 +88,8 @@ export const ByDivision: Story = {
     await waitFor(() => expect(canvas.queryByText("Ada Bowline")).toBeNull());
     await expect(canvas.getByText("Mia Cleat")).toBeVisible();
     await expect(args.onFiltersChange).toHaveBeenLastCalledWith({ team: "doublehanded", division: "k-pod" });
+    // The menu's focus guards linger until it's gone.
+    await waitFor(() => expect(canvasElement.ownerDocument.querySelector("[data-base-ui-focus-guard]")).toBeNull());
   },
 };
 

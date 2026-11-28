@@ -80,7 +80,7 @@ export function CrewList({
     { label: "Race teams", items: teams.filter((p) => inUse.has(p.id)) },
   ].filter((g) => g.items.length > 0);
   const placeItems = [
-    { value: EVERYWHERE, label: "All programs" },
+    { value: EVERYWHERE, label: "All teams and areas" },
     ...groups.flatMap((g) => g.items.map((i) => ({ value: i.id, label: i.name }))),
   ];
   const qualificationName = (id: string) => qualifications.find((q) => q.id === id)?.name ?? "";
@@ -112,7 +112,7 @@ export function CrewList({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={EVERYWHERE}>All programs</SelectItem>
+            <SelectItem value={EVERYWHERE}>All teams and areas</SelectItem>
             {groups.map((g) => (
               <SelectGroup key={g.label}>
                 <SelectLabel>{g.label}</SelectLabel>

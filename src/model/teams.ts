@@ -113,15 +113,16 @@ export interface TeamOfferingRow {
 
 export interface TeamOffering {
   id: string;
-  /** Its program's name, then its own when known: J-Pod Fall. */
-  name: string;
+  program: string;
+  /** Its own name, such as Fall. Null when the person can't read it. */
+  name: string | null;
   startsOn: string | null;
   endsOn: string | null;
 }
 
 /**
- * The offerings of a team's programs, its pods' included, that haven't ended by `today`, by the day they start. A
- * pod's programs are in the pod's group, not its parent's.
+ * The offerings of a team's programs, its pods' included, that haven't ended by `today`, by program, then the day
+ * they start. A pod's programs are in the pod's group, not its parent's.
  */
 export function teamOfferings(
   team: RaceTeam,
@@ -135,11 +136,17 @@ export function teamOfferings(
     .filter((o) => programOf.has(o.product_id) && (o.ends_on === null || o.ends_on >= today))
     .map((o) => ({
       id: o.id,
-      name: [programOf.get(o.product_id)!.name, o.name].filter(Boolean).join(" "),
+      program: programOf.get(o.product_id)!.name,
+      name: o.name ?? null,
       startsOn: o.starts_on,
       endsOn: o.ends_on,
     }))
-    .sort((a, b) => (a.startsOn ?? "").localeCompare(b.startsOn ?? "") || a.name.localeCompare(b.name));
+    .sort(
+      (a, b) =>
+        a.program.localeCompare(b.program) ||
+        (a.startsOn ?? "").localeCompare(b.startsOn ?? "") ||
+        (a.name ?? "").localeCompare(b.name ?? ""),
+    );
 }
 
 /** A Crew term on a race team, with its position's and person's names joined in. */
