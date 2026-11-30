@@ -259,7 +259,7 @@ function SessionField({
         />
         <ComboboxContent>
           <ComboboxEmpty>No session matches.</ComboboxEmpty>
-          <ComboboxList>
+          <ComboboxList aria-label="Sessions">
             {(group: SessionGroup) => (
               <ComboboxGroup key={group.value} items={group.items}>
                 <ComboboxLabel>{group.value}</ComboboxLabel>

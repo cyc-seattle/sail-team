@@ -1,4 +1,5 @@
 import { rm } from "node:fs/promises";
+import { cleanUpStaleCamps } from "./camp";
 import { cleanUpStaleFleets } from "./fleet";
 import { cleanUpStalePosts } from "./posts";
 import { authentikLock } from "./support";
@@ -12,4 +13,5 @@ export default async function globalSetup() {
   }
   await cleanUpStalePosts();
   await cleanUpStaleFleets();
+  await cleanUpStaleCamps();
 }

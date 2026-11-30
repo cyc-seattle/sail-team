@@ -1,6 +1,7 @@
 import type { Catalog } from "@/directus/catalog";
 import { throughSession } from "@/directus/offering-session";
 import { catalogTables } from "@/mocks/catalog";
+import type { SessionsData } from "@/model/sessions";
 import { tables } from "@/mocks/plans";
 
 type Row = Record<string, unknown>;
@@ -34,3 +35,15 @@ export const catalog: Catalog = {
     ),
   })),
 };
+
+/** The made-up sessions, registration forms and what Clubspot has, as the app reads them. */
+export const sessionsData: SessionsData = {
+  forms: catalogTables["registration_forms"] as unknown as SessionsData["forms"],
+  sessions: catalogTables["sessions"] as unknown as SessionsData["sessions"],
+  camps: catalogTables["clubspot_camps"] as unknown as SessionsData["camps"],
+  clubspotSessions: catalogTables["clubspot_sessions"] as unknown as SessionsData["clubspotSessions"],
+  classes: catalogTables["clubspot_classes"] as unknown as SessionsData["classes"],
+};
+
+/** The day the stories are seen on. */
+export const today = "2026-11-30";
