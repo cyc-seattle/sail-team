@@ -54,8 +54,6 @@ export interface ClubspotClass {
   id: string;
   camp_id: string;
   name: string;
-  /** What it costs in Clubspot. */
-  price_cents: number | null;
 }
 
 /** The catalog's sessions, and Clubspot's camps, sessions and classes to link them to, as far as the person can read. */

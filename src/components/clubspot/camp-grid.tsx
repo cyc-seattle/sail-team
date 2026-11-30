@@ -11,7 +11,7 @@ const pinned = "sticky left-0 z-10 bg-background";
 
 /**
  * One Clubspot camp as Clubspot lays it out: a row for each class, a column for each session, and in each cell the
- * class's price and how many have signed up of its cap in that session. A cell is blank where the session doesn't offer the class.
+ * class's fee in that session and how many have signed up of its cap in that session. A cell is blank where the session doesn't offer the class.
  */
 export function CampGrid({ camp, data }: { camp: ClubspotCamp; data: ClubspotData }) {
   const sessions = data.clubspotSessions
@@ -48,12 +48,13 @@ export function CampGrid({ camp, data }: { camp: ClubspotCamp; data: ClubspotDat
                 </TableHead>
                 {sessions.map((s) => {
                   const key = cellKey(s.id, c.id);
+                  const fee = data.fees.get(key) ?? null;
                   return (
                     <TableCell key={s.id} className="py-2 align-top">
                       {data.offered.has(key) && (
                         <span className="grid gap-1">
                           <span className="text-sm font-medium tabular-nums">
-                            {c.price_cents === null ? "–" : formatCents(c.price_cents, c.price_cents % 100 === 0)}
+                            {fee === null ? "–" : formatCents(fee, fee % 100 === 0)}
                           </span>
                           <RegistrationCount
                             registrations={data.registrations.get(key) ?? noRegistrations}

@@ -77,7 +77,7 @@ export const sessionsQuery = (permissions: Permissions | undefined) =>
           "registration_closed",
         ]),
         readIf<ClubspotSession>(permissions, "clubspot_sessions", ["id", "camp_id", "name", "start_date", "end_date"]),
-        readIf<ClubspotClass>(permissions, "clubspot_classes", ["id", "camp_id", "name", "price_cents"]),
+        readIf<ClubspotClass>(permissions, "clubspot_classes", ["id", "camp_id", "name"]),
       ]);
       return { sessions, camps, clubspotSessions, classes };
     },
@@ -97,6 +97,8 @@ export const offeringRegistrationsQuery = (permissions: Permissions | undefined)
 export interface ClubspotData extends Pick<SessionsData, "camps" | "clubspotSessions" | "classes"> {
   /** Which classes each session offers, as `session|class`. */
   offered: Set<string>;
+  /** What each class costs in each session, by `session|class`, or none where Clubspot doesn't say. */
+  fees: Map<string, number | null>;
   /** Each class's cap in each session, by `session|class`. */
   caps: Map<string, number>;
   /** Each class's sign-ups in each session, by `session|class`. */
@@ -120,11 +122,12 @@ export const clubspotQuery = queryOptions({
         "registration_closed",
       ]),
       readAll<ClubspotSession>("clubspot_sessions", undefined, ["id", "camp_id", "name", "start_date", "end_date"]),
-      readAll<ClubspotClass>("clubspot_classes", undefined, ["id", "camp_id", "name", "price_cents"]),
-      readAll<{ session_id: string; class_id: string }>("clubspot_session_classes", undefined, [
-        "session_id",
-        "class_id",
-      ]),
+      readAll<ClubspotClass>("clubspot_classes", undefined, ["id", "camp_id", "name"]),
+      readAll<{ session_id: string; class_id: string; fee_cents: number | null }>(
+        "clubspot_session_classes",
+        undefined,
+        ["session_id", "class_id", "fee_cents"],
+      ),
       readAll<{ session_id: string | null; class_id: string; cap: number }>("clubspot_entry_caps", undefined, [
         "session_id",
         "class_id",
@@ -137,6 +140,7 @@ export const clubspotQuery = queryOptions({
       clubspotSessions,
       classes,
       offered: new Set(offered.map((o) => cellKey(o.session_id, o.class_id))),
+      fees: new Map(offered.map((o) => [cellKey(o.session_id, o.class_id), o.fee_cents])),
       caps: new Map(caps.flatMap((c) => (c.session_id ? [[cellKey(c.session_id, c.class_id), c.cap]] : []))),
       registrations: registrationsBy(entries, (r) => cellKey(r["session_id"] ?? "", r["class_id"] ?? "")),
     };

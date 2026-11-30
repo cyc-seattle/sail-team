@@ -120,6 +120,7 @@ export function OfferingsTable({
                 session: theirs,
                 class: theirClass,
                 offered: clubspot.offered.has(key),
+                fee: clubspot.fees.get(key) ?? null,
                 cap: clubspot.caps.get(key) ?? null,
               },
             ),

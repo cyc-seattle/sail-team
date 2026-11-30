@@ -34,9 +34,11 @@ export interface PlannedValues {
 export interface ClubspotValues {
   session: ClubspotSession | null;
   /** Its class, when the offering is linked to one. */
-  class: { name: string; price_cents: number | null } | null;
+  class: { name: string } | null;
   /** Whether Clubspot's session offers the class. */
   offered: boolean;
+  /** What the class costs in that session. */
+  fee: number | null;
   /** The class's cap in that session, if Clubspot sets one. */
   cap: number | null;
 }
@@ -92,10 +94,12 @@ export function compare(
       if (theirs.end_date) club.end = formatDay(theirs.end_date);
     }
     if (clubspot.class) {
-      club.price = money(clubspot.class.price_cents);
       if (theirs && !clubspot.offered)
         notes.push(`Clubspot's ${theirs.name ?? "session"} doesn't offer ${clubspot.class.name}`);
-      else if (theirs) club.capacity = count(clubspot.cap);
+      else if (theirs) {
+        club.price = money(clubspot.fee);
+        club.capacity = count(clubspot.cap);
+      }
     }
   }
 

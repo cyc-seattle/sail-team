@@ -159,7 +159,7 @@ const clubspotSessions: Row[] = [
 ];
 
 const summerClasses = ["Guppies", "Sea Otters", "Opti Camp", "Sailqube Camp", "420 Camp", "Keelboat Camp"];
-/** What each summer class costs in Clubspot. */
+/** What each summer class costs in Clubspot, each week. */
 const summerPrices: Record<string, number> = {
   Guppies: 39_500,
   "Sea Otters": 39_500,
@@ -169,15 +169,10 @@ const summerPrices: Record<string, number> = {
   "Keelboat Camp": 65_000,
 };
 const clubspotClasses: Row[] = [
-  ...summerClasses.map((name) => ({
-    id: `class-2027-${name}`,
-    camp_id: "camp-summer-2027",
-    name,
-    price_cents: summerPrices[name],
-  })),
-  { id: "class-2027-jpod", camp_id: "camp-teams-2027", name: "J-Pod", price_cents: 145_000 },
-  { id: "class-2026-Guppies", camp_id: "camp-summer-2026", name: "Guppies", price_cents: 37_500 },
-  { id: "class-2026-Opti Camp", camp_id: "camp-summer-2026", name: "Opti Camp", price_cents: 50_000 },
+  ...summerClasses.map((name) => ({ id: `class-2027-${name}`, camp_id: "camp-summer-2027", name })),
+  { id: "class-2027-jpod", camp_id: "camp-teams-2027", name: "J-Pod" },
+  { id: "class-2026-Guppies", camp_id: "camp-summer-2026", name: "Guppies" },
+  { id: "class-2026-Opti Camp", camp_id: "camp-summer-2026", name: "Opti Camp" },
 ];
 
 /** Each summer class's cap, as the catalog has it, but Guppies, whose cap Clubspot sets at 12 in Week 1. */
@@ -190,22 +185,26 @@ const summerCaps: Record<string, number> = {
   "Keelboat Camp": 8,
 };
 
-/** Which classes each Clubspot session offers, and its cap: every summer class every week, but 420 Camp in Week 3. */
-const sessionClasses: [string, string, number][] = [
+/**
+ * Which classes each Clubspot session offers, its cap, and its fee: every summer class every week, but 420 Camp in
+ * Week 3. Keelboat Camp costs more in Week 10.
+ */
+const sessionClasses: [string, string, number, number][] = [
   ...Array.from({ length: 11 }, (_, i) => `cs-2027-w${i + 1}`).flatMap((s) =>
     summerClasses
       .filter((c) => !(s === "cs-2027-w3" && c === "420 Camp"))
-      .map((c): [string, string, number] => [
+      .map((c): [string, string, number, number] => [
         s,
         `class-2027-${c}`,
         s === "cs-2027-w1" && c === "Guppies" ? 12 : summerCaps[c]!,
+        s === "cs-2027-w10" && c === "Keelboat Camp" ? 70_000 : summerPrices[c]!,
       ]),
   ),
-  ["cs-2027-spring", "class-2027-jpod", 15],
-  ["cs-2027-fall", "class-2027-jpod", 15],
-  ["cs-2026-w1", "class-2026-Guppies", 12],
-  ["cs-2026-w1", "class-2026-Opti Camp", 16],
-  ["cs-2026-w2", "class-2026-Guppies", 12],
+  ["cs-2027-spring", "class-2027-jpod", 15, 145_000],
+  ["cs-2027-fall", "class-2027-jpod", 15, 145_000],
+  ["cs-2026-w1", "class-2026-Guppies", 12, 37_500],
+  ["cs-2026-w1", "class-2026-Opti Camp", 16, 50_000],
+  ["cs-2026-w2", "class-2026-Guppies", 12, 37_500],
 ];
 
 /** How many signed up for each class in each session, confirmed and waitlisted, made up. */
@@ -277,10 +276,11 @@ export const catalogTables: Record<string, Row[]> = {
   clubspot_camps: camps,
   clubspot_sessions: clubspotSessions,
   clubspot_classes: clubspotClasses,
-  clubspot_session_classes: sessionClasses.map(([session_id, class_id]) => ({
+  clubspot_session_classes: sessionClasses.map(([session_id, class_id, , fee_cents]) => ({
     id: `${session_id}|${class_id}`,
     session_id,
     class_id,
+    fee_cents,
   })),
   clubspot_entry_caps: sessionClasses.map(([session_id, class_id, cap]) => ({
     id: `cap|${session_id}|${class_id}`,
