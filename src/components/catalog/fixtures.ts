@@ -1,7 +1,8 @@
 import type { Catalog } from "@/directus/catalog";
 import { throughSession } from "@/directus/offering-session";
-import { catalogTables } from "@/mocks/catalog";
-import type { SessionsData } from "@/model/sessions";
+import { cellKey, type ClubspotData, type PlannedOffering } from "@/directus/sessions";
+import { campRegistrations, catalogTables } from "@/mocks/catalog";
+import type { Registrations, SessionsData } from "@/model/sessions";
 import { tables } from "@/mocks/plans";
 
 type Row = Record<string, unknown>;
@@ -46,3 +47,70 @@ export const sessionsData: SessionsData = {
 
 /** The day the stories are seen on. */
 export const today = "2026-11-30";
+
+/** Registrations counted by `key`, confirmed and waitlisted, as the app counts them. */
+function counted(rows: Row[], key: (row: Row) => string): Map<string, Registrations> {
+  const counts = new Map<string, Registrations>();
+  for (const row of rows) {
+    const was = counts.get(key(row)) ?? { confirmed: 0, waitlist: 0 };
+    if (row["status"] === "confirmed") was.confirmed += 1;
+    if (row["status"] === "waitlist") was.waitlist += 1;
+    counts.set(key(row), was);
+  }
+  return counts;
+}
+
+/** What the made-up Clubspot has, as the app reads it. */
+export const clubspotData: ClubspotData = {
+  ...sessionsData,
+  offered: new Set(
+    catalogTables["clubspot_session_classes"]!.map((r) => cellKey(r["session_id"] as string, r["class_id"] as string)),
+  ),
+  fees: new Map(
+    catalogTables["clubspot_session_classes"]!.map((r) => [
+      cellKey(r["session_id"] as string, r["class_id"] as string),
+      r["fee_cents"] as number | null,
+    ]),
+  ),
+  caps: new Map(
+    catalogTables["clubspot_entry_caps"]!.map((r) => [
+      cellKey(r["session_id"] as string, r["class_id"] as string),
+      r["cap"] as number,
+    ]),
+  ),
+  registrations: counted(catalogTables["clubspot_registration_entries"]!, (r) =>
+    cellKey(r["session_id"] as string, r["class_id"] as string),
+  ),
+};
+
+/** Each made-up offering's registrations, from Clubspot's sign-ups. */
+export const offeringRegistrations = counted(
+  campRegistrations(catalogTables["offerings"]!.filter((o) => o["session_id"])),
+  (r) => r["offering_id"] as string,
+);
+
+const offeringIn = (program: string, session: string) =>
+  catalog.offerings.find(
+    (o) => o.session_id === session && catalog.products.find((p) => p.id === o.product_id)?.name === program,
+  )!;
+
+/**
+ * What the plan in force says of the made-up offerings: the same as the catalog, but Guppies Week 2, which the plan
+ * prices at $695, and the winter clinic, which it doesn't plan.
+ */
+export const planned = new Map<string, PlannedOffering>(
+  catalog.offerings
+    .filter((o) => o.session_id !== null && o.session_id !== "session:Jan 9th - 10th")
+    .map((o) => {
+      const session = sessionsData.sessions.find((s) => s.id === o.session_id)!;
+      const changed = o === offeringIn("Guppies", "session:Week 2");
+      return [
+        o.id,
+        {
+          price_cents: changed ? 69_500 : o.price_cents,
+          capacity: o.capacity,
+          session: { name: session.name, starts_on: session.starts_on, ends_on: session.ends_on },
+        },
+      ];
+    }),
+);

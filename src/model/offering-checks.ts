@@ -72,7 +72,7 @@ export function compare(
   const notes: string[] = [];
 
   if (planned === undefined) {
-    notes.push("Not in the plan in force");
+    notes.push("Not in the active plan");
   } else if (planned !== null) {
     plan.price = money(planned.price_cents);
     plan.capacity = count(planned.capacity);
@@ -97,8 +97,9 @@ export function compare(
       if (theirs && !clubspot.offered)
         notes.push(`Clubspot's ${theirs.name ?? "session"} doesn't offer ${clubspot.class.name}`);
       else if (theirs) {
-        club.price = money(clubspot.fee);
-        club.capacity = count(clubspot.cap);
+        // Where Clubspot doesn't say, there's nothing to compare.
+        if (clubspot.fee !== null) club.price = money(clubspot.fee);
+        if (clubspot.cap !== null) club.capacity = count(clubspot.cap);
       }
     }
   }

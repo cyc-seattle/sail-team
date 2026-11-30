@@ -18,7 +18,7 @@ const offering = (id: string, fields: Partial<SyncOffering> = {}): SyncOffering 
   product_id: "guppies",
   session_id: null,
   name: "Week 1",
-  registration_form_id: "summer-form",
+  clubspot_camp_id: "summer-camp",
   starts_on: "2027-06-21",
   ends_on: "2027-06-25",
   capacity: 12,
@@ -38,7 +38,7 @@ const names: SyncNames = {
     { id: "summer", name: "Summer" },
     { id: "doublehanded", name: "Doublehanded" },
   ],
-  forms: [{ id: "summer-form", name: "2027 Summer Sailing Camps" }],
+  camps: [{ id: "summer-camp", name: "2027 Summer Sailing Camps" }],
   planSessions: [{ id: "plan-week-9", name: "Week 9", starts_on: "2027-08-16" }],
   planOfferings: [{ id: "p9", product_id: "guppies", plan_session_id: "plan-week-9" }],
   sessions: [],
@@ -66,7 +66,7 @@ describe("the sync's review", () => {
       },
       {
         ...empty,
-        offering: offering("spring", { product_id: "j-pod", name: "Spring", registration_form_id: null }),
+        offering: offering("spring", { product_id: "j-pod", name: "Spring", clubspot_camp_id: null }),
         plan_offering_id: "p3",
         adds: [{ plan_activity_id: "b", date: "2027-03-02", start_time: "16:00:00", end_time: "19:00:00" }],
       },
@@ -74,10 +74,10 @@ describe("the sync's review", () => {
     archives: [offering("week-10", { name: "Week 10", starts_on: "2027-08-23", confirmed_count: 4 })],
   };
 
-  it("groups by program area, then registration form, then offering by its first day", () => {
+  it("groups by program area, then Clubspot camp, then offering by its first day", () => {
     const groups = syncGroups(difference, names);
     expect(
-      groups.map((g) => [g.area?.name, g.forms.map((f) => [f.form?.name ?? null, f.offerings.map((o) => o.label)])]),
+      groups.map((g) => [g.area?.name, g.camps.map((f) => [f.camp?.name ?? null, f.offerings.map((o) => o.label)])]),
     ).toEqual([
       ["Doublehanded", [[null, ["J-Pod Spring"]]]],
       ["Summer", [["2027 Summer Sailing Camps", ["Guppies Week 1", "Guppies Week 2", "Guppies Week 10"]]]],
@@ -86,14 +86,14 @@ describe("the sync's review", () => {
 
   it("ticks every row to start with, but an archive of an offering with registrations, and a skipped activity", () => {
     const rows = syncGroups(difference, names).flatMap((g) =>
-      g.forms.flatMap((f) => f.offerings.flatMap((o) => o.rows)),
+      g.camps.flatMap((f) => f.offerings.flatMap((o) => o.rows)),
     );
     expect([...ticked(rows)].sort()).toEqual(["spring:add:2027-03-02:16:00:00", "week-2:price_cents"]);
   });
 
   it("says what each row does in words", () => {
     const rows = syncGroups(difference, names).flatMap((g) =>
-      g.forms.flatMap((f) => f.offerings.flatMap((o) => o.rows)),
+      g.camps.flatMap((f) => f.offerings.flatMap((o) => o.rows)),
     );
     expect(rows.map(describeRow)).toEqual([
       { action: "Add", what: "Tue, Mar 2, 4 pm–7 pm" },
@@ -125,7 +125,7 @@ describe("the sync's new sessions and offerings", () => {
           name: "Week 1",
           starts_on: "2027-06-21",
           ends_on: "2027-06-25",
-          registration_form_id: null,
+          clubspot_camp_id: null,
           archived_at: null,
         },
         planned: [
@@ -158,7 +158,7 @@ describe("the sync's new sessions and offerings", () => {
       ["Week 1, Mon, Jun 21 to Fri, Jun 25", ["Can't sync"]],
     ]);
     const [area] = syncGroups(difference, names);
-    expect(area!.forms[0]!.offerings.map((o) => [o.label, o.rows.map(describeRow)])).toEqual([
+    expect(area!.camps[0]!.offerings.map((o) => [o.label, o.rows.map(describeRow)])).toEqual([
       ["Guppies Week 9", [{ action: "Add", what: "New offering: 12 sailors, $395, Mon–Fri 9 am–3 pm" }]],
     ]);
   });

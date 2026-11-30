@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { compare } from "../src/model/offering-checks.ts";
 import {
   addRegistrations,
-  clubspotSessionLabel,
-  freeClubspotSessions,
-  sessionLabel,
-  sessionsIn,
+  campStatus,
+  registrationBar,
+  registrationState,
   sortCamps,
-  spanOf,
   type CatalogSession,
   type ClubspotCamp,
   type SessionsData,
@@ -57,54 +56,86 @@ const data: SessionsData = {
   classes: [],
 };
 
-describe("sessionsIn", () => {
-  it("gives a camp's sessions by the day they start, leaving out archived ones unless asked", () => {
-    expect(sessionsIn(data, "summer-2027", false).map((s) => s.name)).toEqual(["Week 1", "Week 2", "Week 10"]);
-    expect(sessionsIn(data, "summer-2027", true).map((s) => s.name)).toEqual([
-      "Week 1",
-      "Week 2",
-      "Week 10",
-      "Week 11",
-    ]);
-  });
-
-  it("gives the sessions in no camp yet for none", () => {
-    expect(sessionsIn(data, null, false).map((s) => s.name)).toEqual(["Thanksgiving"]);
-  });
-});
-
 describe("sortCamps", () => {
   it("puts the newest camp first", () => {
     expect(sortCamps(data.camps).map((c) => c.id)).toEqual(["summer-2027", "teams-2027", "summer-2026"]);
   });
 });
 
-describe("freeClubspotSessions", () => {
-  it("offers the camp's sessions no other session links to, by date, keeping the session's own", () => {
-    const week1 = data.sessions.find((s) => s.id === "Week 1")!;
-    expect(freeClubspotSessions(data, "summer-2027", week1).map((c) => c.id)).toEqual(["cs-1", "cs-3"]);
-    expect(freeClubspotSessions(data, "summer-2027", null).map((c) => c.id)).toEqual(["cs-3"]);
+describe("compare", () => {
+  const offering = { price_cents: 39_500, capacity: 12 };
+  const session = data.sessions.find((s) => s.id === "Week 1")!;
+  const planned = {
+    price_cents: 39_500,
+    capacity: 12,
+    session: { name: session.name, starts_on: session.starts_on, ends_on: session.ends_on },
+  };
+  const clubspot = {
+    session: data.clubspotSessions.find((c) => c.id === "cs-1")!,
+    class: { name: "Guppies" },
+    offered: true,
+    fee: 39_500,
+    cap: 12,
+  };
+
+  it("finds nothing when the plan, the catalog and Clubspot agree", () => {
+    expect(compare(offering, session, planned, clubspot)).toEqual({ fields: [], notes: [] });
+  });
+
+  it("puts each side's value beside the catalog's for a field that differs", () => {
+    expect(compare(offering, session, { ...planned, price_cents: 41_000 }, { ...clubspot, cap: 10 }).fields).toEqual([
+      { field: "price", values: { plan: "$410", catalog: "$395", clubspot: "$395" } },
+      { field: "capacity", values: { plan: "12", catalog: "12", clubspot: "10" } },
+    ]);
+  });
+
+  it("says what differs about the offering as a whole", () => {
+    expect(compare(offering, session, undefined, { ...clubspot, class: null }).notes).toEqual([
+      "Not in the active plan",
+      "Not linked to a Clubspot class",
+    ]);
+    expect(compare(offering, session, planned, { ...clubspot, offered: false }).notes).toEqual([
+      "Clubspot's Week 1 doesn't offer Guppies",
+    ]);
+  });
+
+  it("compares nothing Clubspot doesn't say, nor anything with a side the person can't read", () => {
+    expect(compare(offering, session, planned, { ...clubspot, fee: null, cap: null })).toEqual({
+      fields: [],
+      notes: [],
+    });
+    expect(compare({ price_cents: 1, capacity: 1 }, session, null, null)).toEqual({ fields: [], notes: [] });
   });
 });
 
-describe("spanOf", () => {
-  it("gives the first and last day of some sessions", () => {
-    expect(spanOf(sessionsIn(data, "summer-2027", false))).toEqual({ from: "2027-06-21", to: "2027-08-27" });
-    expect(spanOf([])).toEqual({ from: null, to: null });
+describe("registrationBar and registrationState", () => {
+  it("lays the bar out on capacity, or on everyone when that's more", () => {
+    expect(registrationBar({ confirmed: 6, waitlist: 2 }, 8)).toEqual({ within: 0.75, over: 0, waiting: 0.25 });
+    expect(registrationBar({ confirmed: 12, waitlist: 3 }, 10)).toEqual({ within: 2 / 3, over: 2 / 15, waiting: 0.2 });
+    expect(registrationBar({ confirmed: 5, waitlist: 0 }, null)).toEqual({ within: 0, over: 0, waiting: 0 });
+  });
+
+  it("calls out more confirmed than places, and a waitlist while places are left", () => {
+    expect(registrationState({ confirmed: 13, waitlist: 0 }, 12)).toBe("over");
+    expect(registrationState({ confirmed: 6, waitlist: 2 }, 8)).toBe("waiting");
+    expect(registrationState({ confirmed: 8, waitlist: 2 }, 8)).toBe("ok");
+    expect(registrationState({ confirmed: 5, waitlist: 1 }, null)).toBe("ok");
   });
 });
 
-describe("labels and counts", () => {
-  it("names a session with its dates", () => {
-    expect(sessionLabel(data.sessions[0]!)).toBe("Week 10, Aug 23, 2027 to Aug 27, 2027");
+describe("campStatus", () => {
+  it("is Archived, Scheduled, Closed, or Open, in that order", () => {
+    const c = data.camps[0]!;
+    expect(campStatus({ ...c, archived: true, registration_status: "scheduled" })).toBe("Archived");
+    expect(campStatus({ ...c, registration_status: "scheduled", registration_closed: true })).toBe("Scheduled");
+    expect(campStatus({ ...c, registration_closed: true })).toBe("Closed");
+    expect(campStatus({ ...c, registration_status: "closed" })).toBe("Closed");
+    expect(campStatus(c)).toBe("Open");
   });
+});
 
-  it("names a Clubspot session by what Clubspot has", () => {
-    expect(clubspotSessionLabel(data.clubspotSessions[3]!)).toBe("Elsewhere");
-    expect(clubspotSessionLabel({ ...data.clubspotSessions[3]!, name: null })).toBe("Unnamed session");
-  });
-
-  it("adds registrations", () => {
+describe("addRegistrations", () => {
+  it("adds two counts", () => {
     expect(addRegistrations({ confirmed: 3, waitlist: 1 }, { confirmed: 2, waitlist: 0 })).toEqual({
       confirmed: 5,
       waitlist: 1,

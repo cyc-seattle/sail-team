@@ -13,7 +13,7 @@ import { compare, differs, type Comparison } from "@/model/offering-checks";
 import {
   noRegistrations,
   sortCamps,
-  totalOf,
+  registrationTotal,
   type CatalogSession,
   type ClubspotCamp,
   type Registrations,
@@ -188,7 +188,7 @@ export function OfferingsTable({
             </TableRow>
           </TableHeader>
           {ordered.map(([key, g]) => {
-            const total = totalOf(g.rows.map(counted));
+            const total = registrationTotal(g.rows.map(counted));
             return (
               <TableBody key={key}>
                 <TableRow highlight={false} className="bg-muted/50">
