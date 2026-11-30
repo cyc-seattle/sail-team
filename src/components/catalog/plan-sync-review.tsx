@@ -151,7 +151,7 @@ export function PlanSyncReview({
               />
               {sessions.map((g) => (
                 <div key={g.key} className="grid gap-1.5 rounded-md border bg-card p-3">
-                  <GroupHeading level="offering" label={g.label} rows={g.rows} ticked={ticked} onTick={tick} />
+                  <GroupHeading level="form" label={g.label} rows={g.rows} ticked={ticked} onTick={tick} />
                   <ul className="grid gap-1">
                     {g.rows.map((r) => (
                       <Row key={r.id} row={r} ticked={ticked.has(r.id)} error={errors.get(r.id)} onTick={tick} />
