@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { LabeledSwitch } from "@/components/labeled-switch";
+import { Money } from "@/components/plans/money";
 import { RegistrationCount } from "@/components/registration-count";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -8,7 +9,6 @@ import { cellKey, type ClubspotData, type PlannedOffering } from "@/directus/ses
 import { cn } from "@/lib/utils";
 import type { CatalogOffering, CatalogProduct } from "@/model/catalog";
 import { formatDay } from "@/model/dates";
-import { formatCents } from "@/model/money";
 import { compare, differs, type Comparison } from "@/model/offering-checks";
 import {
   noRegistrations,
@@ -51,7 +51,7 @@ function groupOf(row: OfferingRow, by: GroupBy, camps: ClubspotCamp[]): { key: s
     return { key: s?.id ?? "", label, order: `${s?.starts_on ?? ""}|${label}` };
   }
   const rank = row.camp ? sortCamps(camps).findIndex((c) => c.id === row.camp!.id) : -1;
-  return { key: row.camp?.id ?? "", label: row.camp?.name ?? "No camp", order: String(rank + 1).padStart(4, "0") };
+  return { key: row.camp?.id ?? "", label: row.camp?.name ?? "No camp yet", order: String(rank + 1).padStart(4, "0") };
 }
 
 /** The year an offering runs in: its session's. One in no session runs in every year. */
@@ -172,7 +172,7 @@ export function OfferingsTable({
         <div className="ml-auto">{actions}</div>
       </div>
       {ordered.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{onlyWarnings ? "No warnings." : "No offerings this year."}</p>
+        <p className="text-sm text-muted-foreground">{onlyWarnings ? "No warnings." : `No offerings in ${year}.`}</p>
       ) : (
         <Table aria-label="Offerings">
           <TableHeader>
@@ -193,7 +193,13 @@ export function OfferingsTable({
               <TableBody key={key}>
                 <TableRow highlight={false} className="bg-muted/50">
                   <TableHead scope="rowgroup" colSpan={lead}>
-                    {g.label}
+                    {groupBy === "camp" && key && clubspot !== null ? (
+                      <Link to="/clubspot/camps/$campId" params={{ campId: key }} className="text-link hover:underline">
+                        {g.label}
+                      </Link>
+                    ) : (
+                      g.label
+                    )}
                   </TableHead>
                   {registrations && (
                     <TableCell>
@@ -286,7 +292,11 @@ function OfferingLine({
         </TableCell>
       )}
       <TableCell className="text-right tabular-nums">
-        {offering.price_cents === null ? dash : formatCents(offering.price_cents, offering.price_cents % 100 === 0)}
+        {offering.price_cents === null ? (
+          dash
+        ) : (
+          <Money cents={offering.price_cents} whole={offering.price_cents % 100 === 0} />
+        )}
       </TableCell>
       {registrations && (
         <TableCell>

@@ -10,6 +10,8 @@ import { sortCamps } from "@/model/sessions";
 import { CampLinksMenu, CampStatusBadge } from "./camp-links";
 import { campTotals } from "./camp-totals";
 
+const dash = <span className="text-muted-foreground">–</span>;
+
 /**
  * Every camp in Clubspot, newest first: its dates, how full it is, and whether it's taking registrations, with links to
  * its entries and its registration form in Clubspot. Archived camps show only when turned on. It's synced from
@@ -50,10 +52,10 @@ export function CampsList({ data }: { data: ClubspotData }) {
                     </Link>
                   </TableCell>
                   <TableCell className="whitespace-nowrap tabular-nums">
-                    {c.start_date && formatDay(c.start_date)}
+                    {c.start_date ? formatDay(c.start_date) : dash}
                   </TableCell>
                   <TableCell className="whitespace-nowrap tabular-nums">
-                    {c.end_date && formatDay(c.end_date)}
+                    {c.end_date ? formatDay(c.end_date) : dash}
                   </TableCell>
                   <TableCell>
                     <RegistrationCount registrations={totals.registrations} capacity={totals.capacity || null} />

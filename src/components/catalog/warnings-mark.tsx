@@ -59,7 +59,7 @@ export function WarningsMark({ comparison, label }: { comparison: Comparison; la
                         key={f.field}
                         className={cn("whitespace-nowrap tabular-nums", off && "font-medium text-warning")}
                       >
-                        {value ?? ""}
+                        {value ?? <span className="text-muted-foreground">–</span>}
                       </TableCell>
                     );
                   })}

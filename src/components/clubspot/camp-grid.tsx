@@ -1,9 +1,9 @@
+import { Money } from "@/components/plans/money";
 import { PageHeader } from "@/components/plans/page-header";
 import { RegistrationCount } from "@/components/registration-count";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cellKey, type ClubspotData } from "@/directus/sessions";
 import { cn } from "@/lib/utils";
-import { formatCents } from "@/model/money";
 import { noRegistrations, type ClubspotCamp } from "@/model/sessions";
 import { CampLinks, CampStatusBadge } from "./camp-links";
 
@@ -54,7 +54,11 @@ export function CampGrid({ camp, data }: { camp: ClubspotCamp; data: ClubspotDat
                       {data.offered.has(key) && (
                         <span className="grid gap-1">
                           <span className="text-sm font-medium tabular-nums">
-                            {fee === null ? "–" : formatCents(fee, fee % 100 === 0)}
+                            {fee === null ? (
+                              <span className="text-muted-foreground">–</span>
+                            ) : (
+                              <Money cents={fee} whole={fee % 100 === 0} />
+                            )}
                           </span>
                           <RegistrationCount
                             registrations={data.registrations.get(key) ?? noRegistrations}

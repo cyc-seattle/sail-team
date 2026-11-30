@@ -32,7 +32,7 @@ const headers = (canvas: { getAllByRole: (role: string) => HTMLElement[] }) =>
 export const ByCamp: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getAllByRole("rowheader").map((th) => th.textContent)).toEqual([
-      "No camp",
+      "No camp yet",
       "2027 Summer Sailing Camps",
       "2027 Race Teams",
     ]);
