@@ -12,6 +12,7 @@ import {
 } from "@/model/teams";
 import { canRead, canSeeTeams, readableFields, type Permissions } from "./access.ts";
 import { appDirectus } from "./app.ts";
+import { SESSION_FIELDS, throughSession, type WithSession } from "./offering-session.ts";
 
 const client = () => appDirectus().client;
 
@@ -172,12 +173,12 @@ export const teamDetailsQuery = (permissions: Permissions | undefined) =>
       const teams = await readRaceTeams(permissions);
       const programs = await readTeamPrograms(teams);
       const [offerings, terms] = await Promise.all([
-        readByIds<TeamOfferingRow>(
+        readByIds<Omit<TeamOfferingRow, "name" | "starts_on" | "ends_on"> & WithSession>(
           "offerings",
           "product_id",
           [...new Set(programs.map((p) => p.productId))],
-          readableFields(permissions, "offerings", ["id", "product_id", "name", "starts_on", "ends_on"]),
-        ),
+          [...readableFields(permissions, "offerings", ["id", "product_id"]), ...SESSION_FIELDS],
+        ).then((rows) => rows.map(throughSession)),
         readTeamTerms(permissions, teams),
       ]);
       return { programs, offerings, terms };

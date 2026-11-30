@@ -307,12 +307,12 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id" | "status">
         capitalItems,
         termRows,
       ] = await Promise.all([
-        // Its product and name are its catalog offering's (cyc-seattle/platform#395).
+        // Its product is its catalog offering's (cyc-seattle/platform#395), and its name the offering's session's (#430).
         rowsOf<
           Omit<PlanOffering, "offering_id"> & {
             offering_id: {
               id: string;
-              name: string | null;
+              session_id: { name: string } | null;
               product_id: {
                 id: string;
                 name: string;
@@ -323,7 +323,7 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id" | "status">
         >("plan_offerings", planIds, [
           "*",
           "offering_id.id",
-          "offering_id.name",
+          "offering_id.session_id.name",
           "offering_id.product_id.id",
           "offering_id.product_id.name",
           "offering_id.product_id.programs.id",
@@ -333,7 +333,7 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id" | "status">
           rows.map(({ offering_id: planned, ...o }) => ({
             ...o,
             offering_id: planned.id,
-            name: planned.name ?? planned.product_id.name,
+            name: planned.session_id?.name ?? planned.product_id.name,
             product_id: planned.product_id,
           })),
         ),

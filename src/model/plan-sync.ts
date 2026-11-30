@@ -10,6 +10,7 @@ export type SyncRow =
       kind: "field";
       id: string;
       offering_id: string;
+      // Dates were compared until cyc-seattle/platform#430 gave them to the session.
       field: "starts_on" | "ends_on" | "capacity" | "price_cents";
       plan: string | number | null;
       catalog: string | number | null;
@@ -94,6 +95,9 @@ function rowsOf(difference: Exclude<CatalogDifference, { refused: "draft" }>): M
 const byName = <T extends { name: string } | null>(a: T, b: T) =>
   a === null ? 1 : b === null ? -1 : a.name.localeCompare(b.name);
 
+/** An offering's first day, its session's, which the read adds; the sync's own type has none (#430). */
+const startOf = (offering: SyncOffering) => (offering as SyncOffering & { starts_on?: string | null }).starts_on;
+
 /** The difference grouped by program area, then registration form ("No form yet" last), then offering. */
 export function syncGroups(
   difference: Exclude<CatalogDifference, { refused: "draft" }>,
@@ -120,7 +124,7 @@ export function syncGroups(
       // By first day, with an offering that has none last, then by name.
       f.offerings.sort(
         (a, b) =>
-          (a.offering.starts_on ?? "9999").localeCompare(b.offering.starts_on ?? "9999") ||
+          (startOf(a.offering) ?? "9999").localeCompare(startOf(b.offering) ?? "9999") ||
           a.label.localeCompare(b.label),
       );
     }

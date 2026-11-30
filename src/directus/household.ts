@@ -12,6 +12,7 @@ import {
 } from "@/model/household";
 import { seattleToday } from "@/model/roster";
 import { appDirectus } from "./app.ts";
+import { SESSION_FIELDS, throughSession, type WithSession } from "./offering-session.ts";
 
 const client = () => appDirectus().client;
 
@@ -60,11 +61,13 @@ async function readSignUps(people: string[]): Promise<SignUpRow[]> {
   if (registrations.length === 0) {
     return [];
   }
-  const offerings = await readAll<{ id: string; product_id: string; starts_on: string | null; ends_on: string | null }>(
-    "offerings",
-    ["id", "product_id", "starts_on", "ends_on"],
-    { id: { _in: [...new Set(registrations.map((r) => r.offering_id))] } },
-  );
+  const offerings = (
+    await readAll<{ id: string; product_id: string } & WithSession>(
+      "offerings",
+      ["id", "product_id", ...SESSION_FIELDS],
+      { id: { _in: [...new Set(registrations.map((r) => r.offering_id))] } },
+    )
+  ).map(throughSession);
   const programs = await readAll<{ product_id: string; name: string | null }>("programs", ["product_id", "name"], {
     product_id: { _in: [...new Set(offerings.map((o) => o.product_id))] },
   });
