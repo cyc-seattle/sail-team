@@ -2,7 +2,7 @@ import { http, HttpResponse } from "msw";
 import type { Permissions } from "@/directus/access";
 import type { Me } from "@/directus/sign-in";
 import { planner, plannerPermissions } from "./fixtures";
-import { catalogTables } from "./catalog";
+import { campRegistrations, catalogTables } from "./catalog";
 import { crewTables, photo } from "./crew";
 import { homeTables } from "./home";
 import { inventoryTables } from "./inventory";
@@ -76,14 +76,15 @@ function shape(row: Row, fields: string | null): Row {
  * An offering with a session of its own, made from its name, dates and form, unless it has one. Directus has dropped
  * those for its session's, so the offering keeps none of them (cyc-seattle/platform#430).
  */
-function withSession({ name, starts_on, ends_on, registration_form_id, ...offering }: Row): Row {
+function withSession({ name, starts_on, ends_on, ...offering }: Row): Row {
   if (offering["session_id"] !== undefined) return offering;
   const session = {
     id: `${String(offering["id"])}-session`,
     name: name ?? "",
     starts_on: starts_on ?? null,
     ends_on: ends_on ?? null,
-    registration_form_id: registration_form_id ?? null,
+    clubspot_camp_id: null,
+    clubspot_session_id: null,
   };
   return { ...offering, session_id: session };
 }
@@ -91,6 +92,7 @@ function withSession({ name, starts_on, ends_on, registration_form_id, ...offeri
 /** A made-up table by name, with each offering's session, in it or in a plan offering that names it. */
 function tableOf(table: string): Row[] | undefined {
   const rows = anyTable(table);
+  if (table === "registrations") return [...(rows ?? []), ...campRegistrations(anyTable("offerings") ?? [])];
   if (table === "offerings") return rows?.map(withSession);
   if (table === "plan_offerings")
     return rows?.map((row) => {
@@ -101,6 +103,22 @@ function tableOf(table: string): Row[] | undefined {
     });
   return rows;
 }
+
+/** Rows counted by the values of `fields`, as Directus answers `aggregate[count]=*` with `groupBy`. */
+function counted(rows: Row[], fields: string[]): Row[] {
+  const groups = new Map<string, Row>();
+  for (const row of rows) {
+    const key = JSON.stringify(fields.map((f) => idOf(row[f])));
+    const group = groups.get(key) ?? { ...Object.fromEntries(fields.map((f) => [f, idOf(row[f])])), count: 0 };
+    group["count"] = (group["count"] as number) + 1;
+    groups.set(key, group);
+  }
+  return [...groups.values()];
+}
+
+/** A related row's id, or the value itself. */
+const idOf = (value: unknown) =>
+  value !== null && typeof value === "object" && "id" in value ? (value as Row)["id"] : value;
 
 /** A made-up table by name, from whichever area has it. Crew's comes first, for its people. */
 const anyTable = (table: string): Row[] | undefined =>
@@ -116,7 +134,7 @@ const anyTable = (table: string): Row[] | undefined =>
 const writable = (table: string): Row[] | undefined =>
   crewTables[table] ??
   inventoryTables[table] ??
-  (["sessions", "registration_forms", "offerings"].includes(table) ? anyTable(table) : undefined);
+  (["sessions", "offerings"].includes(table) ? anyTable(table) : undefined);
 
 /** An offering's session by its id, as the row itself, which the offering holds (`withSession`). */
 const sessionRow = (id: unknown) => anyTable("sessions")!.find((s) => s["id"] === id) ?? null;
@@ -156,6 +174,10 @@ export function handlers(directusUrl: string, session: MockSession = { me: plann
       const filter = query.get("filter");
       const table = params["table"] as string;
       const rows = (tableOf(table) ?? []).filter((r) => !filter || matches(r, JSON.parse(filter), vars));
+      const groupBy = query.get("groupBy");
+      if (groupBy) {
+        return HttpResponse.json({ data: counted(rows, groupBy.split(",")) });
+      }
       return HttpResponse.json({ data: rows.map((r) => shape(r, query.get("fields"))) });
     }),
     http.patch(`${directusUrl}/items/:table/:id`, async ({ params, request }) => {
@@ -217,7 +239,7 @@ export function handlers(directusUrl: string, session: MockSession = { me: plann
       if (table === "offerings") {
         row["session_id"] = sessionRow(body["session_id"]);
       }
-      if (table === "sessions" || table === "registration_forms" || table === "offerings") {
+      if (table === "sessions" || table === "offerings") {
         row["archived_at"] = null;
       }
       if (table === "assets") {

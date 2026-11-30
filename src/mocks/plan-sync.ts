@@ -5,7 +5,7 @@ import { catalogOfferings, ids, tables } from "./plans";
 
 type Row = Record<string, unknown>;
 
-const summerForm = catalogTables["registration_forms"]!.find((f) => f["id"] === "form-summer-2027")!;
+const summerCamp = "camp-summer-2027";
 const budgetPlans = [ids.summerBudget, ids.doublehandedBudget, ids.opsBudget];
 const inWeek9 = (o: Row) => (o["plan_session_id"] as { name: string } | null)?.name === "Week 9";
 // Budget plans Week 9 with no catalog offerings yet, which the sync offers to add.
@@ -41,7 +41,7 @@ const synced: Row[] = [
           name: s["name"],
           starts_on: s["starts_on"],
           ends_on: s["name"] === "Week 3" ? "2027-07-08" : s["ends_on"],
-          registration_form_id: summerForm["id"],
+          clubspot_camp_id: summerCamp,
           clubspot_session_id: null,
           archived_at: null,
         },
@@ -49,6 +49,10 @@ const synced: Row[] = [
   ).values(),
 ].filter((s) => !catalogSessions.some((c) => c["id"] === s["id"]));
 const sessions = [...catalogSessions, ...synced];
+
+const classIn2027 = (program: string) =>
+  (catalogTables["clubspot_classes"]!.find((c) => c["camp_id"] === summerCamp && c["name"] === program)?.["id"] as
+    string | undefined) ?? null;
 
 const sessionOf = (id: unknown) => sessions.find((s) => s["id"] === id) ?? null;
 const planSessionId = (o: Row) => (o["plan_session_id"] as { id: string } | null)?.id;
@@ -63,8 +67,8 @@ const catalogRows: Row[] = planned.map((o) => {
     price_cents: o["price_cents"],
     archived_at: null,
     confirmed_count: 6,
-    // Week 1's classes are linked to Clubspot's.
-    clubspot_class_id: catalog.name.endsWith(" Week 1") ? `class-2027-${catalog.name.replace(/ Week 1$/, "")}` : null,
+    // Each program's offerings are linked to its class in the summer camp, where Clubspot has one.
+    clubspot_class_id: classIn2027(catalog.name.replace(/ Week \d+$/, "")),
     ...differs[catalog.name],
   };
 });

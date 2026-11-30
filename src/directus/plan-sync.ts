@@ -58,7 +58,18 @@ const synced = ({ session_id: session, ...offering }: SessionOffering): SyncOffe
   name: session?.name ?? null,
   starts_on: session?.starts_on ?? null,
   ends_on: session?.ends_on ?? null,
-  registration_form_id: session?.registration_form_id ?? null,
+  // The engine still calls the camp a form until platform's release drops registration forms (cyc-seattle/platform#430).
+  registration_form_id: session?.clubspot_camp_id ?? null,
+});
+
+type CatalogSessionRow = Omit<SyncInput["sessions"][number], "registration_form_id"> & {
+  clubspot_camp_id: string | null;
+};
+
+/** A catalog session as the engine takes it, with its camp where the engine still looks for its form. */
+const engineSession = ({ clubspot_camp_id, ...session }: CatalogSessionRow): SyncInput["sessions"][number] => ({
+  ...session,
+  registration_form_id: clubspot_camp_id,
 });
 
 /** The years with a Financial Plan, newest first, and the one to sync first: the latest with a plan in force. */
@@ -125,21 +136,21 @@ export const planSyncQuery = (year: number | undefined, today: string) =>
         "archived_at",
         "confirmed_count",
       ];
-      const CATALOG_SESSION_FIELDS = ["id", "name", "starts_on", "ends_on", "registration_form_id", "archived_at"];
+      const CATALOG_SESSION_FIELDS = ["id", "name", "starts_on", "ends_on", "clubspot_camp_id", "archived_at"];
       // The catalog sessions the plan links to, and those it could link to by name.
       const [linked, sameName] = await Promise.all([
-        readIn<SyncInput["sessions"][number]>(
+        readIn<CatalogSessionRow>(
           "sessions",
           "id",
           planSessions.flatMap((s) => (s.session_id === null ? [] : [s.session_id])),
           CATALOG_SESSION_FIELDS,
-        ),
-        readIn<SyncInput["sessions"][number]>(
+        ).then((rows) => rows.map(engineSession)),
+        readIn<CatalogSessionRow>(
           "sessions",
           "name",
           [...new Set(planSessions.map((s) => s.name))],
           CATALOG_SESSION_FIELDS,
-        ),
+        ).then((rows) => rows.map(engineSession)),
       ]);
       const sessions = [...new Map([...linked, ...sameName].map((s) => [s.id, s])).values()];
       const [planActivities, offerings, sessionOfferings, schedule, activities, products, areas, forms] =
@@ -176,7 +187,7 @@ export const planSyncQuery = (year: number | undefined, today: string) =>
           ]),
           readAll<SyncNames["products"][number]>("products", undefined, ["id", "name", "program_area_id"]),
           readAll<SyncNames["areas"][number]>("program_areas", undefined, ["id", "name"]),
-          readAll<SyncNames["forms"][number]>("registration_forms", undefined, ["id", "name"]),
+          readAll<SyncNames["forms"][number]>("clubspot_camps", { archived: { _eq: false } }, ["id", "name"]),
         ]);
       const own = planOfferings.filter((o) => inForce.includes(o.plan_id));
       const difference = catalogDifference({
@@ -265,7 +276,7 @@ export async function applyRow(row: SyncRow, context: ApplyContext): Promise<voi
         name: row.name,
         starts_on: row.starts_on,
         ends_on: row.ends_on,
-        registration_form_id: context.forms.get(row.key) ?? null,
+        clubspot_camp_id: context.forms.get(row.key) ?? null,
       })) as { id: string };
       context.made.set(row.key, made.id);
       await writeBack("plan_sessions", "session_id", row.plan_session_ids, made.id, context.yearPlanIds);

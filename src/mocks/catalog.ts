@@ -87,52 +87,52 @@ const products: Row[] = tables["products"]!.map((p) => {
 
 const productId = (name: string) => tables["products"]!.find((p) => p["name"] === name)!["id"] as string;
 
-/** Registration forms, each one Clubspot camp once it's made there. The clinics aren't in Clubspot yet. */
-const forms: Row[] = [
-  {
-    id: "form-summer-2027",
-    name: "2027 Summer Sailing Camps",
-    opens_on: "2027-01-15",
-    clubspot_camp_id: "camp-summer-2027",
-  },
-  { id: "form-teams-2027", name: "2027 Race Teams", opens_on: "2026-12-01", clubspot_camp_id: "camp-teams-2027" },
-  { id: "form-clinics-2027", name: "2027 Winter Clinics", opens_on: null, clubspot_camp_id: null },
-  {
-    id: "form-summer-2026",
-    name: "2026 Summer Sailing Camps",
-    opens_on: "2026-01-15",
-    clubspot_camp_id: "camp-summer-2026",
-  },
-].map((f) => ({ ...f, archived_at: null }));
-
 const session = (
   id: string,
   name: string,
   [starts_on, ends_on]: [string, string],
-  registration_form_id: string | null,
+  clubspot_camp_id: string | null,
   clubspot_session_id: string | null = null,
   archived_at: string | null = null,
-): Row => ({ id, name, starts_on, ends_on, registration_form_id, clubspot_session_id, archived_at });
+): Row => ({ id, name, starts_on, ends_on, clubspot_camp_id, clubspot_session_id, archived_at });
 
-/** The catalog's sessions. The summer weeks and the race teams' seasons are the ones the plan in force makes. */
+/**
+ * The catalog's sessions. The summer weeks and the race teams' seasons are the ones the plan in force makes. The
+ * winter clinics and Thanksgiving are planned before their camp is made in Clubspot.
+ */
 const sessions: Row[] = [
-  session("session:Week 1", "Week 1", ["2027-06-21", "2027-06-25"], "form-summer-2027", "cs-2027-w1"),
-  session("session:Week 2", "Week 2", ["2027-06-28", "2027-07-02"], "form-summer-2027", "cs-2027-w2"),
-  session("session:Week 10", "Week 10", ["2027-08-23", "2027-08-27"], "form-summer-2027"),
-  session("session:Week 11", "Week 11", ["2027-08-30", "2027-09-03"], "form-summer-2027", null, "2026-11-02T00:00:00Z"),
-  session("session:Spring", "Spring", ["2027-03-02", "2027-05-18"], "form-teams-2027", "cs-2027-spring"),
-  session("session:Fall", "Fall", ["2027-09-07", "2027-11-09"], "form-teams-2027"),
-  session("session:Jan 9th - 10th", "Jan 9th - 10th", ["2027-01-09", "2027-01-10"], "form-clinics-2027"),
+  session("session:Week 1", "Week 1", ["2027-06-21", "2027-06-25"], "camp-summer-2027", "cs-2027-w1"),
+  session("session:Week 2", "Week 2", ["2027-06-28", "2027-07-02"], "camp-summer-2027", "cs-2027-w2"),
+  session("session:Week 10", "Week 10", ["2027-08-23", "2027-08-27"], "camp-summer-2027"),
+  session("session:Week 11", "Week 11", ["2027-08-30", "2027-09-03"], "camp-summer-2027", null, "2026-11-02T00:00:00Z"),
+  session("session:Spring", "Spring", ["2027-03-02", "2027-05-18"], "camp-teams-2027", "cs-2027-spring"),
+  session("session:Fall", "Fall", ["2027-09-07", "2027-11-09"], "camp-teams-2027"),
+  session("session:Jan 9th - 10th", "Jan 9th - 10th", ["2027-01-09", "2027-01-10"], null),
   session("session:Thanksgiving", "Nov 26th - 28th", ["2027-11-26", "2027-11-28"], null),
-  session("session:2026 Week 1", "Week 1", ["2026-06-22", "2026-06-26"], "form-summer-2026", "cs-2026-w1"),
+  session("session:2026 Week 1", "Week 1", ["2026-06-22", "2026-06-26"], "camp-summer-2026", "cs-2026-w1"),
 ];
 const sessionRow = (id: string) => sessions.find((s) => s["id"] === id)!;
 
+const camp = (id: string, name: string, start_date: string, end_date: string, fields: Row = {}): Row => ({
+  id,
+  name,
+  start_date,
+  end_date,
+  archived: false,
+  public: true,
+  registration_closed: false,
+  ...fields,
+});
+
 const camps: Row[] = [
-  { id: "camp-summer-2027", name: "2027 Summer Sailing Camps", start_date: "2027-06-21", end_date: "2027-09-03" },
-  { id: "camp-teams-2027", name: "2027 Race Teams", start_date: "2027-03-01", end_date: "2027-11-30" },
-  { id: "camp-summer-2026", name: "2026 Summer Sailing Camps", start_date: "2026-06-22", end_date: "2026-08-28" },
-  { id: "camp-adult-2027", name: "2027 Adult Learn to Sail", start_date: "2027-04-01", end_date: "2027-09-30" },
+  camp("camp-summer-2027", "2027 Summer Sailing Camps", "2027-06-21", "2027-09-03"),
+  camp("camp-teams-2027", "2027 Race Teams", "2027-03-01", "2027-11-30"),
+  camp("camp-adult-2027", "2027 Adult Learn to Sail", "2027-04-01", "2027-09-30", { public: false }),
+  camp("camp-summer-2026", "2026 Summer Sailing Camps", "2026-06-22", "2026-08-28", { registration_closed: true }),
+  camp("camp-summer-2025", "2025 Summer Sailing Camps", "2025-06-23", "2025-08-29", {
+    archived: true,
+    registration_closed: true,
+  }),
 ];
 
 const monday = (week: number) => new Date(Date.UTC(2027, 5, 21 + 7 * (week - 1))).toISOString().slice(0, 10);
@@ -155,15 +155,52 @@ const clubspotSessions: Row[] = [
   },
   { id: "cs-2027-fall", camp_id: "camp-teams-2027", name: "Fall", start_date: "2027-09-07", end_date: "2027-11-09" },
   { id: "cs-2026-w1", camp_id: "camp-summer-2026", name: "Week 1", start_date: "2026-06-22", end_date: "2026-06-26" },
+  { id: "cs-2026-w2", camp_id: "camp-summer-2026", name: "Week 2", start_date: "2026-06-29", end_date: "2026-07-03" },
 ];
 
+const summerClasses = ["Guppies", "Sea Otters", "Opti Camp", "Sailqube Camp", "420 Camp", "Keelboat Camp"];
 const clubspotClasses: Row[] = [
-  ...["Guppies", "Sea Otters", "Opti Camp", "Sailqube Camp", "420 Camp", "Keelboat Camp", "Adventure Camp"].map(
-    (name) => ({ id: `class-2027-${name}`, camp_id: "camp-summer-2027", name }),
-  ),
+  ...summerClasses.map((name) => ({ id: `class-2027-${name}`, camp_id: "camp-summer-2027", name })),
   { id: "class-2027-jpod", camp_id: "camp-teams-2027", name: "J-Pod" },
   { id: "class-2026-Guppies", camp_id: "camp-summer-2026", name: "Guppies" },
+  { id: "class-2026-Opti Camp", camp_id: "camp-summer-2026", name: "Opti Camp" },
 ];
+
+/** Which classes each Clubspot session offers: every summer class in weeks 1 and 2, the younger ones after. */
+const sessionClasses: [string, string, number][] = [
+  ...["cs-2027-w1", "cs-2027-w2"].flatMap((s) =>
+    summerClasses.map((c, i): [string, string, number] => [s, `class-2027-${c}`, [12, 8, 16, 12, 10, 6][i]!]),
+  ),
+  ...["cs-2027-w3", "cs-2027-w4"].flatMap((s) =>
+    summerClasses.slice(0, 3).map((c, i): [string, string, number] => [s, `class-2027-${c}`, [12, 8, 16][i]!]),
+  ),
+  ["cs-2027-spring", "class-2027-jpod", 15],
+  ["cs-2027-fall", "class-2027-jpod", 15],
+  ["cs-2026-w1", "class-2026-Guppies", 12],
+  ["cs-2026-w1", "class-2026-Opti Camp", 16],
+  ["cs-2026-w2", "class-2026-Guppies", 12],
+];
+
+/** How many signed up for each class in each session, confirmed and waitlisted, made up. */
+const signUps: Record<string, [number, number]> = {
+  "cs-2027-w1|class-2027-Guppies": [12, 3],
+  "cs-2027-w1|class-2027-Sea Otters": [5, 0],
+  "cs-2027-w1|class-2027-Opti Camp": [14, 0],
+  "cs-2027-w2|class-2027-Guppies": [9, 0],
+  "cs-2027-w2|class-2027-Keelboat Camp": [6, 2],
+  "cs-2027-spring|class-2027-jpod": [11, 0],
+  "cs-2026-w1|class-2026-Guppies": [12, 1],
+  "cs-2026-w1|class-2026-Opti Camp": [15, 0],
+  "cs-2026-w2|class-2026-Guppies": [10, 0],
+};
+
+const entries: Row[] = Object.entries(signUps).flatMap(([key, [confirmed, waitlist]]) => {
+  const [session_id, class_id] = key.split("|");
+  return [
+    ...Array.from({ length: confirmed }, (_, i) => ({ id: `${key}|c${i}`, session_id, class_id, status: "confirmed" })),
+    ...Array.from({ length: waitlist }, (_, i) => ({ id: `${key}|w${i}`, session_id, class_id, status: "waitlist" })),
+  ];
+});
 
 const offering = (
   n: number,
@@ -210,11 +247,35 @@ export const catalogTables: Record<string, Row[]> = {
     ...rosterTables["offerings"]!,
   ],
   sessions,
-  registration_forms: forms,
   clubspot_camps: camps,
   clubspot_sessions: clubspotSessions,
   clubspot_classes: clubspotClasses,
+  clubspot_session_classes: sessionClasses.map(([session_id, class_id]) => ({
+    id: `${session_id}|${class_id}`,
+    session_id,
+    class_id,
+  })),
+  clubspot_entry_caps: sessionClasses.map(([session_id, class_id, cap]) => ({
+    id: `cap|${session_id}|${class_id}`,
+    session_id,
+    class_id,
+    cap,
+  })),
+  clubspot_registration_entries: entries,
   qualifications,
   // Level 2 also meets a Level 1 requirement.
   qualification_covers: [{ id: id(9450), qualification_id: id(9401), covers_id: id(9400) }],
 };
+
+/**
+ * The registrations Clubspot's sign-ups make for `offerings`: each entry in an offering's Clubspot session and class
+ * is one, as clubspot-sync makes them.
+ */
+export function campRegistrations(offerings: Row[]): Row[] {
+  return offerings.flatMap((o) => {
+    const session = o["session_id"] as Row | null;
+    return entries
+      .filter((e) => e["session_id"] === session?.["clubspot_session_id"] && e["class_id"] === o["clubspot_class_id"])
+      .map((e) => ({ id: `registration|${String(e["id"])}`, offering_id: o["id"], status: e["status"] }));
+  });
+}

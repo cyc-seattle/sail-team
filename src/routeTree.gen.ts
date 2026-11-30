@@ -14,10 +14,9 @@ import { Route as HouseholdRouteImport } from './routes/household'
 import { Route as LinksRouteImport } from './routes/links'
 import { Route as CatalogIndexRouteImport } from './routes/catalog/index'
 import { Route as CatalogAccountsRouteImport } from './routes/catalog/accounts'
-import { Route as CatalogFormsRouteImport } from './routes/catalog/forms'
 import { Route as CatalogOfferingsRouteImport } from './routes/catalog/offerings'
 import { Route as CatalogQualificationsRouteImport } from './routes/catalog/qualifications'
-import { Route as CatalogSessionsRouteImport } from './routes/catalog/sessions'
+import { Route as ClubspotIndexRouteImport } from './routes/clubspot/index'
 import { Route as CrewIndexRouteImport } from './routes/crew/index'
 import { Route as CrewMemberIdRouteImport } from './routes/crew/$memberId'
 import { Route as CrewPositionsRouteImport } from './routes/crew/positions'
@@ -29,8 +28,9 @@ import { Route as RosterIndexRouteImport } from './routes/roster/index'
 import { Route as RosterTeamIdRouteImport } from './routes/roster/$teamId'
 import { Route as RostersIndexRouteImport } from './routes/rosters/index'
 import { Route as TeamsIndexRouteImport } from './routes/teams/index'
+import { Route as CatalogOfferingsCampIdRouteImport } from './routes/catalog/offerings_.$campId'
 import { Route as CatalogOfferingsSyncRouteImport } from './routes/catalog/offerings_.sync'
-import { Route as CatalogSessionsSessionIdRouteImport } from './routes/catalog/sessions_.$sessionId'
+import { Route as ClubspotCampsCampIdRouteImport } from './routes/clubspot/camps.$campId'
 import { Route as PlansPlanIdIndexRouteImport } from './routes/plans/$planId/index'
 import { Route as TeamsTeamIdIndexRouteImport } from './routes/teams/$teamId/index'
 import { Route as TeamsTeamIdRosterRouteImport } from './routes/teams/$teamId/roster'
@@ -63,11 +63,6 @@ const CatalogAccountsRoute = CatalogAccountsRouteImport.update({
   path: '/catalog/accounts',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CatalogFormsRoute = CatalogFormsRouteImport.update({
-  id: '/catalog/forms',
-  path: '/catalog/forms',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const CatalogOfferingsRoute = CatalogOfferingsRouteImport.update({
   id: '/catalog/offerings',
   path: '/catalog/offerings',
@@ -78,9 +73,9 @@ const CatalogQualificationsRoute = CatalogQualificationsRouteImport.update({
   path: '/catalog/qualifications',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CatalogSessionsRoute = CatalogSessionsRouteImport.update({
-  id: '/catalog/sessions',
-  path: '/catalog/sessions',
+const ClubspotIndexRoute = ClubspotIndexRouteImport.update({
+  id: '/clubspot/',
+  path: '/clubspot/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CrewIndexRoute = CrewIndexRouteImport.update({
@@ -138,17 +133,21 @@ const TeamsIndexRoute = TeamsIndexRouteImport.update({
   path: '/teams/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CatalogOfferingsCampIdRoute = CatalogOfferingsCampIdRouteImport.update({
+  id: '/catalog/offerings_/$campId',
+  path: '/catalog/offerings/$campId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CatalogOfferingsSyncRoute = CatalogOfferingsSyncRouteImport.update({
   id: '/catalog/offerings_/sync',
   path: '/catalog/offerings/sync',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CatalogSessionsSessionIdRoute =
-  CatalogSessionsSessionIdRouteImport.update({
-    id: '/catalog/sessions_/$sessionId',
-    path: '/catalog/sessions/$sessionId',
-    getParentRoute: () => rootRouteImport,
-  } as any)
+const ClubspotCampsCampIdRoute = ClubspotCampsCampIdRouteImport.update({
+  id: '/clubspot/camps/$campId',
+  path: '/clubspot/camps/$campId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PlansPlanIdIndexRoute = PlansPlanIdIndexRouteImport.update({
   id: '/plans/$planId/',
   path: '/plans/$planId/',
@@ -187,24 +186,24 @@ export interface FileRoutesByFullPath {
   '/household': typeof HouseholdRoute
   '/links': typeof LinksRoute
   '/catalog/accounts': typeof CatalogAccountsRoute
-  '/catalog/forms': typeof CatalogFormsRoute
   '/catalog/offerings': typeof CatalogOfferingsRoute
   '/catalog/qualifications': typeof CatalogQualificationsRoute
-  '/catalog/sessions': typeof CatalogSessionsRoute
   '/crew/$memberId': typeof CrewMemberIdRoute
   '/crew/positions': typeof CrewPositionsRoute
   '/inventory/classes': typeof InventoryClassesRoute
   '/inventory/storage': typeof InventoryStorageRoute
   '/roster/$teamId': typeof RosterTeamIdRoute
   '/catalog/': typeof CatalogIndexRoute
+  '/clubspot/': typeof ClubspotIndexRoute
   '/crew/': typeof CrewIndexRoute
   '/inventory/': typeof InventoryIndexRoute
   '/plans/': typeof PlansIndexRoute
   '/roster/': typeof RosterIndexRoute
   '/rosters/': typeof RostersIndexRoute
   '/teams/': typeof TeamsIndexRoute
+  '/catalog/offerings/$campId': typeof CatalogOfferingsCampIdRoute
   '/catalog/offerings/sync': typeof CatalogOfferingsSyncRoute
-  '/catalog/sessions/$sessionId': typeof CatalogSessionsSessionIdRoute
+  '/clubspot/camps/$campId': typeof ClubspotCampsCampIdRoute
   '/teams/$teamId/roster': typeof TeamsTeamIdRosterRoute
   '/plans/$planId/': typeof PlansPlanIdIndexRoute
   '/teams/$teamId/': typeof TeamsTeamIdIndexRoute
@@ -217,24 +216,24 @@ export interface FileRoutesByTo {
   '/household': typeof HouseholdRoute
   '/links': typeof LinksRoute
   '/catalog/accounts': typeof CatalogAccountsRoute
-  '/catalog/forms': typeof CatalogFormsRoute
   '/catalog/offerings': typeof CatalogOfferingsRoute
   '/catalog/qualifications': typeof CatalogQualificationsRoute
-  '/catalog/sessions': typeof CatalogSessionsRoute
   '/crew/$memberId': typeof CrewMemberIdRoute
   '/crew/positions': typeof CrewPositionsRoute
   '/inventory/classes': typeof InventoryClassesRoute
   '/inventory/storage': typeof InventoryStorageRoute
   '/roster/$teamId': typeof RosterTeamIdRoute
   '/catalog': typeof CatalogIndexRoute
+  '/clubspot': typeof ClubspotIndexRoute
   '/crew': typeof CrewIndexRoute
   '/inventory': typeof InventoryIndexRoute
   '/plans': typeof PlansIndexRoute
   '/roster': typeof RosterIndexRoute
   '/rosters': typeof RostersIndexRoute
   '/teams': typeof TeamsIndexRoute
+  '/catalog/offerings/$campId': typeof CatalogOfferingsCampIdRoute
   '/catalog/offerings/sync': typeof CatalogOfferingsSyncRoute
-  '/catalog/sessions/$sessionId': typeof CatalogSessionsSessionIdRoute
+  '/clubspot/camps/$campId': typeof ClubspotCampsCampIdRoute
   '/teams/$teamId/roster': typeof TeamsTeamIdRosterRoute
   '/plans/$planId': typeof PlansPlanIdIndexRoute
   '/teams/$teamId': typeof TeamsTeamIdIndexRoute
@@ -248,24 +247,24 @@ export interface FileRoutesById {
   '/household': typeof HouseholdRoute
   '/links': typeof LinksRoute
   '/catalog/accounts': typeof CatalogAccountsRoute
-  '/catalog/forms': typeof CatalogFormsRoute
   '/catalog/offerings': typeof CatalogOfferingsRoute
   '/catalog/qualifications': typeof CatalogQualificationsRoute
-  '/catalog/sessions': typeof CatalogSessionsRoute
   '/crew/$memberId': typeof CrewMemberIdRoute
   '/crew/positions': typeof CrewPositionsRoute
   '/inventory/classes': typeof InventoryClassesRoute
   '/inventory/storage': typeof InventoryStorageRoute
   '/roster/$teamId': typeof RosterTeamIdRoute
   '/catalog/': typeof CatalogIndexRoute
+  '/clubspot/': typeof ClubspotIndexRoute
   '/crew/': typeof CrewIndexRoute
   '/inventory/': typeof InventoryIndexRoute
   '/plans/': typeof PlansIndexRoute
   '/roster/': typeof RosterIndexRoute
   '/rosters/': typeof RostersIndexRoute
   '/teams/': typeof TeamsIndexRoute
+  '/catalog/offerings_/$campId': typeof CatalogOfferingsCampIdRoute
   '/catalog/offerings_/sync': typeof CatalogOfferingsSyncRoute
-  '/catalog/sessions_/$sessionId': typeof CatalogSessionsSessionIdRoute
+  '/clubspot/camps/$campId': typeof ClubspotCampsCampIdRoute
   '/teams/$teamId/roster': typeof TeamsTeamIdRosterRoute
   '/plans/$planId/': typeof PlansPlanIdIndexRoute
   '/teams/$teamId/': typeof TeamsTeamIdIndexRoute
@@ -280,24 +279,24 @@ export interface FileRouteTypes {
     | '/household'
     | '/links'
     | '/catalog/accounts'
-    | '/catalog/forms'
     | '/catalog/offerings'
     | '/catalog/qualifications'
-    | '/catalog/sessions'
     | '/crew/$memberId'
     | '/crew/positions'
     | '/inventory/classes'
     | '/inventory/storage'
     | '/roster/$teamId'
     | '/catalog/'
+    | '/clubspot/'
     | '/crew/'
     | '/inventory/'
     | '/plans/'
     | '/roster/'
     | '/rosters/'
     | '/teams/'
+    | '/catalog/offerings/$campId'
     | '/catalog/offerings/sync'
-    | '/catalog/sessions/$sessionId'
+    | '/clubspot/camps/$campId'
     | '/teams/$teamId/roster'
     | '/plans/$planId/'
     | '/teams/$teamId/'
@@ -310,24 +309,24 @@ export interface FileRouteTypes {
     | '/household'
     | '/links'
     | '/catalog/accounts'
-    | '/catalog/forms'
     | '/catalog/offerings'
     | '/catalog/qualifications'
-    | '/catalog/sessions'
     | '/crew/$memberId'
     | '/crew/positions'
     | '/inventory/classes'
     | '/inventory/storage'
     | '/roster/$teamId'
     | '/catalog'
+    | '/clubspot'
     | '/crew'
     | '/inventory'
     | '/plans'
     | '/roster'
     | '/rosters'
     | '/teams'
+    | '/catalog/offerings/$campId'
     | '/catalog/offerings/sync'
-    | '/catalog/sessions/$sessionId'
+    | '/clubspot/camps/$campId'
     | '/teams/$teamId/roster'
     | '/plans/$planId'
     | '/teams/$teamId'
@@ -340,24 +339,24 @@ export interface FileRouteTypes {
     | '/household'
     | '/links'
     | '/catalog/accounts'
-    | '/catalog/forms'
     | '/catalog/offerings'
     | '/catalog/qualifications'
-    | '/catalog/sessions'
     | '/crew/$memberId'
     | '/crew/positions'
     | '/inventory/classes'
     | '/inventory/storage'
     | '/roster/$teamId'
     | '/catalog/'
+    | '/clubspot/'
     | '/crew/'
     | '/inventory/'
     | '/plans/'
     | '/roster/'
     | '/rosters/'
     | '/teams/'
+    | '/catalog/offerings_/$campId'
     | '/catalog/offerings_/sync'
-    | '/catalog/sessions_/$sessionId'
+    | '/clubspot/camps/$campId'
     | '/teams/$teamId/roster'
     | '/plans/$planId/'
     | '/teams/$teamId/'
@@ -371,24 +370,24 @@ export interface RootRouteChildren {
   HouseholdRoute: typeof HouseholdRoute
   LinksRoute: typeof LinksRoute
   CatalogAccountsRoute: typeof CatalogAccountsRoute
-  CatalogFormsRoute: typeof CatalogFormsRoute
   CatalogOfferingsRoute: typeof CatalogOfferingsRoute
   CatalogQualificationsRoute: typeof CatalogQualificationsRoute
-  CatalogSessionsRoute: typeof CatalogSessionsRoute
   CrewMemberIdRoute: typeof CrewMemberIdRoute
   CrewPositionsRoute: typeof CrewPositionsRoute
   InventoryClassesRoute: typeof InventoryClassesRoute
   InventoryStorageRoute: typeof InventoryStorageRoute
   RosterTeamIdRoute: typeof RosterTeamIdRoute
   CatalogIndexRoute: typeof CatalogIndexRoute
+  ClubspotIndexRoute: typeof ClubspotIndexRoute
   CrewIndexRoute: typeof CrewIndexRoute
   InventoryIndexRoute: typeof InventoryIndexRoute
   PlansIndexRoute: typeof PlansIndexRoute
   RosterIndexRoute: typeof RosterIndexRoute
   RostersIndexRoute: typeof RostersIndexRoute
   TeamsIndexRoute: typeof TeamsIndexRoute
+  CatalogOfferingsCampIdRoute: typeof CatalogOfferingsCampIdRoute
   CatalogOfferingsSyncRoute: typeof CatalogOfferingsSyncRoute
-  CatalogSessionsSessionIdRoute: typeof CatalogSessionsSessionIdRoute
+  ClubspotCampsCampIdRoute: typeof ClubspotCampsCampIdRoute
   TeamsTeamIdRosterRoute: typeof TeamsTeamIdRosterRoute
   PlansPlanIdIndexRoute: typeof PlansPlanIdIndexRoute
   TeamsTeamIdIndexRoute: typeof TeamsTeamIdIndexRoute
@@ -434,13 +433,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CatalogAccountsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/catalog/forms': {
-      id: '/catalog/forms'
-      path: '/catalog/forms'
-      fullPath: '/catalog/forms'
-      preLoaderRoute: typeof CatalogFormsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/catalog/offerings': {
       id: '/catalog/offerings'
       path: '/catalog/offerings'
@@ -455,11 +447,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CatalogQualificationsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/catalog/sessions': {
-      id: '/catalog/sessions'
-      path: '/catalog/sessions'
-      fullPath: '/catalog/sessions'
-      preLoaderRoute: typeof CatalogSessionsRouteImport
+    '/clubspot/': {
+      id: '/clubspot/'
+      path: '/clubspot'
+      fullPath: '/clubspot/'
+      preLoaderRoute: typeof ClubspotIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/crew/': {
@@ -539,6 +531,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TeamsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/catalog/offerings_/$campId': {
+      id: '/catalog/offerings_/$campId'
+      path: '/catalog/offerings/$campId'
+      fullPath: '/catalog/offerings/$campId'
+      preLoaderRoute: typeof CatalogOfferingsCampIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/catalog/offerings_/sync': {
       id: '/catalog/offerings_/sync'
       path: '/catalog/offerings/sync'
@@ -546,11 +545,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CatalogOfferingsSyncRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/catalog/sessions_/$sessionId': {
-      id: '/catalog/sessions_/$sessionId'
-      path: '/catalog/sessions/$sessionId'
-      fullPath: '/catalog/sessions/$sessionId'
-      preLoaderRoute: typeof CatalogSessionsSessionIdRouteImport
+    '/clubspot/camps/$campId': {
+      id: '/clubspot/camps/$campId'
+      path: '/clubspot/camps/$campId'
+      fullPath: '/clubspot/camps/$campId'
+      preLoaderRoute: typeof ClubspotCampsCampIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/plans/$planId/': {
@@ -603,24 +602,24 @@ const rootRouteChildren: RootRouteChildren = {
   HouseholdRoute: HouseholdRoute,
   LinksRoute: LinksRoute,
   CatalogAccountsRoute: CatalogAccountsRoute,
-  CatalogFormsRoute: CatalogFormsRoute,
   CatalogOfferingsRoute: CatalogOfferingsRoute,
   CatalogQualificationsRoute: CatalogQualificationsRoute,
-  CatalogSessionsRoute: CatalogSessionsRoute,
   CrewMemberIdRoute: CrewMemberIdRoute,
   CrewPositionsRoute: CrewPositionsRoute,
   InventoryClassesRoute: InventoryClassesRoute,
   InventoryStorageRoute: InventoryStorageRoute,
   RosterTeamIdRoute: RosterTeamIdRoute,
   CatalogIndexRoute: CatalogIndexRoute,
+  ClubspotIndexRoute: ClubspotIndexRoute,
   CrewIndexRoute: CrewIndexRoute,
   InventoryIndexRoute: InventoryIndexRoute,
   PlansIndexRoute: PlansIndexRoute,
   RosterIndexRoute: RosterIndexRoute,
   RostersIndexRoute: RostersIndexRoute,
   TeamsIndexRoute: TeamsIndexRoute,
+  CatalogOfferingsCampIdRoute: CatalogOfferingsCampIdRoute,
   CatalogOfferingsSyncRoute: CatalogOfferingsSyncRoute,
-  CatalogSessionsSessionIdRoute: CatalogSessionsSessionIdRoute,
+  ClubspotCampsCampIdRoute: ClubspotCampsCampIdRoute,
   TeamsTeamIdRosterRoute: TeamsTeamIdRosterRoute,
   PlansPlanIdIndexRoute: PlansPlanIdIndexRoute,
   TeamsTeamIdIndexRoute: TeamsTeamIdIndexRoute,

@@ -5,10 +5,9 @@ import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogT
 import { Input } from "@/components/ui/input";
 import { refusalOf } from "@/directus/financial-plans";
 import {
-  campOf,
   clubspotSessionLabel,
   freeClubspotSessions,
-  sortForms,
+  sortCamps,
   type CatalogSession,
   type SessionInput,
   type SessionsData,
@@ -16,13 +15,14 @@ import {
 import { Hint, NONE, Pick, Problem } from "./pick";
 
 /**
- * A dialog that adds a session, or changes one: its name, dates, registration form, and the Clubspot session it is.
- * Closes on save; stays open, saying why, when Directus refuses.
+ * A dialog that adds a session, or changes one: its name, dates, camp, and the Clubspot session it is. Closes on
+ * save; stays open, saying why, when Directus refuses.
  */
 export function SessionDialog({
   open,
   onOpenChange,
   session,
+  campId,
   data,
   clubspot,
   onSave,
@@ -31,6 +31,8 @@ export function SessionDialog({
   onOpenChange: (open: boolean) => void;
   /** The session to change, or none to add one. */
   session: CatalogSession | null;
+  /** The camp a new session starts in, or none. */
+  campId: string | null;
   data: SessionsData;
   /** Whether the person reads Clubspot's sessions, to link one. */
   clubspot: boolean;
@@ -43,6 +45,7 @@ export function SessionDialog({
         {open && (
           <SessionForm
             session={session}
+            campId={campId}
             data={data}
             clubspot={clubspot}
             onSave={onSave}
@@ -56,12 +59,14 @@ export function SessionDialog({
 
 function SessionForm({
   session,
+  campId: startCamp,
   data,
   clubspot,
   onSave,
   onDone,
 }: {
   session: CatalogSession | null;
+  campId: string | null;
   data: SessionsData;
   clubspot: boolean;
   onSave: (input: SessionInput) => Promise<void>;
@@ -70,21 +75,17 @@ function SessionForm({
   const [name, setName] = useState(session?.name ?? "");
   const [startsOn, setStartsOn] = useState(session?.starts_on ?? "");
   const [endsOn, setEndsOn] = useState(session?.ends_on ?? "");
-  const [formId, setFormId] = useState(session?.registration_form_id ?? NONE);
+  const [campId, setCampId] = useState(session?.clubspot_camp_id ?? startCamp ?? NONE);
   const [clubspotId, setClubspotId] = useState(session?.clubspot_session_id ?? NONE);
   const [state, setState] = useState<{ kind: "idle" | "saving" } | { kind: "failed"; reason: string }>({
     kind: "idle",
   });
   const backwards = !!startsOn && !!endsOn && endsOn < startsOn;
-  const forms = sortForms(data.forms).filter((f) => f.archived_at === null || f.id === session?.registration_form_id);
-  const formItems = [{ value: NONE, label: "None" }, ...forms.map((f) => ({ value: f.id, label: f.name }))];
-  const camp = campOf(
-    data.forms.find((f) => f.id === formId),
-    data.camps,
-  );
+  const camps = sortCamps(data.camps).filter((c) => !c.archived || c.id === campId);
+  const campItems = [{ value: NONE, label: "No camp yet" }, ...camps.map((c) => ({ value: c.id, label: c.name }))];
   const clubspotItems = [
     { value: NONE, label: "Not linked" },
-    ...(camp ? freeClubspotSessions(data, camp.id, session) : []).map((c) => ({
+    ...(campId === NONE ? [] : freeClubspotSessions(data, campId, session)).map((c) => ({
       value: c.id,
       label: clubspotSessionLabel(c),
     })),
@@ -98,7 +99,7 @@ function SessionForm({
         name: name.trim(),
         starts_on: startsOn,
         ends_on: endsOn,
-        registration_form_id: formId === NONE ? null : formId,
+        clubspot_camp_id: campId === NONE ? null : campId,
         clubspot_session_id: clubspotId === NONE ? null : clubspotId,
       });
       onDone();
@@ -137,43 +138,34 @@ function SessionForm({
           )}
         </FormField>
       </div>
-      <FormField label="Registration form" hint={<Hint>The form families sign up for it on.</Hint>}>
-        {(id) => (
-          <Pick
-            id={id}
-            items={formItems}
-            value={formId}
-            onChange={(v) => {
-              setFormId(v || NONE);
-              // A Clubspot session is in its form's camp, so another form's won't do.
-              setClubspotId(NONE);
-            }}
-          />
-        )}
-      </FormField>
       {clubspot && (
-        <FormField
-          label="Clubspot session"
-          hint={
-            !camp && (
-              <Hint>
-                {formId === NONE
-                  ? "Choose its registration form first."
-                  : "Link its registration form to a Clubspot camp first."}
-              </Hint>
-            )
-          }
-        >
-          {(id) => (
-            <Pick
-              id={id}
-              items={clubspotItems}
-              value={clubspotId}
-              onChange={(v) => setClubspotId(v || NONE)}
-              disabled={!camp}
-            />
-          )}
-        </FormField>
+        <>
+          <FormField label="Camp">
+            {(id) => (
+              <Pick
+                id={id}
+                items={campItems}
+                value={campId}
+                onChange={(v) => {
+                  setCampId(v || NONE);
+                  // A Clubspot session is in its camp, so another camp's won't do.
+                  setClubspotId(NONE);
+                }}
+              />
+            )}
+          </FormField>
+          <FormField label="Clubspot session" hint={campId === NONE && <Hint>Choose its camp first.</Hint>}>
+            {(id) => (
+              <Pick
+                id={id}
+                items={clubspotItems}
+                value={clubspotId}
+                onChange={(v) => setClubspotId(v || NONE)}
+                disabled={campId === NONE}
+              />
+            )}
+          </FormField>
+        </>
       )}
       {state.kind === "failed" && <Problem>{state.reason}</Problem>}
       <DialogFooter>

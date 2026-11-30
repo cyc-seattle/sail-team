@@ -114,11 +114,20 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   how many boats CSC has today. `/inventory/storage` shows each storage area (`storage_areas`, by name) with what's kept there, by boat class and kind, and the ft² its boats take against the area's own; each asset names its area in `location_id` (Location). A Catalog Writer adds and edits them in the app; an asset that leaves is disposed of
   (`disposed_on`), and Bring back clears it. An asset and its boat details are written in one request, so they never
   disagree. Boat rates belong to each plan, on its Assumptions, not here. Anyone who reads `assets` sees Inventory.
-- `src/directus/catalog.ts` reads the catalog for `/catalog`, read only, for anyone who reads `accounts`: Programs
+- `src/directus/catalog.ts` reads the catalog for `/catalog`, for anyone who reads `accounts`: Programs
   (each product under its program area, with the revenue account it's booked to, and a program's color, its program
   group, whether that's a race team, and the race team's Google Group), Offerings (`catalog_offerings`, under their program), Accounts (the chart of accounts by type, and
   where each cost the planning engine works out is booked, `organization_cost_accounts`), and Qualifications, each with
   the others it also meets. It reads only the tables the person can read.
+- `src/directus/sessions.ts` reads and writes the catalog's sessions and registration forms
+  ([cyc-seattle/platform#430](https://github.com/cyc-seattle/platform/issues/430)). A session (`sessions`) is what a
+  family signs up for, such as Week 8, with its dates, and is one Clubspot session (`clubspot_session_id`). A
+  registration form (`registration_forms`) is one Clubspot camp (`clubspot_camp_id`). An offering is one program in a
+  session, and one Clubspot class (`clubspot_class_id`); its name and dates are its session's
+  (`src/directus/offering-session.ts`). `/catalog/sessions` lists sessions under their form, `/catalog/sessions/<id>`
+  is one session with its offerings, and `/catalog/forms` lists the forms. A Catalog Writer adds, edits and archives
+  each of them there and on Offerings, and links them to what Clubspot has when they can read Clubspot's tables.
+  Each Clubspot session and camp is linked from at most one session or form.
 - `src/directus/crew.ts` reads and writes Crew ([cyc-seattle/platform#263](https://github.com/cyc-seattle/platform/issues/263)):
   `crew_members`, each someone already in People; `crew_positions`, each with the qualifications it needs;
   `crew_terms`, one crew member in one position, maybe on a race team (`race_team_id`) or in a program area, from a day

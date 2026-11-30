@@ -186,7 +186,7 @@ export function PlanSyncReview({
                 <div key={f.form?.id ?? "none"} className="grid gap-3 border-l pl-3 sm:pl-4">
                   <GroupHeading
                     level="form"
-                    label={f.form?.name ?? "No form yet"}
+                    label={f.form?.name ?? "No camp yet"}
                     rows={f.offerings.flatMap((o) => o.rows)}
                     ticked={ticked}
                     onTick={tick}
@@ -326,17 +326,17 @@ function FormPicker({
 }) {
   return (
     <label className="ml-6 flex flex-wrap items-center gap-2 text-sm">
-      Form
+      Camp
       <Select
-        items={[{ label: "No form yet", value: NO_FORM }, ...forms.map((f) => ({ label: f.name, value: f.id }))]}
+        items={[{ label: "No camp yet", value: NO_FORM }, ...forms.map((f) => ({ label: f.name, value: f.id }))]}
         value={value ?? NO_FORM}
         onValueChange={(v) => onChange(v === NO_FORM ? null : String(v))}
       >
-        <SelectTrigger aria-label="Form" className="w-64">
+        <SelectTrigger aria-label="Camp" className="w-64">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={NO_FORM}>No form yet</SelectItem>
+          <SelectItem value={NO_FORM}>No camp yet</SelectItem>
           {forms.map((f) => (
             <SelectItem key={f.id} value={f.id}>
               {f.name}

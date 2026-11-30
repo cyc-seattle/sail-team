@@ -1,6 +1,7 @@
 import {
   ChartColumnIcon,
   CircleIcon,
+  ClipboardListIcon,
   ContactIcon,
   IdCardIcon,
   BookOpenIcon,
@@ -19,6 +20,7 @@ const icons: Record<string, LucideIcon> = {
   "/teams": UsersIcon,
   "/crew": IdCardIcon,
   "/household": ContactIcon,
+  "/clubspot": ClipboardListIcon,
   "/links": LinkIcon,
 };
 

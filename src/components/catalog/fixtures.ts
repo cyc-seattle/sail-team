@@ -36,9 +36,8 @@ export const catalog: Catalog = {
   })),
 };
 
-/** The made-up sessions, registration forms and what Clubspot has, as the app reads them. */
+/** The made-up sessions and what Clubspot has, as the app reads them. */
 export const sessionsData: SessionsData = {
-  forms: catalogTables["registration_forms"] as unknown as SessionsData["forms"],
   sessions: catalogTables["sessions"] as unknown as SessionsData["sessions"],
   camps: catalogTables["clubspot_camps"] as unknown as SessionsData["camps"],
   clubspotSessions: catalogTables["clubspot_sessions"] as unknown as SessionsData["clubspotSessions"],
