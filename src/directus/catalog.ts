@@ -10,6 +10,7 @@ import type {
 } from "@/model/catalog";
 import { canRead, type Permissions } from "./access.ts";
 import { readAll } from "./plans.ts";
+import { SESSION_FIELDS, type SessionFields, throughSession, type WithSession } from "./offering-session.ts";
 
 export interface Catalog {
   areas: CatalogArea[];
@@ -80,16 +81,14 @@ export const catalogQuery = (permissions: Permissions | undefined) =>
           "revenue_account_id",
           ...programFields(permissions),
         ]),
-        readIf<CatalogOffering>(permissions, "offerings", [
+        readIf<Omit<CatalogOffering, keyof SessionFields> & WithSession>(permissions, "offerings", [
           "id",
-          "name",
           "product_id",
-          "starts_on",
-          "ends_on",
           "price_cents",
           "capacity",
           "archived_at",
-        ]),
+          ...SESSION_FIELDS,
+        ]).then((rows) => rows.map(throughSession)),
         readIf<CatalogAccount>(permissions, "accounts", [
           "id",
           "number",

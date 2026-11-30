@@ -72,8 +72,35 @@ function shape(row: Row, fields: string | null): Row {
   );
 }
 
+/** An offering with a session of its own, made from its name, dates and form, unless it has one (cyc-seattle/platform#430). */
+function withSession(offering: Row): Row {
+  if (offering["session_id"] !== undefined) return offering;
+  const session = {
+    id: `${String(offering["id"])}-session`,
+    name: offering["name"] ?? "",
+    starts_on: offering["starts_on"] ?? null,
+    ends_on: offering["ends_on"] ?? null,
+    registration_form_id: offering["registration_form_id"] ?? null,
+  };
+  return { ...offering, session_id: session };
+}
+
+/** A made-up table by name, with each offering's session, in it or in a plan offering that names it. */
+function tableOf(table: string): Row[] | undefined {
+  const rows = anyTable(table);
+  if (table === "offerings") return rows?.map(withSession);
+  if (table === "plan_offerings")
+    return rows?.map((row) => {
+      const offering = row["offering_id"];
+      return offering !== null && typeof offering === "object"
+        ? { ...row, offering_id: withSession(offering as Row) }
+        : row;
+    });
+  return rows;
+}
+
 /** A made-up table by name, from whichever area has it. Crew's comes first, for its people. */
-const tableOf = (table: string): Row[] | undefined =>
+const anyTable = (table: string): Row[] | undefined =>
   planSyncTables[table] ??
   crewTables[table] ??
   inventoryTables[table] ??
