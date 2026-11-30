@@ -4,11 +4,13 @@ import {
   samePlannedRows,
   type CatalogDifference,
   type SyncInput,
+  type SyncOffering,
 } from "@cyc-seattle/platform/planning";
 import { customEndpoint } from "@directus/sdk";
 import { queryOptions } from "@tanstack/react-query";
 import type { SyncNames, SyncRow } from "@/model/plan-sync";
 import { appDirectus } from "./app.ts";
+import { SESSION_FIELDS, type WithSession } from "./offering-session.ts";
 import { readAll } from "./plans.ts";
 
 // The plan-to-catalog sync (cyc-seattle/platform#395): reads the plan in force for a year and the catalog it plans
@@ -44,6 +46,20 @@ async function readIn<T>(table: string, field: string, ids: string[], fields: st
   for (let i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100));
   return (await Promise.all(chunks.map((chunk) => readAll<T>(table, { [field]: { _in: chunk } }, fields)))).flat();
 }
+
+type SessionOffering = Omit<SyncOffering, "session_id" | "name" | "registration_form_id" | "starts_on" | "ends_on"> & {
+  session_id: (NonNullable<WithSession["session_id"]> & { id: string }) | null;
+};
+
+/** A catalog offering as the sync reads it, with its session's name, dates and form as its own. */
+const synced = ({ session_id: session, ...offering }: SessionOffering): SyncOffering => ({
+  ...offering,
+  session_id: session?.id ?? null,
+  name: session?.name ?? null,
+  starts_on: session?.starts_on ?? null,
+  ends_on: session?.ends_on ?? null,
+  registration_form_id: session?.registration_form_id ?? null,
+});
 
 /** The years with a Financial Plan, newest first, and the one to sync first: the latest with a plan in force. */
 export function yearsOf(sets: Pick<FinancialPlanRow, "fiscal_year" | "effective_from">[], today: string) {
@@ -102,30 +118,27 @@ export const planSyncQuery = (year: number | undefined, today: string) =>
       const OFFERING_FIELDS = [
         "id",
         "product_id",
-        "session_id",
-        "name",
-        "registration_form_id",
-        "starts_on",
-        "ends_on",
+        "session_id.id",
+        ...SESSION_FIELDS,
         "capacity",
         "price_cents",
         "archived_at",
         "confirmed_count",
       ];
-      const SESSION_FIELDS = ["id", "name", "starts_on", "ends_on", "registration_form_id", "archived_at"];
+      const CATALOG_SESSION_FIELDS = ["id", "name", "starts_on", "ends_on", "registration_form_id", "archived_at"];
       // The catalog sessions the plan links to, and those it could link to by name.
       const [linked, sameName] = await Promise.all([
         readIn<SyncInput["sessions"][number]>(
           "sessions",
           "id",
           planSessions.flatMap((s) => (s.session_id === null ? [] : [s.session_id])),
-          SESSION_FIELDS,
+          CATALOG_SESSION_FIELDS,
         ),
         readIn<SyncInput["sessions"][number]>(
           "sessions",
           "name",
           [...new Set(planSessions.map((s) => s.name))],
-          SESSION_FIELDS,
+          CATALOG_SESSION_FIELDS,
         ),
       ]);
       const sessions = [...new Map([...linked, ...sameName].map((s) => [s.id, s])).values()];
@@ -139,13 +152,13 @@ export const planSyncQuery = (year: number | undefined, today: string) =>
             "end_time",
             "kind",
           ]),
-          readIn<SyncInput["offerings"][number]>("offerings", "id", offeringIds, OFFERING_FIELDS),
-          readIn<SyncInput["offerings"][number]>(
+          readIn<SessionOffering>("offerings", "id", offeringIds, OFFERING_FIELDS).then((rows) => rows.map(synced)),
+          readIn<SessionOffering>(
             "offerings",
             "session_id",
             sessions.map((s) => s.id),
             OFFERING_FIELDS,
-          ),
+          ).then((rows) => rows.map(synced)),
           readIn<SyncInput["schedule"][number]>("offering_schedule", "offering_id", offeringIds, [
             "id",
             "offering_id",
@@ -267,22 +280,11 @@ export async function applyRow(row: SyncRow, context: ApplyContext): Promise<voi
     case "make-offering": {
       const sessionId = "session_id" in row.session ? row.session.session_id : context.made.get(row.session.make);
       if (sessionId === undefined) throw new Error("Add its session first.");
-      const [session] = await readAll<{
-        name: string;
-        starts_on: string;
-        ends_on: string;
-        registration_form_id: string | null;
-      }>("sessions", { id: { _eq: sessionId } }, ["name", "starts_on", "ends_on", "registration_form_id"]);
-      // The offering's own name, dates and form stay until they're dropped for its session's (#430, step 7).
       const offering = (await write("POST", "/items/offerings", {
         product_id: row.product_id,
         session_id: sessionId,
         capacity: row.capacity,
         price_cents: row.price_cents,
-        name: session?.name ?? null,
-        starts_on: session?.starts_on ?? null,
-        ends_on: session?.ends_on ?? null,
-        registration_form_id: session?.registration_form_id ?? null,
       })) as { id: string };
       if (row.schedule.length > 0)
         await write(

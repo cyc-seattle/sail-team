@@ -129,11 +129,8 @@ export class Squad {
     });
     const offering = await this.create("offerings", {
       product_id: program["product_id"],
-      starts_on: startsOn,
-      ends_on: endsOn,
       capacity: null,
       clubspot_class_id: klass["id"],
-      clubspot_session_id: session["id"],
       session_id: catalogSession["id"],
     });
     return {
