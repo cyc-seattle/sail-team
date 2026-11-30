@@ -904,7 +904,7 @@ export const tables: Record<string, Row[]> = {
     const session = rowsOf(planIds, "plan_sessions").find((x) => x["id"] === r["plan_session_id"]);
     return {
       ...r,
-      offering_id: { id: planned.id, name: planned.name, product_id },
+      offering_id: { id: planned.id, session_id: { name: planned.name }, product_id },
       ...(r["product_id"] !== undefined && { product_id }),
       plan_session_id: session
         ? { id: session["id"], name: session["name"], starts_on: session["starts_on"], ends_on: session["ends_on"] }

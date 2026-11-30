@@ -19,7 +19,6 @@ const offeringOf = (o: Row) => (o["offering_id"] as { id: string }).id;
 const differs: Record<string, Row> = {
   "Guppies Week 2": { price_cents: 37_500 },
   "Sea Otters Week 1": { capacity: 8 },
-  "Opti Camp Week 3": { starts_on: null, ends_on: null },
 };
 
 // Budget's planned sessions are in the catalog already, but Week 9, which it plans with no catalog offering yet, and
@@ -47,16 +46,14 @@ const sessions: Row[] = [
   ).values(),
 ];
 
+const sessionOf = (id: unknown) => sessions.find((s) => s["id"] === id) ?? null;
+
 const catalogRows: Row[] = planned.map((o) => {
   const catalog = catalogOfferings.get(offeringOf(o))!;
   return {
     id: catalog.id,
     product_id: catalog.product_id,
-    session_id: planSessions.find((s) => s["id"] === o["plan_session_id"])?.["session_id"] ?? null,
-    name: catalog.name,
-    registration_form_id: o["plan_id"] === ids.summerBudget ? summerForm.id : null,
-    starts_on: o["starts_on"],
-    ends_on: o["ends_on"],
+    session_id: sessionOf(planSessions.find((s) => s["id"] === o["plan_session_id"])?.["session_id"]),
     capacity: o["capacity"],
     price_cents: o["price_cents"],
     archived_at: null,
@@ -68,10 +65,16 @@ const catalogRows: Row[] = planned.map((o) => {
 // A week only the "Two coaches" draft plans, with sailors already registered, which the sync offers to archive.
 const cut = { id: "catalog:Guppies Week 10", product_id: catalogRows[0]!["product_id"], name: "Guppies Week 10" };
 catalogRows.push({
-  ...cut,
-  registration_form_id: summerForm.id,
-  starts_on: "2027-08-23",
-  ends_on: "2027-08-27",
+  id: cut.id,
+  product_id: cut.product_id,
+  session_id: {
+    id: "session:Week 10",
+    name: "Week 10",
+    starts_on: "2027-08-23",
+    ends_on: "2027-08-27",
+    registration_form_id: summerForm.id,
+    archived_at: null,
+  },
   capacity: 12,
   price_cents: 39_500,
   archived_at: null,
@@ -80,7 +83,7 @@ catalogRows.push({
 const cutPlanned: Row = {
   id: "plan-offering-guppies-week-10",
   plan_id: ids.summerTwo,
-  offering_id: { id: cut.id, name: cut.name, product_id: { id: cut.product_id } },
+  offering_id: { id: cut.id, session_id: { name: cut.name }, product_id: { id: cut.product_id } },
   starts_on: "2027-08-23",
   ends_on: "2027-08-27",
   capacity: 12,

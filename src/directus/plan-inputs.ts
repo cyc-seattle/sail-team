@@ -322,7 +322,7 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id" | "status">
           Omit<PlanOffering, "offering_id" | "product_id"> & {
             product_id: PlannedProduct | null;
             plan_session_id: { name: string; starts_on: string; ends_on: string } | null;
-            offering_id: { id: string; name: string | null; product_id: PlannedProduct } | null;
+            offering_id: { id: string; session_id: { name: string } | null; product_id: PlannedProduct } | null;
           }
         >("plan_offerings", planIds, [
           "*",
@@ -331,7 +331,7 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id" | "status">
           "plan_session_id.starts_on",
           "plan_session_id.ends_on",
           "offering_id.id",
-          "offering_id.name",
+          "offering_id.session_id.name",
           ...productFields("offering_id.product_id"),
         ]).then((rows) =>
           rows.map(({ offering_id: planned, product_id, plan_session_id, ...o }) => {
@@ -339,11 +339,11 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id" | "status">
             return {
               ...o,
               offering_id: planned?.id ?? null,
-              name: plan_session_id?.name ?? planned?.name ?? product.name,
+              name: plan_session_id?.name ?? planned?.session_id?.name ?? product.name,
               product_id: product,
-              // Its planned session's dates, once its own are dropped for them (cyc-seattle/platform#430).
-              starts_on: plan_session_id?.starts_on ?? o.starts_on,
-              ends_on: plan_session_id?.ends_on ?? o.ends_on,
+              // Every plan offering has a planned session since platform's cyc0039.
+              starts_on: plan_session_id?.starts_on ?? "",
+              ends_on: plan_session_id?.ends_on ?? "",
             };
           }),
         ),

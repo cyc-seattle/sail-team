@@ -72,15 +72,18 @@ function shape(row: Row, fields: string | null): Row {
   );
 }
 
-/** An offering with a session of its own, made from its name, dates and form, unless it has one (cyc-seattle/platform#430). */
-function withSession(offering: Row): Row {
+/**
+ * An offering with a session of its own, made from its name, dates and form, unless it has one. Directus has dropped
+ * those for its session's, so the offering keeps none of them (cyc-seattle/platform#430).
+ */
+function withSession({ name, starts_on, ends_on, registration_form_id, ...offering }: Row): Row {
   if (offering["session_id"] !== undefined) return offering;
   const session = {
     id: `${String(offering["id"])}-session`,
-    name: offering["name"] ?? "",
-    starts_on: offering["starts_on"] ?? null,
-    ends_on: offering["ends_on"] ?? null,
-    registration_form_id: offering["registration_form_id"] ?? null,
+    name: name ?? "",
+    starts_on: starts_on ?? null,
+    ends_on: ends_on ?? null,
+    registration_form_id: registration_form_id ?? null,
   };
   return { ...offering, session_id: session };
 }

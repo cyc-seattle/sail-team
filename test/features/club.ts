@@ -164,12 +164,15 @@ export class Club {
 
   /** An offering in `plan` of `sailors` at `price` cents each, with `costs` cents of its own costs. Returns it. */
   async offering(plan: string, name: string, sailors: number, price: number, costs = 0, extra: Row = {}): Promise<Row> {
-    // A plan offering plans a catalog offering, which names its product and itself (cyc-seattle/platform#395).
-    const catalog = await this.create("offerings", { product_id: this.productId, name });
-    const offering = await this.inPlan("plan_offerings", plan, {
-      offering_id: catalog["id"],
+    // A plan offering plans a catalog offering, its product in a session, which names it (cyc-seattle/platform#430).
+    const session = await this.create("sessions", {
+      name,
       starts_on: `${this.year}-07-05`,
       ends_on: `${this.year}-07-16`,
+    });
+    const catalog = await this.create("offerings", { product_id: this.productId, session_id: session["id"] });
+    const offering = await this.inPlan("plan_offerings", plan, {
+      offering_id: catalog["id"],
       capacity: sailors,
       target_enrollment: sailors,
       price_cents: price,
