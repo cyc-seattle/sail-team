@@ -1,12 +1,22 @@
 import type { SyncOffering } from "@cyc-seattle/platform/planning";
 import { describe, expect, it } from "vitest";
-import { describeRow, scheduleText, syncGroups, ticked, type SyncNames } from "../src/model/plan-sync";
+import {
+  applyOrder,
+  describeRow,
+  scheduleText,
+  sessionGroups,
+  syncGroups,
+  ticked,
+  type SyncNames,
+  type SyncRow,
+} from "../src/model/plan-sync";
 
 // The plan-to-catalog sync's review (cyc-seattle/platform#395). Every figure is made up.
 
 const offering = (id: string, fields: Partial<SyncOffering> = {}): SyncOffering => ({
   id,
   product_id: "guppies",
+  session_id: null,
   name: "Week 1",
   registration_form_id: "summer-form",
   starts_on: "2027-06-21",
@@ -29,12 +39,18 @@ const names: SyncNames = {
     { id: "doublehanded", name: "Doublehanded" },
   ],
   forms: [{ id: "summer-form", name: "2027 Summer Sailing Camps" }],
+  planSessions: [{ id: "plan-week-9", name: "Week 9", starts_on: "2027-08-16" }],
+  planOfferings: [{ id: "p9", product_id: "guppies", plan_session_id: "plan-week-9" }],
+  sessions: [],
 };
 
 const empty = { fields: [], schedule: null, adds: [], changes: [], archives: [], skipped: [] };
 
 describe("the sync's review", () => {
   const difference = {
+    sessions: [],
+    makes: [],
+    blocked: [],
     offerings: [
       {
         ...empty,
@@ -69,10 +85,10 @@ describe("the sync's review", () => {
   });
 
   it("ticks every row to start with, but an archive of an offering with registrations, and a skipped activity", () => {
-    expect([...ticked(syncGroups(difference, names))].sort()).toEqual([
-      "spring:add:2027-03-02:16:00:00",
-      "week-2:price_cents",
-    ]);
+    const rows = syncGroups(difference, names).flatMap((g) =>
+      g.forms.flatMap((f) => f.offerings.flatMap((o) => o.rows)),
+    );
+    expect([...ticked(rows)].sort()).toEqual(["spring:add:2027-03-02:16:00:00", "week-2:price_cents"]);
   });
 
   it("says what each row does in words", () => {
@@ -88,6 +104,75 @@ describe("the sync's review", () => {
         what: "Offering not in the plan in force. 4 registered.",
       },
     ]);
+  });
+});
+
+describe("the sync's new sessions and offerings", () => {
+  const week9 = {
+    key: "Week 9|2027-08-16|2027-08-20",
+    plan_session_ids: ["plan-week-9", "doublehanded-week-9"],
+    name: "Week 9",
+    starts_on: "2027-08-16",
+    ends_on: "2027-08-20",
+  };
+  const difference = {
+    sessions: [
+      { kind: "make" as const, planned: week9 },
+      {
+        kind: "conflict" as const,
+        session: {
+          id: "week-1",
+          name: "Week 1",
+          starts_on: "2027-06-21",
+          ends_on: "2027-06-25",
+          registration_form_id: null,
+          archived_at: null,
+        },
+        planned: [
+          { ...week9, name: "Week 1", starts_on: "2027-06-21", ends_on: "2027-06-25" },
+          { ...week9, name: "Week 1", starts_on: "2027-06-21", ends_on: "2027-06-24" },
+        ],
+      },
+    ],
+    makes: [
+      {
+        kind: "make" as const,
+        plan_offering_id: "p9",
+        product_id: "guppies",
+        session: { make: week9.key },
+        capacity: 12,
+        price_cents: 39_500,
+        schedule: [1, 2, 3, 4, 5].map((weekday) => ({ weekday, start_time: "09:00:00", end_time: "15:00:00" })),
+        adds: [],
+        skipped: [],
+      },
+    ],
+    blocked: [],
+    offerings: [],
+    archives: [],
+  };
+
+  it("lists each session to make or in dispute, and names a new offering by its planned session", () => {
+    expect(sessionGroups(difference).map((g) => [g.label, g.rows.map((r) => describeRow(r).action)])).toEqual([
+      ["Week 9, Mon, Aug 16 to Fri, Aug 20", ["Add"]],
+      ["Week 1, Mon, Jun 21 to Fri, Jun 25", ["Can't sync"]],
+    ]);
+    const [area] = syncGroups(difference, names);
+    expect(area!.forms[0]!.offerings.map((o) => [o.label, o.rows.map(describeRow)])).toEqual([
+      ["Guppies Week 9", [{ action: "Add", what: "New offering: 12 sailors, $395, Mon–Fri 9 am–3 pm" }]],
+    ]);
+  });
+
+  it("ticks a make, but not a session in dispute", () => {
+    expect([...ticked(sessionGroups(difference).flatMap((g) => g.rows))]).toEqual([`session:make:${week9.key}`]);
+  });
+
+  it("applies sessions first, so a new offering finds its new session", () => {
+    const rows = [
+      { kind: "make-offering", id: "o" },
+      { kind: "make-session", id: "s" },
+    ] as SyncRow[];
+    expect(applyOrder(rows).map((r) => r.id)).toEqual(["s", "o"]);
   });
 });
 
