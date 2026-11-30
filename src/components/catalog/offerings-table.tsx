@@ -1,7 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { LabeledSwitch } from "@/components/labeled-switch";
-import { ReportSection } from "@/components/plans/reports/report-page";
 import { RegistrationCount } from "@/components/registration-count";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -10,15 +9,16 @@ import { cn } from "@/lib/utils";
 import type { CatalogOffering, CatalogProduct } from "@/model/catalog";
 import { formatDay } from "@/model/dates";
 import { formatCents } from "@/model/money";
-import { differences, type CheckField, type Difference } from "@/model/offering-checks";
+import { compare, differs, type Comparison } from "@/model/offering-checks";
 import {
   noRegistrations,
   sortCamps,
+  totalOf,
   type CatalogSession,
   type ClubspotCamp,
   type Registrations,
 } from "@/model/sessions";
-import { DifferenceMark } from "./difference-mark";
+import { WarningsMark } from "./warnings-mark";
 
 export type GroupBy = "camp" | "program" | "session";
 
@@ -33,10 +33,12 @@ interface OfferingRow {
   program: string;
   session: CatalogSession | null;
   camp: ClubspotCamp | null;
-  differences: Difference[];
+  comparison: Comparison;
 }
 
 const byName = new Intl.Collator("en-US", { numeric: true, sensitivity: "base" });
+const none: Comparison = { fields: [], notes: [] };
+const dash = <span className="text-muted-foreground">–</span>;
 
 /** The group a row goes under, as a key to gather by and a heading to show, in the order the groups come. */
 function groupOf(row: OfferingRow, by: GroupBy, camps: ClubspotCamp[]): { key: string; label: string; order: string } {
@@ -45,21 +47,21 @@ function groupOf(row: OfferingRow, by: GroupBy, camps: ClubspotCamp[]): { key: s
   }
   if (by === "session") {
     const s = row.session;
-    const label = [s?.name ?? "No session", row.camp?.name ?? "No camp yet"].join(" · ");
+    const label = [s?.name ?? "No session", row.camp?.name].filter(Boolean).join(" · ");
     return { key: s?.id ?? "", label, order: `${s?.starts_on ?? ""}|${label}` };
   }
   const rank = row.camp ? sortCamps(camps).findIndex((c) => c.id === row.camp!.id) : -1;
-  return {
-    key: row.camp?.id ?? "",
-    label: row.camp?.name ?? "No camp yet",
-    order: String(rank + 1).padStart(4, "0"),
-  };
+  return { key: row.camp?.id ?? "", label: row.camp?.name ?? "No camp", order: String(rank + 1).padStart(4, "0") };
 }
 
+/** The year an offering runs in: its session's. One in no session runs in every year. */
+const yearOf = (row: OfferingRow) => (row.session ? Number(row.session.starts_on.slice(0, 4)) : null);
+
 /**
- * Every offering, one to a row, grouped by camp, program or session: its session's dates, its camp, its price and
- * places, and how full it is. A value that differs from the plan in force, or from Clubspot, carries a warning that
- * says what the other side has. Offerings change in the plan, then Sync from plan, so nothing here is edited.
+ * Every offering in a year, one to a row, grouped by camp, program or session, each group with its registrations
+ * added up: its session's dates, its camp, its price, and how full it is. An offering that differs from the plan in
+ * force, or from Clubspot, has a warning that compares them. Offerings change in the plan, then Sync from plan, so
+ * nothing here is edited.
  */
 export function OfferingsTable({
   offerings,
@@ -69,7 +71,8 @@ export function OfferingsTable({
   clubspot,
   registrations,
   planned,
-  today,
+  year,
+  onYear,
   groupBy,
   onGroupBy,
   actions,
@@ -78,22 +81,21 @@ export function OfferingsTable({
   products: CatalogProduct[];
   sessions: CatalogSession[];
   camps: ClubspotCamp[];
-  /** What Clubspot has, to check against, or none for someone who can't read it. */
+  /** What Clubspot has, to compare with, or none for someone who can't read it. */
   clubspot: ClubspotData | null;
   /** Each offering's registrations, by its id, or none for someone who can't read them. */
   registrations: Map<string, Registrations> | null;
   /** What the plan in force says of each offering it plans, or none for someone who can't read plans. */
   planned: Map<string, PlannedOffering> | null;
-  /** Today, `YYYY-MM-DD`. */
-  today: string;
+  year: number;
+  onYear: (year: number) => void;
   groupBy: GroupBy;
   onGroupBy: (groupBy: GroupBy) => void;
   /** Its buttons, such as Sync from plan for a Catalog Writer. */
   actions?: ReactNode;
 }) {
-  const [showPast, setShowPast] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
-  const [onlyDifferences, setOnlyDifferences] = useState(false);
+  const [onlyWarnings, setOnlyWarnings] = useState(false);
   const rows: OfferingRow[] = offerings.map((offering) => {
     const product = products.find((p) => p.id === offering.product_id);
     const session = sessions.find((s) => s.id === offering.session_id) ?? null;
@@ -107,28 +109,29 @@ export function OfferingsTable({
       session,
       camp,
       // An archived offering has left the plan, and Clubspot, on purpose.
-      differences:
+      comparison:
         offering.archived_at !== null
-          ? []
-          : differences(
+          ? none
+          : compare(
               offering,
               session,
               planned === null ? null : planned.get(offering.id),
               clubspot && {
                 session: theirs,
-                className: theirClass?.name ?? null,
+                class: theirClass,
                 offered: clubspot.offered.has(key),
                 cap: clubspot.caps.get(key) ?? null,
               },
             ),
     };
   });
+  const years = [...new Set([year, ...rows.flatMap((r) => yearOf(r) ?? [])])].sort((a, b) => b - a);
   const shown = rows
     .filter(
       (r) =>
+        (yearOf(r) === null || yearOf(r) === year) &&
         (showArchived || r.offering.archived_at === null) &&
-        (showPast || !r.session || r.session.ends_on >= today) &&
-        (!onlyDifferences || r.differences.length > 0),
+        (!onlyWarnings || differs(r.comparison)),
     )
     .sort(
       (a, b) =>
@@ -142,118 +145,147 @@ export function OfferingsTable({
     groups.set(g.key, group);
   }
   const ordered = [...groups.entries()].sort(([, a], [, b]) => byName.compare(a.order, b.order));
+  const show = { program: groupBy !== "program", session: groupBy !== "session", camp: groupBy !== "camp" };
+  // The columns up to and including Price, which the group row's label spans: the shown ones of Program, Session and
+  // Camp, Start, End, and Price.
+  const lead = Number(show.program) + Number(show.session) + Number(show.camp) + 3;
+  const counted = (r: OfferingRow) => ({
+    registrations: registrations?.get(r.offering.id) ?? noRegistrations,
+    capacity: r.offering.capacity,
+  });
 
   return (
-    <ReportSection id="offerings" title="Offerings" actions={actions}>
+    <section aria-label="Offerings" className="grid gap-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <label className="flex items-center gap-2 text-sm">
-          Group by
-          <Select items={groupings} value={groupBy} onValueChange={(v) => onGroupBy((v as GroupBy | null) ?? "camp")}>
-            <SelectTrigger aria-label="Group by" className="h-8 w-32">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {groupings.map((g) => (
-                <SelectItem key={g.value} value={g.value}>
-                  {g.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </label>
-        <LabeledSwitch label="Show past" checked={showPast} onChange={setShowPast} />
+        <Choice
+          label="Year"
+          items={years.map((y) => ({ value: String(y), label: String(y) }))}
+          value={String(year)}
+          onChange={(v) => onYear(Number(v))}
+        />
+        <Choice label="Group by" items={groupings} value={groupBy} onChange={(v) => onGroupBy(v as GroupBy)} />
         <LabeledSwitch label="Show archived" checked={showArchived} onChange={setShowArchived} />
         {(planned !== null || clubspot !== null) && (
-          <LabeledSwitch label="Show only differences" checked={onlyDifferences} onChange={setOnlyDifferences} />
+          <LabeledSwitch label="Show only warnings" checked={onlyWarnings} onChange={setOnlyWarnings} />
         )}
+        <div className="ml-auto">{actions}</div>
       </div>
       {ordered.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {onlyDifferences ? "Every offering matches." : "No offerings coming up."}
-        </p>
+        <p className="text-sm text-muted-foreground">{onlyWarnings ? "No warnings." : "No offerings this year."}</p>
       ) : (
         <Table aria-label="Offerings">
           <TableHeader>
             <TableRow>
-              <TableHead>Program</TableHead>
-              <TableHead>Session</TableHead>
+              {show.program && <TableHead>Program</TableHead>}
+              {show.session && <TableHead>Session</TableHead>}
               <TableHead>Start</TableHead>
               <TableHead>End</TableHead>
-              <TableHead>Camp</TableHead>
+              {show.camp && <TableHead>Camp</TableHead>}
               <TableHead className="text-right">Price</TableHead>
-              <TableHead className="text-right">Capacity</TableHead>
               {registrations && <TableHead>Registrations</TableHead>}
-              <TableHead>Checks</TableHead>
+              <TableHead>Warnings</TableHead>
             </TableRow>
           </TableHeader>
-          {ordered.map(([key, g]) => (
-            <TableBody key={key}>
-              <TableRow highlight={false} className="bg-muted/50">
-                <TableHead scope="rowgroup" colSpan={registrations ? 9 : 8}>
-                  {g.label} <span className="font-normal text-muted-foreground tabular-nums">{g.rows.length}</span>
-                </TableHead>
-              </TableRow>
-              {g.rows.map((r) => (
-                <OfferingLine key={r.offering.id} row={r} registrations={registrations} clubspot={clubspot !== null} />
-              ))}
-            </TableBody>
-          ))}
+          {ordered.map(([key, g]) => {
+            const total = totalOf(g.rows.map(counted));
+            return (
+              <TableBody key={key}>
+                <TableRow highlight={false} className="bg-muted/50">
+                  <TableHead scope="rowgroup" colSpan={lead}>
+                    {g.label}
+                  </TableHead>
+                  {registrations && (
+                    <TableCell>
+                      <RegistrationCount registrations={total.registrations} capacity={total.capacity} />
+                    </TableCell>
+                  )}
+                  <TableCell />
+                </TableRow>
+                {g.rows.map((r) => (
+                  <OfferingLine
+                    key={r.offering.id}
+                    row={r}
+                    show={show}
+                    registrations={registrations}
+                    clubspot={clubspot !== null}
+                  />
+                ))}
+              </TableBody>
+            );
+          })}
         </Table>
       )}
-    </ReportSection>
+    </section>
+  );
+}
+
+/** A labelled select beside the table's switches. */
+function Choice({
+  label,
+  items,
+  value,
+  onChange,
+}: {
+  label: string;
+  items: { value: string; label: string }[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="flex items-center gap-2 text-sm">
+      {label}
+      <Select items={items} value={value} onValueChange={(v) => v !== null && onChange(String(v))}>
+        <SelectTrigger aria-label={label} className="h-8 w-28">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {items.map((i) => (
+            <SelectItem key={i.value} value={i.value}>
+              {i.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </label>
   );
 }
 
 function OfferingLine({
   row,
+  show,
   registrations,
   clubspot,
 }: {
   row: OfferingRow;
+  show: { program: boolean; session: boolean; camp: boolean };
   registrations: Map<string, Registrations> | null;
   /** Whether the person reads Clubspot's camps, to link one. */
   clubspot: boolean;
 }) {
   const { offering, session, camp } = row;
-  const at = (field: CheckField) => row.differences.filter((d) => d.field === field);
-  const marked = (field: CheckField, value: ReactNode, what: string) => (
-    <span className="inline-flex items-center gap-1">
-      {value}
-      <DifferenceMark differences={at(field)} label={`${what} differs`} />
-    </span>
-  );
   return (
     <TableRow className={cn(offering.archived_at !== null && "text-muted-foreground")}>
-      <TableCell className="font-medium">{row.program}</TableCell>
-      <TableCell>{marked("session", session?.name ?? "", "Session")}</TableCell>
-      <TableCell className="whitespace-nowrap tabular-nums">
-        {marked("start", session ? formatDay(session.starts_on) : "", "Start")}
-      </TableCell>
-      <TableCell className="whitespace-nowrap tabular-nums">
-        {marked("end", session ? formatDay(session.ends_on) : "", "End")}
-      </TableCell>
-      <TableCell>
-        {camp ? (
-          clubspot ? (
-            <Link to="/clubspot/camps/$campId" params={{ campId: camp.id }} className="text-link hover:underline">
-              {camp.name}
-            </Link>
+      {show.program && <TableCell className="font-medium">{row.program}</TableCell>}
+      {show.session && <TableCell>{session?.name ?? dash}</TableCell>}
+      <TableCell className="whitespace-nowrap tabular-nums">{session ? formatDay(session.starts_on) : dash}</TableCell>
+      <TableCell className="whitespace-nowrap tabular-nums">{session ? formatDay(session.ends_on) : dash}</TableCell>
+      {show.camp && (
+        <TableCell>
+          {camp ? (
+            clubspot ? (
+              <Link to="/clubspot/camps/$campId" params={{ campId: camp.id }} className="text-link hover:underline">
+                {camp.name}
+              </Link>
+            ) : (
+              camp.name
+            )
           ) : (
-            camp.name
-          )
-        ) : (
-          <span className="text-muted-foreground">No camp yet</span>
-        )}
-      </TableCell>
+            dash
+          )}
+        </TableCell>
+      )}
       <TableCell className="text-right tabular-nums">
-        {marked(
-          "price",
-          offering.price_cents === null ? "" : formatCents(offering.price_cents, offering.price_cents % 100 === 0),
-          "Price",
-        )}
-      </TableCell>
-      <TableCell className="text-right tabular-nums">
-        {marked("capacity", offering.capacity ?? "", "Capacity")}
+        {offering.price_cents === null ? dash : formatCents(offering.price_cents, offering.price_cents % 100 === 0)}
       </TableCell>
       {registrations && (
         <TableCell>
@@ -264,7 +296,10 @@ function OfferingLine({
         </TableCell>
       )}
       <TableCell>
-        <DifferenceMark differences={at("offering")} label={`${row.program} ${session?.name ?? ""} checks`} />
+        <WarningsMark
+          comparison={row.comparison}
+          label={`Warnings for ${row.program}${session ? `, ${session.name}` : ""}`}
+        />
       </TableCell>
     </TableRow>
   );

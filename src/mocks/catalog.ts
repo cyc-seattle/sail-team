@@ -159,11 +159,25 @@ const clubspotSessions: Row[] = [
 ];
 
 const summerClasses = ["Guppies", "Sea Otters", "Opti Camp", "Sailqube Camp", "420 Camp", "Keelboat Camp"];
+/** What each summer class costs in Clubspot. */
+const summerPrices: Record<string, number> = {
+  Guppies: 39_500,
+  "Sea Otters": 39_500,
+  "Opti Camp": 52_500,
+  "Sailqube Camp": 52_500,
+  "420 Camp": 61_000,
+  "Keelboat Camp": 65_000,
+};
 const clubspotClasses: Row[] = [
-  ...summerClasses.map((name) => ({ id: `class-2027-${name}`, camp_id: "camp-summer-2027", name })),
-  { id: "class-2027-jpod", camp_id: "camp-teams-2027", name: "J-Pod" },
-  { id: "class-2026-Guppies", camp_id: "camp-summer-2026", name: "Guppies" },
-  { id: "class-2026-Opti Camp", camp_id: "camp-summer-2026", name: "Opti Camp" },
+  ...summerClasses.map((name) => ({
+    id: `class-2027-${name}`,
+    camp_id: "camp-summer-2027",
+    name,
+    price_cents: summerPrices[name],
+  })),
+  { id: "class-2027-jpod", camp_id: "camp-teams-2027", name: "J-Pod", price_cents: 145_000 },
+  { id: "class-2026-Guppies", camp_id: "camp-summer-2026", name: "Guppies", price_cents: 37_500 },
+  { id: "class-2026-Opti Camp", camp_id: "camp-summer-2026", name: "Opti Camp", price_cents: 50_000 },
 ];
 
 /** Each summer class's cap, as the catalog has it, but Guppies, whose cap Clubspot sets at 12 in Week 1. */

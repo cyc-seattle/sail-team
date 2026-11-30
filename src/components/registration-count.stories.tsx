@@ -16,7 +16,7 @@ export const PlacesLeft: Story = {
   },
 };
 
-/** Full, with a waitlist: nothing to do, so it stays plain. */
+/** Full, with a waitlist: nothing to do, so the waitlist shows in the info color. */
 export const FullWithAWaitlist: Story = {
   args: { registrations: { confirmed: 12, waitlist: 3 }, capacity: 12 },
   play: async ({ canvasElement }) => {
@@ -42,10 +42,10 @@ export const WaitlistWithPlacesLeft: Story = {
   },
 };
 
-/** With no capacity, only how many are confirmed, and no bar. */
+/** With no capacity, a dash for it, over an empty bar. */
 export const NoCapacity: Story = {
   args: { registrations: { confirmed: 5, waitlist: 0 }, capacity: null },
   play: async ({ canvasElement }) => {
-    await expect(canvasElement).toHaveTextContent("5 confirmed");
+    await expect(canvasElement).toHaveTextContent("5 / –");
   },
 };

@@ -54,6 +54,8 @@ export interface ClubspotClass {
   id: string;
   camp_id: string;
   name: string;
+  /** What it costs in Clubspot. */
+  price_cents: number | null;
 }
 
 /** The catalog's sessions, and Clubspot's camps, sessions and classes to link them to, as far as the person can read. */
@@ -79,6 +81,28 @@ export const addRegistrations = (a: Registrations, b: Registrations): Registrati
 });
 
 /** Whether a count needs someone to act: more confirmed than there are places, or a waitlist with places left. */
+/** The parts of a registration bar, each as a share of its width: confirmed within capacity, confirmed over it, and waitlisted. */
+export function registrationBar(
+  { confirmed, waitlist }: Registrations,
+  capacity: number | null,
+): { within: number; over: number; waiting: number } {
+  if (capacity === null) return { within: 0, over: 0, waiting: 0 };
+  const total = Math.max(capacity, confirmed + waitlist, 1);
+  const within = Math.min(confirmed, capacity);
+  return { within: within / total, over: (confirmed - within) / total, waiting: waitlist / total };
+}
+
+/** Totals for a group: registrations added, and places added, or none when any doesn't say. */
+export function totalOf(items: { registrations: Registrations; capacity: number | null }[]): {
+  registrations: Registrations;
+  capacity: number | null;
+} {
+  return {
+    registrations: items.map((i) => i.registrations).reduce(addRegistrations, noRegistrations),
+    capacity: items.some((i) => i.capacity === null) ? null : items.reduce((sum, i) => sum + i.capacity!, 0),
+  };
+}
+
 export function registrationState(
   { confirmed, waitlist }: Registrations,
   capacity: number | null,

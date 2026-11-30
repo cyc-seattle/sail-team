@@ -77,7 +77,7 @@ export const sessionsQuery = (permissions: Permissions | undefined) =>
           "registration_closed",
         ]),
         readIf<ClubspotSession>(permissions, "clubspot_sessions", ["id", "camp_id", "name", "start_date", "end_date"]),
-        readIf<ClubspotClass>(permissions, "clubspot_classes", ["id", "camp_id", "name"]),
+        readIf<ClubspotClass>(permissions, "clubspot_classes", ["id", "camp_id", "name", "price_cents"]),
       ]);
       return { sessions, camps, clubspotSessions, classes };
     },
@@ -120,7 +120,7 @@ export const clubspotQuery = queryOptions({
         "registration_closed",
       ]),
       readAll<ClubspotSession>("clubspot_sessions", undefined, ["id", "camp_id", "name", "start_date", "end_date"]),
-      readAll<ClubspotClass>("clubspot_classes", undefined, ["id", "camp_id", "name"]),
+      readAll<ClubspotClass>("clubspot_classes", undefined, ["id", "camp_id", "name", "price_cents"]),
       readAll<{ session_id: string; class_id: string }>("clubspot_session_classes", undefined, [
         "session_id",
         "class_id",

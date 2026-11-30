@@ -3,14 +3,15 @@ import { RegistrationCount } from "@/components/registration-count";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cellKey, type ClubspotData } from "@/directus/sessions";
 import { cn } from "@/lib/utils";
+import { formatCents } from "@/model/money";
 import { noRegistrations, type ClubspotCamp } from "@/model/sessions";
 import { CampLinks, CampStatusBadge } from "./camp-links";
 
 const pinned = "sticky left-0 z-10 bg-background";
 
 /**
- * One Clubspot camp as Clubspot lays it out: a row for each class, a column for each session, and in each cell how
- * many have signed up of the class's cap in that session. A cell is blank where the session doesn't offer the class.
+ * One Clubspot camp as Clubspot lays it out: a row for each class, a column for each session, and in each cell the
+ * class's price and how many have signed up of its cap in that session. A cell is blank where the session doesn't offer the class.
  */
 export function CampGrid({ camp, data }: { camp: ClubspotCamp; data: ClubspotData }) {
   const sessions = data.clubspotSessions
@@ -50,10 +51,15 @@ export function CampGrid({ camp, data }: { camp: ClubspotCamp; data: ClubspotDat
                   return (
                     <TableCell key={s.id} className="py-2 align-top">
                       {data.offered.has(key) && (
-                        <RegistrationCount
-                          registrations={data.registrations.get(key) ?? noRegistrations}
-                          capacity={data.caps.get(key) ?? null}
-                        />
+                        <span className="grid gap-1">
+                          <span className="text-sm font-medium tabular-nums">
+                            {c.price_cents === null ? "–" : formatCents(c.price_cents, c.price_cents % 100 === 0)}
+                          </span>
+                          <RegistrationCount
+                            registrations={data.registrations.get(key) ?? noRegistrations}
+                            capacity={data.caps.get(key) ?? null}
+                          />
+                        </span>
                       )}
                     </TableCell>
                   );

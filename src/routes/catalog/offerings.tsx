@@ -6,9 +6,14 @@ import { canWrite } from "@/directus/access";
 import { seattleToday } from "@/model/roster";
 import { WithOfferings } from "./-catalog";
 
-/** How the offerings are grouped, kept in the address: by camp unless it says otherwise. */
-const offeringsSearch = (search: Record<string, unknown>): { group?: Exclude<GroupBy, "camp"> } =>
-  search["group"] === "program" || search["group"] === "session" ? { group: search["group"] } : {};
+/** The year shown, and how the offerings are grouped, kept in the address: this year, by camp, unless it says. */
+function offeringsSearch(search: Record<string, unknown>): { year?: number; group?: Exclude<GroupBy, "camp"> } {
+  const year = Number(search["year"]);
+  return {
+    ...(Number.isInteger(year) && year > 2000 && { year }),
+    ...((search["group"] === "program" || search["group"] === "session") && { group: search["group"] }),
+  };
+}
 
 export const Route = createFileRoute("/catalog/offerings")({
   validateSearch: offeringsSearch,
@@ -16,7 +21,7 @@ export const Route = createFileRoute("/catalog/offerings")({
 });
 
 function OfferingsPage() {
-  const { group } = Route.useSearch();
+  const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const today = seattleToday();
   return (
@@ -31,9 +36,18 @@ function OfferingsPage() {
             clubspot={clubspot}
             registrations={registrations}
             planned={planned}
-            today={today}
-            groupBy={group ?? "camp"}
-            onGroupBy={(next) => void navigate({ search: next === "camp" ? {} : { group: next }, replace: true })}
+            year={search.year ?? Number(today.slice(0, 4))}
+            onYear={(year) => void navigate({ search: { ...search, year }, replace: true })}
+            groupBy={search.group ?? "camp"}
+            onGroupBy={(next) =>
+              void navigate({
+                search: {
+                  ...(search.year !== undefined && { year: search.year }),
+                  ...(next !== "camp" && { group: next }),
+                },
+                replace: true,
+              })
+            }
             actions={
               // Only a Catalog Writer can apply what the sync shows.
               canWrite(permissions, "offerings", "update") && (

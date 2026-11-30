@@ -1,10 +1,11 @@
 import { cn } from "@/lib/utils";
-import { registrationState, type Registrations } from "@/model/sessions";
+import { registrationBar, registrationState, type Registrations } from "@/model/sessions";
 
 /**
- * How full something is: confirmed, plus any waitlist, of its places, such as "12 + 3 / 16", over a thin bar. The two
- * states someone must act on stand out: more confirmed than places, in red, and a waitlist while places are left, in
- * the warning color. With no capacity, it says how many are confirmed and draws no bar.
+ * How full something is: confirmed, plus any waitlist, of its places, such as "12 + 3 / 16", over a bar of one width
+ * everywhere. The bar shows confirmed, any confirmed over capacity in red, and the waitlist after them: in the warning
+ * color while places are left, since someone should offer them, and in the info color once it's full. With no capacity
+ * it shows a dash for it, over an empty bar.
  */
 export function RegistrationCount({
   registrations,
@@ -18,48 +19,33 @@ export function RegistrationCount({
 }) {
   const { confirmed, waitlist } = registrations;
   const state = registrationState(registrations, capacity);
-  const label =
-    capacity === null
-      ? `${confirmed} confirmed`
-      : `${confirmed} confirmed${waitlist > 0 ? `, ${waitlist} waitlisted` : ""}, of ${capacity} places${
-          state === "over" ? ", over capacity" : state === "waiting" ? ", waitlist with places left" : ""
-        }`;
+  const bar = registrationBar(registrations, capacity);
+  const label = [
+    `${confirmed} confirmed`,
+    waitlist > 0 && `${waitlist} waitlisted`,
+    capacity === null ? "no capacity set" : `of ${capacity} places`,
+    state === "over" && "over capacity",
+    state === "waiting" && "waitlist with places left",
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const segment = (share: number, color: string) =>
+    share > 0 && <span className={cn("h-full", color)} style={{ width: `${share * 100}%` }} />;
   return (
-    <span
-      className={cn(
-        "inline-grid w-20 gap-1 text-sm tabular-nums",
-        state === "over" && "font-medium text-destructive",
-        className,
-      )}
-    >
+    <span className={cn("inline-grid w-20 gap-1 text-sm tabular-nums", className)}>
       <span className="sr-only">{label}</span>
       <span aria-hidden className="whitespace-nowrap">
-        {capacity === null ? (
-          `${confirmed} confirmed`
-        ) : (
-          <>
-            {confirmed}
-            {waitlist > 0 && (
-              <span className={cn(state === "waiting" ? "font-medium text-warning" : "text-muted-foreground")}>
-                {" "}
-                + {waitlist}
-              </span>
-            )}{" "}
-            / {capacity}
-          </>
-        )}
+        <span className={cn(state === "over" && "font-medium text-destructive")}>{confirmed}</span>
+        {waitlist > 0 && (
+          <span className={cn(state === "waiting" ? "font-medium text-warning" : "text-info")}> + {waitlist}</span>
+        )}{" "}
+        / {capacity ?? "–"}
       </span>
-      {capacity !== null && (
-        <span aria-hidden className="h-1 overflow-hidden rounded-full bg-muted">
-          <span
-            className={cn(
-              "block h-full rounded-full",
-              state === "over" ? "bg-destructive" : state === "waiting" ? "bg-warning" : "bg-primary",
-            )}
-            style={{ width: `${capacity === 0 ? 100 : Math.min(100, (confirmed / capacity) * 100)}%` }}
-          />
-        </span>
-      )}
+      <span aria-hidden className="flex h-1 w-20 overflow-hidden rounded-full bg-muted">
+        {segment(bar.within, "bg-primary")}
+        {segment(bar.over, "bg-destructive")}
+        {segment(bar.waiting, state === "waiting" ? "bg-warning" : "bg-info")}
+      </span>
     </span>
   );
 }
