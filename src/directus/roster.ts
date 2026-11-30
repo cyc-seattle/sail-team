@@ -11,7 +11,7 @@ import {
 } from "@/model/roster";
 import { readableFields, type Permissions } from "./access.ts";
 import { readAll, readByIds, readRaceTeams, readTeamPrograms, RECENT_MONTHS } from "./teams.ts";
-import { SESSION_FIELDS, throughSession, type WithSession } from "./offering-session.ts";
+import { SESSION_DATES, throughSession, type WithSession } from "./offering-session.ts";
 
 /** The people fields the roster reads, with a picked school's name when the person may read schools. */
 function personFields(permissions: Permissions): string[] {
@@ -42,7 +42,7 @@ export const rosterQuery = (permissions: Permissions) =>
             "offerings",
             "product_id",
             [...new Set(programs.map((p) => p.productId))],
-            ["id", "product_id", ...SESSION_FIELDS],
+            ["id", "product_id", ...SESSION_DATES],
             { session_id: { ends_on: { _gte: monthsBefore(today, RECENT_MONTHS) } } },
           )
         ).map(throughSession),

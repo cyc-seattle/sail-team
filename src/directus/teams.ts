@@ -12,7 +12,7 @@ import {
 } from "@/model/teams";
 import { canRead, canSeeTeams, readableFields, type Permissions } from "./access.ts";
 import { appDirectus } from "./app.ts";
-import { SESSION_FIELDS, throughSession, type WithSession } from "./offering-session.ts";
+import { SESSION_DATES, throughSession, type WithSession } from "./offering-session.ts";
 
 const client = () => appDirectus().client;
 
@@ -177,7 +177,7 @@ export const teamDetailsQuery = (permissions: Permissions | undefined) =>
           "offerings",
           "product_id",
           [...new Set(programs.map((p) => p.productId))],
-          [...readableFields(permissions, "offerings", ["id", "product_id"]), ...SESSION_FIELDS],
+          [...readableFields(permissions, "offerings", ["id", "product_id"]), ...SESSION_DATES],
         ).then((rows) => rows.map(throughSession)),
         readTeamTerms(permissions, teams),
       ]);
