@@ -709,10 +709,10 @@ function sessionOf(offering: { name: string; program: string }): string {
 }
 
 export function reportOffering(
-  offering: Pick<
-    OfferingInPlan,
-    "id" | "name" | "starts_on" | "ends_on" | "price_cents" | "capacity" | "cogs_rate" | "note" | "term_id"
-  > & {
+  offering: Pick<OfferingInPlan, "id" | "name" | "price_cents" | "capacity" | "cogs_rate" | "note" | "term_id"> & {
+    /** Its planned session's dates. */
+    starts_on: string;
+    ends_on: string;
     term?: string | null;
     program: string;
     program_id?: string | null;

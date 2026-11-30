@@ -341,9 +341,9 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id" | "status">
               offering_id: planned?.id ?? null,
               name: plan_session_id?.name ?? planned?.session_id?.name ?? product.name,
               product_id: product,
-              // Its planned session's dates, once its own are dropped for them (cyc-seattle/platform#430).
-              starts_on: plan_session_id?.starts_on ?? o.starts_on,
-              ends_on: plan_session_id?.ends_on ?? o.ends_on,
+              // Every plan offering has a planned session since platform's cyc0039.
+              starts_on: plan_session_id?.starts_on ?? "",
+              ends_on: plan_session_id?.ends_on ?? "",
             };
           }),
         ),

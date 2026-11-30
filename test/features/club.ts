@@ -173,8 +173,6 @@ export class Club {
     const catalog = await this.create("offerings", { product_id: this.productId, session_id: session["id"] });
     const offering = await this.inPlan("plan_offerings", plan, {
       offering_id: catalog["id"],
-      starts_on: `${this.year}-07-05`,
-      ends_on: `${this.year}-07-16`,
       capacity: sailors,
       target_enrollment: sailors,
       price_cents: price,
