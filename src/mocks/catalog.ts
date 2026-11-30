@@ -119,7 +119,7 @@ const camp = (id: string, name: string, start_date: string, end_date: string, fi
   start_date,
   end_date,
   archived: false,
-  public: true,
+  registration_status: "open",
   registration_closed: false,
   ...fields,
 });
@@ -127,7 +127,7 @@ const camp = (id: string, name: string, start_date: string, end_date: string, fi
 const camps: Row[] = [
   camp("camp-summer-2027", "2027 Summer Sailing Camps", "2027-06-21", "2027-09-03"),
   camp("camp-teams-2027", "2027 Race Teams", "2027-03-01", "2027-11-30"),
-  camp("camp-adult-2027", "2027 Adult Learn to Sail", "2027-04-01", "2027-09-30", { public: false }),
+  camp("camp-adult-2027", "2027 Adult Learn to Sail", "2027-04-01", "2027-09-30", { registration_status: "scheduled" }),
   camp("camp-summer-2026", "2026 Summer Sailing Camps", "2026-06-22", "2026-08-28", { registration_closed: true }),
   camp("camp-summer-2025", "2025 Summer Sailing Camps", "2025-06-23", "2025-08-29", {
     archived: true,
@@ -166,13 +166,26 @@ const clubspotClasses: Row[] = [
   { id: "class-2026-Opti Camp", camp_id: "camp-summer-2026", name: "Opti Camp" },
 ];
 
-/** Which classes each Clubspot session offers: every summer class in weeks 1 and 2, the younger ones after. */
+/** Each summer class's cap, as the catalog has it, but Guppies, whose cap Clubspot sets at 12 in Week 1. */
+const summerCaps: Record<string, number> = {
+  Guppies: 10,
+  "Sea Otters": 12,
+  "Opti Camp": 16,
+  "Sailqube Camp": 12,
+  "420 Camp": 12,
+  "Keelboat Camp": 8,
+};
+
+/** Which classes each Clubspot session offers, and its cap: every summer class every week, but 420 Camp in Week 3. */
 const sessionClasses: [string, string, number][] = [
-  ...["cs-2027-w1", "cs-2027-w2"].flatMap((s) =>
-    summerClasses.map((c, i): [string, string, number] => [s, `class-2027-${c}`, [12, 8, 16, 12, 10, 6][i]!]),
-  ),
-  ...["cs-2027-w3", "cs-2027-w4"].flatMap((s) =>
-    summerClasses.slice(0, 3).map((c, i): [string, string, number] => [s, `class-2027-${c}`, [12, 8, 16][i]!]),
+  ...Array.from({ length: 11 }, (_, i) => `cs-2027-w${i + 1}`).flatMap((s) =>
+    summerClasses
+      .filter((c) => !(s === "cs-2027-w3" && c === "420 Camp"))
+      .map((c): [string, string, number] => [
+        s,
+        `class-2027-${c}`,
+        s === "cs-2027-w1" && c === "Guppies" ? 12 : summerCaps[c]!,
+      ]),
   ),
   ["cs-2027-spring", "class-2027-jpod", 15],
   ["cs-2027-fall", "class-2027-jpod", 15],

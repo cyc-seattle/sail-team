@@ -1,18 +1,19 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { BooleanCheck } from "@/components/boolean-check";
 import { LabeledSwitch } from "@/components/labeled-switch";
 import { RegistrationCount } from "@/components/registration-count";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { ClubspotData } from "@/directus/sessions";
 import { cn } from "@/lib/utils";
-import { formatDays } from "@/model/dates";
+import { formatDay } from "@/model/dates";
 import { sortCamps } from "@/model/sessions";
+import { CampLinksMenu, CampStatusBadge } from "./camp-links";
 import { campTotals } from "./camp-totals";
 
 /**
- * Every camp in Clubspot, newest first: its dates, how full it is, and whether it's public and taking registrations.
- * Archived camps show only when turned on. It's synced from Clubspot, so it's changed there, not here.
+ * Every camp in Clubspot, newest first: its dates, how full it is, and whether it's taking registrations, with links to
+ * its entries and its registration form in Clubspot. Archived camps show only when turned on. It's synced from
+ * Clubspot, so it's changed there, not here.
  */
 export function CampsList({ data }: { data: ClubspotData }) {
   const [showArchived, setShowArchived] = useState(false);
@@ -29,10 +30,13 @@ export function CampsList({ data }: { data: ClubspotData }) {
           <TableHeader>
             <TableRow>
               <TableHead>Camp</TableHead>
-              <TableHead>Dates</TableHead>
+              <TableHead>Start</TableHead>
+              <TableHead>End</TableHead>
               <TableHead>Registrations</TableHead>
-              <TableHead>Public</TableHead>
-              <TableHead>Registration closed</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>
+                <span className="sr-only">Actions</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -46,16 +50,19 @@ export function CampsList({ data }: { data: ClubspotData }) {
                     </Link>
                   </TableCell>
                   <TableCell className="whitespace-nowrap tabular-nums">
-                    {formatDays(c.start_date, c.end_date)}
+                    {c.start_date && formatDay(c.start_date)}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap tabular-nums">
+                    {c.end_date && formatDay(c.end_date)}
                   </TableCell>
                   <TableCell>
                     <RegistrationCount registrations={totals.registrations} capacity={totals.capacity || null} />
                   </TableCell>
                   <TableCell>
-                    <BooleanCheck checked={c.public} label={`${c.name} is public`} />
+                    <CampStatusBadge camp={c} />
                   </TableCell>
-                  <TableCell>
-                    <BooleanCheck checked={c.registration_closed} label={`${c.name} registration closed`} />
+                  <TableCell className="text-right">
+                    <CampLinksMenu camp={c} />
                   </TableCell>
                 </TableRow>
               );

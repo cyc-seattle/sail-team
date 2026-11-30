@@ -28,7 +28,6 @@ import { Route as RosterIndexRouteImport } from './routes/roster/index'
 import { Route as RosterTeamIdRouteImport } from './routes/roster/$teamId'
 import { Route as RostersIndexRouteImport } from './routes/rosters/index'
 import { Route as TeamsIndexRouteImport } from './routes/teams/index'
-import { Route as CatalogOfferingsCampIdRouteImport } from './routes/catalog/offerings_.$campId'
 import { Route as CatalogOfferingsSyncRouteImport } from './routes/catalog/offerings_.sync'
 import { Route as ClubspotCampsCampIdRouteImport } from './routes/clubspot/camps.$campId'
 import { Route as PlansPlanIdIndexRouteImport } from './routes/plans/$planId/index'
@@ -133,11 +132,6 @@ const TeamsIndexRoute = TeamsIndexRouteImport.update({
   path: '/teams/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CatalogOfferingsCampIdRoute = CatalogOfferingsCampIdRouteImport.update({
-  id: '/catalog/offerings_/$campId',
-  path: '/catalog/offerings/$campId',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const CatalogOfferingsSyncRoute = CatalogOfferingsSyncRouteImport.update({
   id: '/catalog/offerings_/sync',
   path: '/catalog/offerings/sync',
@@ -201,7 +195,6 @@ export interface FileRoutesByFullPath {
   '/roster/': typeof RosterIndexRoute
   '/rosters/': typeof RostersIndexRoute
   '/teams/': typeof TeamsIndexRoute
-  '/catalog/offerings/$campId': typeof CatalogOfferingsCampIdRoute
   '/catalog/offerings/sync': typeof CatalogOfferingsSyncRoute
   '/clubspot/camps/$campId': typeof ClubspotCampsCampIdRoute
   '/teams/$teamId/roster': typeof TeamsTeamIdRosterRoute
@@ -231,7 +224,6 @@ export interface FileRoutesByTo {
   '/roster': typeof RosterIndexRoute
   '/rosters': typeof RostersIndexRoute
   '/teams': typeof TeamsIndexRoute
-  '/catalog/offerings/$campId': typeof CatalogOfferingsCampIdRoute
   '/catalog/offerings/sync': typeof CatalogOfferingsSyncRoute
   '/clubspot/camps/$campId': typeof ClubspotCampsCampIdRoute
   '/teams/$teamId/roster': typeof TeamsTeamIdRosterRoute
@@ -262,7 +254,6 @@ export interface FileRoutesById {
   '/roster/': typeof RosterIndexRoute
   '/rosters/': typeof RostersIndexRoute
   '/teams/': typeof TeamsIndexRoute
-  '/catalog/offerings_/$campId': typeof CatalogOfferingsCampIdRoute
   '/catalog/offerings_/sync': typeof CatalogOfferingsSyncRoute
   '/clubspot/camps/$campId': typeof ClubspotCampsCampIdRoute
   '/teams/$teamId/roster': typeof TeamsTeamIdRosterRoute
@@ -294,7 +285,6 @@ export interface FileRouteTypes {
     | '/roster/'
     | '/rosters/'
     | '/teams/'
-    | '/catalog/offerings/$campId'
     | '/catalog/offerings/sync'
     | '/clubspot/camps/$campId'
     | '/teams/$teamId/roster'
@@ -324,7 +314,6 @@ export interface FileRouteTypes {
     | '/roster'
     | '/rosters'
     | '/teams'
-    | '/catalog/offerings/$campId'
     | '/catalog/offerings/sync'
     | '/clubspot/camps/$campId'
     | '/teams/$teamId/roster'
@@ -354,7 +343,6 @@ export interface FileRouteTypes {
     | '/roster/'
     | '/rosters/'
     | '/teams/'
-    | '/catalog/offerings_/$campId'
     | '/catalog/offerings_/sync'
     | '/clubspot/camps/$campId'
     | '/teams/$teamId/roster'
@@ -385,7 +373,6 @@ export interface RootRouteChildren {
   RosterIndexRoute: typeof RosterIndexRoute
   RostersIndexRoute: typeof RostersIndexRoute
   TeamsIndexRoute: typeof TeamsIndexRoute
-  CatalogOfferingsCampIdRoute: typeof CatalogOfferingsCampIdRoute
   CatalogOfferingsSyncRoute: typeof CatalogOfferingsSyncRoute
   ClubspotCampsCampIdRoute: typeof ClubspotCampsCampIdRoute
   TeamsTeamIdRosterRoute: typeof TeamsTeamIdRosterRoute
@@ -531,13 +518,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TeamsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/catalog/offerings_/$campId': {
-      id: '/catalog/offerings_/$campId'
-      path: '/catalog/offerings/$campId'
-      fullPath: '/catalog/offerings/$campId'
-      preLoaderRoute: typeof CatalogOfferingsCampIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/catalog/offerings_/sync': {
       id: '/catalog/offerings_/sync'
       path: '/catalog/offerings/sync'
@@ -617,7 +597,6 @@ const rootRouteChildren: RootRouteChildren = {
   RosterIndexRoute: RosterIndexRoute,
   RostersIndexRoute: RostersIndexRoute,
   TeamsIndexRoute: TeamsIndexRoute,
-  CatalogOfferingsCampIdRoute: CatalogOfferingsCampIdRoute,
   CatalogOfferingsSyncRoute: CatalogOfferingsSyncRoute,
   ClubspotCampsCampIdRoute: ClubspotCampsCampIdRoute,
   TeamsTeamIdRosterRoute: TeamsTeamIdRosterRoute,

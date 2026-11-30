@@ -19,9 +19,26 @@ export interface ClubspotCamp {
   start_date: string | null;
   end_date: string | null;
   archived: boolean;
-  public: boolean;
+  /** Clubspot's registration state, such as `scheduled`. */
+  registration_status: string | null;
   registration_closed: boolean;
 }
+
+export type CampStatus = "Open" | "Closed" | "Scheduled" | "Archived";
+
+/** Whether a camp takes registrations now, will later, or no longer does. */
+export function campStatus(camp: ClubspotCamp): CampStatus {
+  if (camp.archived) return "Archived";
+  if (camp.registration_status === "scheduled") return "Scheduled";
+  return camp.registration_closed ? "Closed" : "Open";
+}
+
+/** Where Clubspot lists a camp's entries, for staff. */
+export const clubspotEntriesUrl = (campId: string) =>
+  `https://theclubspot.com/dashboard/camp/${campId}/entry-list/entries`;
+
+/** A camp's registration form in Clubspot, as families see it. */
+export const clubspotFormUrl = (campId: string) => `https://theclubspot.com/register/camp/${campId}/class`;
 
 /** A session in Clubspot, in one camp. */
 export interface ClubspotSession {
@@ -60,6 +77,16 @@ export const addRegistrations = (a: Registrations, b: Registrations): Registrati
   confirmed: a.confirmed + b.confirmed,
   waitlist: a.waitlist + b.waitlist,
 });
+
+/** Whether a count needs someone to act: more confirmed than there are places, or a waitlist with places left. */
+export function registrationState(
+  { confirmed, waitlist }: Registrations,
+  capacity: number | null,
+): "over" | "waiting" | "ok" {
+  if (capacity === null) return "ok";
+  if (confirmed > capacity) return "over";
+  return waitlist > 0 && confirmed < capacity ? "waiting" : "ok";
+}
 
 export type SessionInput = Pick<
   CatalogSession,

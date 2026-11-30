@@ -1,13 +1,12 @@
-import { createItem, customEndpoint, deleteItem, updateItem } from "@directus/sdk";
+import { planInForce } from "@cyc-seattle/platform/planning";
+import { customEndpoint } from "@directus/sdk";
 import { queryOptions } from "@tanstack/react-query";
 import type {
   CatalogSession,
   ClubspotCamp,
   ClubspotClass,
   ClubspotSession,
-  OfferingInput,
   Registrations,
-  SessionInput,
   SessionsData,
 } from "@/model/sessions";
 import { canRead, type Permissions } from "./access.ts";
@@ -74,7 +73,7 @@ export const sessionsQuery = (permissions: Permissions | undefined) =>
           "start_date",
           "end_date",
           "archived",
-          "public",
+          "registration_status",
           "registration_closed",
         ]),
         readIf<ClubspotSession>(permissions, "clubspot_sessions", ["id", "camp_id", "name", "start_date", "end_date"]),
@@ -117,7 +116,7 @@ export const clubspotQuery = queryOptions({
         "start_date",
         "end_date",
         "archived",
-        "public",
+        "registration_status",
         "registration_closed",
       ]),
       readAll<ClubspotSession>("clubspot_sessions", undefined, ["id", "camp_id", "name", "start_date", "end_date"]),
@@ -144,45 +143,52 @@ export const clubspotQuery = queryOptions({
   },
 });
 
-const now = () => new Date().toISOString();
-
-export async function createSession(input: SessionInput): Promise<void> {
-  await client().request(createItem("sessions", input));
+/** What the plan in force says of an offering: its price, capacity, and planned session. */
+export interface PlannedOffering {
+  price_cents: number | null;
+  capacity: number | null;
+  session: { name: string; starts_on: string; ends_on: string } | null;
 }
 
-export async function updateSession(id: string, input: SessionInput): Promise<void> {
-  await client().request(updateItem("sessions", id, input));
-}
-
-/** Archives a session, or brings it back. */
-export async function archiveSession(id: string, archived: boolean): Promise<void> {
-  await client().request(updateItem("sessions", id, { archived_at: archived ? now() : null }));
-}
-
-/** Deletes a session made by mistake. Directus refuses one an offering is in. */
-export async function deleteSession(id: string): Promise<void> {
-  await client().request(deleteItem("sessions", id));
-}
-
-export async function createOffering(input: OfferingInput): Promise<void> {
-  await client().request(createItem("offerings", input));
-}
-
-export async function updateOffering(id: string, input: Pick<OfferingInput, "price_cents" | "capacity">) {
-  await client().request(updateItem("offerings", id, input));
-}
-
-export async function archiveOffering(id: string, archived: boolean): Promise<void> {
-  await client().request(updateItem("offerings", id, { archived_at: archived ? now() : null }));
-}
-
-/** Sells a program's offerings in a camp as one Clubspot class, or none. */
-export async function setClubspotClass(offeringIds: string[], classId: string | null): Promise<void> {
-  await client().request(
-    customEndpoint({
-      path: "/items/offerings",
-      method: "PATCH",
-      body: JSON.stringify({ keys: offeringIds, data: { clubspot_class_id: classId } }),
-    }),
-  );
-}
+/**
+ * What each year's plan in force says of the offerings it plans, by offering id, for someone who reads plans; none for
+ * anyone else.
+ */
+export const plannedOfferingsQuery = (permissions: Permissions | undefined, today: string) =>
+  queryOptions({
+    queryKey: ["catalog", "planned", today],
+    queryFn: async (): Promise<Map<string, PlannedOffering> | null> => {
+      if (!canRead(permissions, "plan_offerings")) return null;
+      const sets = await readAll<{ id: string; fiscal_year: number; status: string; effective_from: string | null }>(
+        "financial_plans",
+        undefined,
+        ["id", "fiscal_year", "status", "effective_from"],
+      );
+      const years = [...new Set(sets.map((s) => s.fiscal_year))];
+      const inForce = years.flatMap(
+        (y) =>
+          planInForce(
+            sets.filter((s) => s.fiscal_year === y),
+            today,
+          )?.id ?? [],
+      );
+      if (inForce.length === 0) return new Map();
+      const plans = await readAll<{ id: string }>("plans", { financial_plan_id: { _in: inForce } }, ["id"]);
+      const rows = await readAll<
+        PlannedOffering & { offering_id: string | null; plan_session_id: PlannedOffering["session"] }
+      >("plan_offerings", { plan_id: { _in: plans.map((p) => p.id) }, offering_id: { _nnull: true } }, [
+        "offering_id",
+        "price_cents",
+        "capacity",
+        "plan_session_id.name",
+        "plan_session_id.starts_on",
+        "plan_session_id.ends_on",
+      ]);
+      return new Map(
+        rows.map((r) => [
+          r.offering_id!,
+          { price_cents: r.price_cents, capacity: r.capacity, session: r.plan_session_id },
+        ]),
+      );
+    },
+  });

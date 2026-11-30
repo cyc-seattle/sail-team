@@ -1,11 +1,10 @@
 import { PageHeader } from "@/components/plans/page-header";
 import { RegistrationCount } from "@/components/registration-count";
-import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cellKey, type ClubspotData } from "@/directus/sessions";
 import { cn } from "@/lib/utils";
-import { formatDays } from "@/model/dates";
 import { noRegistrations, type ClubspotCamp } from "@/model/sessions";
+import { CampLinks, CampStatusBadge } from "./camp-links";
 
 const pinned = "sticky left-0 z-10 bg-background";
 
@@ -23,12 +22,8 @@ export function CampGrid({ camp, data }: { camp: ClubspotCamp; data: ClubspotDat
       <PageHeader
         title={camp.name}
         back={{ to: "/clubspot", label: "Camps" }}
-        badge={
-          <span className="flex gap-2">
-            {camp.archived && <Badge variant="secondary">Archived</Badge>}
-            {camp.registration_closed && <Badge variant="outline">Registration closed</Badge>}
-          </span>
-        }
+        badge={<CampStatusBadge camp={camp} />}
+        actions={<CampLinks camp={camp} />}
       />
       {sessions.length === 0 || classes.length === 0 ? (
         <p className="text-sm text-muted-foreground">No sessions or classes in Clubspot yet.</p>
@@ -36,15 +31,10 @@ export function CampGrid({ camp, data }: { camp: ClubspotCamp; data: ClubspotDat
         <Table aria-label={`${camp.name} classes`}>
           <TableHeader>
             <TableRow>
-              <TableHead className={cn(pinned, "align-bottom")}>Class</TableHead>
+              <TableHead className={pinned}>Class</TableHead>
               {sessions.map((s) => (
-                <TableHead key={s.id} scope="col" className="min-w-32 py-2 align-bottom">
-                  <div className="grid gap-0.5">
-                    <span>{s.name ?? "Unnamed session"}</span>
-                    <span className="text-xs font-normal whitespace-normal text-muted-foreground">
-                      {formatDays(s.start_date, s.end_date)}
-                    </span>
-                  </div>
+                <TableHead key={s.id} scope="col" className="min-w-24">
+                  {s.name ?? "Unnamed session"}
                 </TableHead>
               ))}
             </TableRow>

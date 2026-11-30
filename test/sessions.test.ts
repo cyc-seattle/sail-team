@@ -18,7 +18,7 @@ const camp = (id: string, start_date: string | null): ClubspotCamp => ({
   start_date,
   end_date: null,
   archived: false,
-  public: true,
+  registration_status: null,
   registration_closed: false,
 });
 

@@ -42,7 +42,10 @@ const synced: Row[] = [
           starts_on: s["starts_on"],
           ends_on: s["name"] === "Week 3" ? "2027-07-08" : s["ends_on"],
           clubspot_camp_id: summerCamp,
-          clubspot_session_id: null,
+          // Linked to Clubspot's week of the same name; Clubspot's Week 3 ends a day later than the catalog's.
+          clubspot_session_id: /^Week \d+$/.test(s["name"] as string)
+            ? `cs-2027-w${(s["name"] as string).slice(5)}`
+            : null,
           archived_at: null,
         },
       ]),

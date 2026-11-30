@@ -16,11 +16,29 @@ export const PlacesLeft: Story = {
   },
 };
 
-/** Full, with some waiting: the bar turns the warning color, and the waitlist shows beside it. */
+/** Full, with a waitlist: nothing to do, so it stays plain. */
 export const FullWithAWaitlist: Story = {
   args: { registrations: { confirmed: 12, waitlist: 3 }, capacity: 12 },
   play: async ({ canvasElement }) => {
-    await expect(canvasElement).toHaveTextContent("12 / 12 · 3 waitlist");
+    await expect(canvasElement).toHaveTextContent("12 + 3 / 12");
+  },
+};
+
+/** More confirmed than places: red, to act on. */
+export const OverCapacity: Story = {
+  args: { registrations: { confirmed: 14, waitlist: 0 }, capacity: 12 },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText("14 confirmed, of 12 places, over capacity")).toBeInTheDocument();
+  },
+};
+
+/** A waitlist while places are left: the warning color, to act on. */
+export const WaitlistWithPlacesLeft: Story = {
+  args: { registrations: { confirmed: 6, waitlist: 2 }, capacity: 8 },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByText("6 confirmed, 2 waitlisted, of 8 places, waitlist with places left"),
+    ).toBeInTheDocument();
   },
 };
 
@@ -31,5 +49,3 @@ export const NoCapacity: Story = {
     await expect(canvasElement).toHaveTextContent("5 confirmed");
   },
 };
-
-export const NoneYet: Story = { args: { registrations: { confirmed: 0, waitlist: 0 } } };
