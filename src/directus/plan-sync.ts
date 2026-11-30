@@ -4,7 +4,6 @@ import { queryOptions } from "@tanstack/react-query";
 import type { SyncNames, SyncRow } from "@/model/plan-sync";
 import { appDirectus } from "./app.ts";
 import { readAll } from "./plans.ts";
-import { SESSION_FIELDS, throughSession, type WithSession } from "./offering-session.ts";
 
 // The plan-to-catalog sync (cyc-seattle/platform#395): reads the plan in force for a year and the catalog it plans
 // with the person's own access, and writes the rows they tick, as them.
@@ -93,12 +92,18 @@ export const planSyncQuery = (year: number | undefined, today: string) =>
           "end_time",
           "kind",
         ]),
-        readIn<Omit<SyncInput["offerings"][number], "name" | "registration_form_id"> & WithSession>(
-          "offerings",
+        readIn<SyncInput["offerings"][number]>("offerings", "id", offeringIds, [
           "id",
-          offeringIds,
-          ["id", "product_id", "capacity", "price_cents", "archived_at", "confirmed_count", ...SESSION_FIELDS],
-        ).then((rows) => rows.map(throughSession)),
+          "product_id",
+          "name",
+          "registration_form_id",
+          "starts_on",
+          "ends_on",
+          "capacity",
+          "price_cents",
+          "archived_at",
+          "confirmed_count",
+        ]),
         readIn<SyncInput["schedule"][number]>("offering_schedule", "offering_id", offeringIds, [
           "id",
           "offering_id",
