@@ -120,6 +120,13 @@ export class Squad {
       session_id: session["id"],
       class_id: klass["id"],
     });
+    // The offering's dates are its catalog session's, one to one with the Clubspot session (cyc-seattle/platform#430).
+    const catalogSession = await this.create("sessions", {
+      name: `Session ${this.run}`,
+      starts_on: startsOn,
+      ends_on: endsOn,
+      clubspot_session_id: session["id"],
+    });
     const offering = await this.create("offerings", {
       product_id: program["product_id"],
       starts_on: startsOn,
@@ -127,6 +134,7 @@ export class Squad {
       capacity: null,
       clubspot_class_id: klass["id"],
       clubspot_session_id: session["id"],
+      session_id: catalogSession["id"],
     });
     return {
       name: programName,
