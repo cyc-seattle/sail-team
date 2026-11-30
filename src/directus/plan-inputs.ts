@@ -316,18 +316,20 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id" | "status">
         capitalItems,
         termRows,
       ] = await Promise.all([
-        // Its product is its own, and its name its planned session's; one made before either reads its catalog
-        // offering's, and a plan-only one has no catalog offering (cyc-seattle/platform#430).
+        // Its product is its own, and its name and dates its planned session's; one made before either reads its
+        // catalog offering's, and a plan-only one has no catalog offering (cyc-seattle/platform#430).
         rowsOf<
           Omit<PlanOffering, "offering_id" | "product_id"> & {
             product_id: PlannedProduct | null;
-            plan_session_id: { name: string } | null;
+            plan_session_id: { name: string; starts_on: string; ends_on: string } | null;
             offering_id: { id: string; name: string | null; product_id: PlannedProduct } | null;
           }
         >("plan_offerings", planIds, [
           "*",
           ...productFields("product_id"),
           "plan_session_id.name",
+          "plan_session_id.starts_on",
+          "plan_session_id.ends_on",
           "offering_id.id",
           "offering_id.name",
           ...productFields("offering_id.product_id"),
@@ -339,6 +341,9 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id" | "status">
               offering_id: planned?.id ?? null,
               name: plan_session_id?.name ?? planned?.name ?? product.name,
               product_id: product,
+              // Its planned session's dates, once its own are dropped for them (cyc-seattle/platform#430).
+              starts_on: plan_session_id?.starts_on ?? o.starts_on,
+              ends_on: plan_session_id?.ends_on ?? o.ends_on,
             };
           }),
         ),

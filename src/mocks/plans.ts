@@ -906,7 +906,9 @@ export const tables: Record<string, Row[]> = {
       ...r,
       offering_id: { id: planned.id, name: planned.name, product_id },
       ...(r["product_id"] !== undefined && { product_id }),
-      plan_session_id: session ? { id: session["id"], name: session["name"] } : null,
+      plan_session_id: session
+        ? { id: session["id"], name: session["name"], starts_on: session["starts_on"], ends_on: session["ends_on"] }
+        : null,
     };
   }),
   plan_boat_rates: rowsOf(planIds, "plan_boat_rates").map((r) => ({
