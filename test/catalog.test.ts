@@ -54,6 +54,8 @@ describe("offeringsByProgram", () => {
     price_cents: 67500,
     capacity: 12,
     archived_at,
+    session_id: `session-${id}`,
+    clubspot_class_id: null,
   });
 
   it("puts offerings under their program, by the day they start, then by name with numbers in order", () => {

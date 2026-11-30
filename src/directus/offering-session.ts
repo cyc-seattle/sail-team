@@ -8,7 +8,13 @@ export const SESSION_DATES = ["session_id.name", "session_id.starts_on", "sessio
 export const SESSION_FIELDS = [...SESSION_DATES, "session_id.registration_form_id"];
 
 export interface WithSession {
-  session_id?: { name: string; starts_on: string; ends_on: string; registration_form_id?: string | null } | null;
+  session_id?: {
+    id?: string;
+    name: string;
+    starts_on: string;
+    ends_on: string;
+    registration_form_id?: string | null;
+  } | null;
 }
 
 export interface SessionFields {

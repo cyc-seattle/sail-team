@@ -113,7 +113,13 @@ const anyTable = (table: string): Row[] | undefined =>
   homeTables[table];
 
 /** The tables a made-up session can add to and delete from. */
-const writable = (table: string): Row[] | undefined => crewTables[table] ?? inventoryTables[table];
+const writable = (table: string): Row[] | undefined =>
+  crewTables[table] ??
+  inventoryTables[table] ??
+  (["sessions", "registration_forms", "offerings"].includes(table) ? anyTable(table) : undefined);
+
+/** An offering's session by its id, as the row itself, which the offering holds (`withSession`). */
+const sessionRow = (id: unknown) => anyTable("sessions")!.find((s) => s["id"] === id) ?? null;
 
 /** Directus's answers for one made-up session, at `directusUrl`. A `null` user is a visitor with no session. */
 export function handlers(directusUrl: string, session: MockSession = { me: planner, permissions: plannerPermissions }) {
@@ -177,6 +183,9 @@ export function handlers(directusUrl: string, session: MockSession = { me: plann
           ...nested.create.map((q) => ({ id: crypto.randomUUID(), ...q })),
         ];
       }
+      if (table === "offerings" && "session_id" in changes) {
+        changes["session_id"] = sessionRow(changes["session_id"]);
+      }
       // A picked school is saved by its id, and read back with its name, as Directus expands the relation.
       if (changes["school_id"]) {
         changes["school_id"] = rosterTables["schools"]!.find((s) => s["id"] === changes["school_id"]) ?? null;
@@ -204,6 +213,12 @@ export function handlers(directusUrl: string, session: MockSession = { me: plann
           id: crypto.randomUUID(),
           ...q,
         }));
+      }
+      if (table === "offerings") {
+        row["session_id"] = sessionRow(body["session_id"]);
+      }
+      if (table === "sessions" || table === "registration_forms" || table === "offerings") {
+        row["archived_at"] = null;
       }
       if (table === "assets") {
         row["boats"] = ((body["boats"] as Row[] | undefined) ?? []).map((b) => ({

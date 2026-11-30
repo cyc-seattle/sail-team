@@ -57,6 +57,10 @@ export interface CatalogOffering {
   price_cents: number | null;
   capacity: number | null;
   archived_at: string | null;
+  /** The session it's sold in, which gives its name and dates. */
+  session_id: string | null;
+  /** Its class in Clubspot, once linked. */
+  clubspot_class_id: string | null;
 }
 
 export interface Qualification {

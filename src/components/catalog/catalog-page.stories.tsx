@@ -6,7 +6,14 @@ import { CatalogPage } from "./catalog-page";
 const meta = {
   component: CatalogPage,
   decorators: [
-    withRouter("/catalog", ["/catalog", "/catalog/offerings", "/catalog/accounts", "/catalog/qualifications"]),
+    withRouter("/catalog", [
+      "/catalog",
+      "/catalog/sessions",
+      "/catalog/offerings",
+      "/catalog/forms",
+      "/catalog/accounts",
+      "/catalog/qualifications",
+    ]),
   ],
   parameters: { layout: "fullscreen" },
   args: { current: "products", children: <p>The page.</p> },

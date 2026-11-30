@@ -1,11 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { CatalogPage } from "@/components/catalog/catalog-page";
 import { OfferingsList } from "@/components/catalog/offerings-list";
 import { buttonVariants } from "@/components/ui/button";
-import { canWrite } from "@/directus/access";
+import { canWrite, type Permissions } from "@/directus/access";
+import type { Catalog } from "@/directus/catalog";
 import { useSession } from "@/directus/use-session";
 import { seattleToday } from "@/model/roster";
-import { WithCatalog } from "./-catalog";
+import type { SessionsData } from "@/model/sessions";
+import { useOfferingActions, WithSessions } from "./-catalog";
 
 export const Route = createFileRoute("/catalog/offerings")({
   component: OfferingsPage,
@@ -21,12 +24,35 @@ function OfferingsPage() {
     </Link>
   );
   return (
-    <WithCatalog>
-      {(c) => (
+    <WithSessions>
+      {(catalog, data) => (
         <CatalogPage current="offerings">
-          <OfferingsList offerings={c.offerings} products={c.products} today={seattleToday()} actions={sync} />
+          <Offerings catalog={catalog} data={data} permissions={permissions} sync={sync} />
         </CatalogPage>
       )}
-    </WithCatalog>
+    </WithSessions>
+  );
+}
+
+function Offerings({
+  catalog,
+  data,
+  permissions,
+  sync,
+}: {
+  catalog: Catalog;
+  data: SessionsData;
+  permissions: Permissions | undefined;
+  sync: ReactNode;
+}) {
+  const actions = useOfferingActions(permissions);
+  return (
+    <OfferingsList
+      offerings={catalog.offerings}
+      products={catalog.products}
+      today={seattleToday()}
+      actions={sync}
+      edit={actions.canCreate || actions.canUpdate ? { data, actions } : undefined}
+    />
   );
 }

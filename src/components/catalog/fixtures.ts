@@ -1,4 +1,5 @@
 import type { Catalog } from "@/directus/catalog";
+import { throughSession } from "@/directus/offering-session";
 import { catalogTables } from "@/mocks/catalog";
 import { tables } from "@/mocks/plans";
 
@@ -18,7 +19,11 @@ export const catalog: Catalog = {
       };
     }),
   })),
-  offerings: catalogTables["offerings"] as unknown as Catalog["offerings"],
+  // Only the catalog's own, with a session each; the roster's are made up for rosters.
+  offerings: catalogTables["offerings"]!.filter((o) => o["session_id"]).map((o) => {
+    const session = o["session_id"] as { id: string };
+    return { ...throughSession(o), session_id: session.id } as unknown as Catalog["offerings"][number];
+  }),
   accounts: catalogTables["accounts"] as unknown as Catalog["accounts"],
   costAccounts: tables["organization_cost_accounts"] as unknown as Catalog["costAccounts"],
   qualifications: catalogTables["qualifications"]!.map((q) => ({
