@@ -5,7 +5,7 @@ import { catalogOfferings, ids, tables } from "./plans";
 
 type Row = Record<string, unknown>;
 
-const summerForm = { id: "form-summer-2027", name: "2027 Summer Sailing Camps" };
+const summerCamp = "camp-summer-2027";
 const budgetPlans = [ids.summerBudget, ids.doublehandedBudget, ids.opsBudget];
 const inWeek9 = (o: Row) => (o["plan_session_id"] as { name: string } | null)?.name === "Week 9";
 // Budget plans Week 9 with no catalog offerings yet, which the sync offers to add.
@@ -28,7 +28,9 @@ const planSessions = tables["plan_sessions"]!.map((s) =>
     ? { ...s, session_id: `session:${s["name"]}` }
     : s,
 );
-const sessions: Row[] = [
+// The catalog's own sessions stand in for those it has, so a change to one shows everywhere.
+const catalogSessions = catalogTables["sessions"]!;
+const synced: Row[] = [
   ...new Map(
     planSessions
       .filter((s) => s["session_id"])
@@ -39,25 +41,37 @@ const sessions: Row[] = [
           name: s["name"],
           starts_on: s["starts_on"],
           ends_on: s["name"] === "Week 3" ? "2027-07-08" : s["ends_on"],
-          registration_form_id: summerForm.id,
+          clubspot_camp_id: summerCamp,
+          // Linked to Clubspot's week of the same name; Clubspot's Week 3 ends a day later than the catalog's.
+          clubspot_session_id: /^Week \d+$/.test(s["name"] as string)
+            ? `cs-2027-w${(s["name"] as string).slice(5)}`
+            : null,
           archived_at: null,
         },
       ]),
   ).values(),
-];
+].filter((s) => !catalogSessions.some((c) => c["id"] === s["id"]));
+const sessions = [...catalogSessions, ...synced];
+
+const classIn2027 = (program: string) =>
+  (catalogTables["clubspot_classes"]!.find((c) => c["camp_id"] === summerCamp && c["name"] === program)?.["id"] as
+    string | undefined) ?? null;
 
 const sessionOf = (id: unknown) => sessions.find((s) => s["id"] === id) ?? null;
+const planSessionId = (o: Row) => (o["plan_session_id"] as { id: string } | null)?.id;
 
 const catalogRows: Row[] = planned.map((o) => {
   const catalog = catalogOfferings.get(offeringOf(o))!;
   return {
     id: catalog.id,
     product_id: catalog.product_id,
-    session_id: sessionOf(planSessions.find((s) => s["id"] === o["plan_session_id"])?.["session_id"]),
+    session_id: sessionOf(planSessions.find((s) => s["id"] === planSessionId(o))?.["session_id"]),
     capacity: o["capacity"],
     price_cents: o["price_cents"],
     archived_at: null,
     confirmed_count: 6,
+    // Each program's offerings are linked to its class in the summer camp, where Clubspot has one.
+    clubspot_class_id: classIn2027(catalog.name.replace(/ Week \d+$/, "")),
     ...differs[catalog.name],
   };
 });
@@ -67,18 +81,12 @@ const cut = { id: "catalog:Guppies Week 10", product_id: catalogRows[0]!["produc
 catalogRows.push({
   id: cut.id,
   product_id: cut.product_id,
-  session_id: {
-    id: "session:Week 10",
-    name: "Week 10",
-    starts_on: "2027-08-23",
-    ends_on: "2027-08-27",
-    registration_form_id: summerForm.id,
-    archived_at: null,
-  },
+  session_id: sessionOf("session:Week 10"),
   capacity: 12,
   price_cents: 39_500,
   archived_at: null,
   confirmed_count: 4,
+  clubspot_class_id: null,
 });
 const cutPlanned: Row = {
   id: "plan-offering-guppies-week-10",
@@ -105,10 +113,15 @@ const activities: Row[] = week1Activities.map((a, i) => ({
 
 /** The sync's tables, which come before the others': offerings and plan offerings with the sync's added. */
 export const planSyncTables: Record<string, Row[]> = {
-  registration_forms: [summerForm],
   offering_schedule: [],
   activities,
-  offerings: [...catalogTables["offerings"]!, ...catalogRows],
+  // The catalog's own, but those the plan in force already has for the same program and session.
+  offerings: [
+    ...catalogTables["offerings"]!.filter(
+      (o) => !catalogRows.some((r) => r["product_id"] === o["product_id"] && r["session_id"] === o["session_id"]),
+    ),
+    ...catalogRows,
+  ],
   plan_offerings: [...planOfferings, cutPlanned],
   plan_sessions: planSessions,
   sessions,

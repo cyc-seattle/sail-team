@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, rmdir } from "node:fs/promises";
 import { expect, type Page } from "@playwright/test";
 import { test as base } from "playwright-bdd";
+import { Camp } from "./camp";
 import { Club } from "./club";
 import { Fleet } from "./fleet";
 import { Posts } from "./posts";
@@ -12,7 +13,14 @@ import { cleanUp, newVisitor, type Visitor } from "./visitors";
 
 // What every journey's steps share: the scenario's made-up visitor, and its made-up club's plans.
 
-export const test = base.extend<{ visitor: Visitor; club: Club; squad: Squad; posts: Posts; fleet: Fleet }>({
+export const test = base.extend<{
+  visitor: Visitor;
+  club: Club;
+  squad: Squad;
+  posts: Posts;
+  fleet: Fleet;
+  camp: Camp;
+}>({
   visitor: [
     // eslint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from this pattern.
     async ({}, use) => {
@@ -58,6 +66,18 @@ export const test = base.extend<{ visitor: Visitor; club: Club; squad: Squad; po
         await use(fleet);
       } finally {
         await fleet.cleanUp();
+      }
+    },
+    { timeout: 60_000 },
+  ],
+  camp: [
+    // eslint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from this pattern.
+    async ({}, use) => {
+      const camp = new Camp();
+      try {
+        await use(camp);
+      } finally {
+        await camp.cleanUp();
       }
     },
     { timeout: 60_000 },

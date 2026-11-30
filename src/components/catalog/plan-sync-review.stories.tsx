@@ -10,7 +10,7 @@ const offering = (id: string, fields: Partial<SyncOffering> = {}): SyncOffering 
   product_id: "guppies",
   session_id: null,
   name: "Week 1",
-  registration_form_id: "summer-form",
+  clubspot_camp_id: "summer-camp",
   starts_on: "2027-06-21",
   ends_on: "2027-06-25",
   capacity: 12,
@@ -43,7 +43,7 @@ const ready: PlanSync = {
       { id: "summer", name: "Summer" },
       { id: "doublehanded", name: "Doublehanded" },
     ],
-    forms: [{ id: "summer-form", name: "2027 Summer Sailing Camps" }],
+    camps: [{ id: "summer-camp", name: "2027 Summer Sailing Camps" }],
     planSessions: [],
     planOfferings: [],
     sessions: [],
@@ -74,7 +74,7 @@ const ready: PlanSync = {
         offering: offering("spring", {
           product_id: "j-pod",
           name: "Spring",
-          registration_form_id: null,
+          clubspot_camp_id: null,
           starts_on: "2027-03-02",
         }),
         plan_offering_id: "p2",
@@ -102,7 +102,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Every difference, by area, form and offering, all ticked but the archive of a week with sailors registered. */
+/** Every difference, by area, camp and offering, all ticked but the archive of a week with sailors registered. */
 export const Ready: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByRole("button", { name: "Apply 9 changes" })).toBeEnabled();
@@ -139,7 +139,7 @@ const week9 = {
   ends_on: "2027-08-20",
 };
 
-/** A week the catalog doesn't have yet: a new session, on the form the Catalog Writer picks, and Guppies in it. */
+/** A week the catalog doesn't have yet: a new session, in the camp the Catalog Writer picks, and Guppies in it. */
 export const NewSessions: Story = {
   args: {
     sync: {

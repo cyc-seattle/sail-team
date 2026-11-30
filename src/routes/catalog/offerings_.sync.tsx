@@ -49,11 +49,11 @@ function Loaded({ missing }: { missing: string[] }) {
   const today = seattleToday();
   const queryClient = useQueryClient();
   const { data, dataUpdatedAt } = useSuspenseQuery(planSyncQuery(year, today));
-  const apply = async (rows: SyncRow[], forms: Map<string, string | null>) => {
+  const apply = async (rows: SyncRow[], camps: Map<string, string | null>) => {
     const failed = new Map<string, string>();
     const context = {
       now: new Date().toISOString(),
-      forms,
+      camps,
       made: new Map<string, string>(),
       yearPlanIds: data.state === "ready" ? data.yearPlanIds : [],
     };

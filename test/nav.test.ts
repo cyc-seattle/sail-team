@@ -8,7 +8,7 @@ const studio = { href: directus, label: "Directus" };
 const impersonate = { href: "https://login.example.org/if/admin/#/identity/users", label: "Sign in as someone" };
 
 describe("navFor", () => {
-  it("shows Planning to someone who can read plans, Inventory to someone who can read assets, Teams to a household on a team, Crew to a Crew Reader or Writer, Household to a household, and Catalog to someone who can read accounts", () => {
+  it("shows Planning to someone who can read plans, Inventory to someone who can read assets, Teams to a household on a team, Crew to a Crew Reader or Writer, Household to a household, Catalog to someone who can read accounts, and Clubspot to someone who can read its camps", () => {
     expect(navFor(plannerPermissions)).toEqual([
       { to: "/plans", label: "Planning" },
       { to: "/inventory", label: "Inventory" },
@@ -16,6 +16,7 @@ describe("navFor", () => {
       { to: "/crew", label: "Crew" },
       { to: "/household", label: "Household" },
       { to: "/catalog", label: "Catalog" },
+      { to: "/clubspot", label: "Clubspot" },
     ]);
   });
 

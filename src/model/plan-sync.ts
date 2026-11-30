@@ -3,7 +3,7 @@ import { formatCents } from "./money.ts";
 
 // The plan-to-catalog sync's review (cyc-seattle/platform#395): what the frozen plan in force lacks in the catalog,
 // as rows a Catalog Writer ticks and applies: the plan's sessions first, then its offerings, grouped by program area,
-// then registration form, then offering. It makes the catalog sessions and offerings the plan has none of yet, and
+// then Clubspot camp, then offering. It makes the catalog sessions and offerings the plan has none of yet, and
 // writes each one's id back to the plan (cyc-seattle/platform#430).
 
 type Planned = { plan_session_ids: string[]; name: string; starts_on: string; ends_on: string };
@@ -78,22 +78,22 @@ export interface SyncSessionGroup {
   rows: SyncRow[];
 }
 
-export interface SyncFormGroup {
-  /** The registration form it's sold on; none for "No form yet". */
-  form: { id: string; name: string } | null;
+export interface SyncCampGroup {
+  /** The Clubspot camp it's sold in; none for "No camp yet". */
+  camp: { id: string; name: string } | null;
   offerings: SyncOfferingGroup[];
 }
 
 export interface SyncAreaGroup {
   /** The product's program area; none for a product in no area. */
   area: { id: string; name: string } | null;
-  forms: SyncFormGroup[];
+  camps: SyncCampGroup[];
 }
 
 export interface SyncNames {
   products: { id: string; name: string; program_area_id: string | null }[];
   areas: { id: string; name: string }[];
-  forms: { id: string; name: string }[];
+  camps: { id: string; name: string }[];
   /** The plan in force's planned sessions, which name its offerings with no catalog offering yet. */
   planSessions: { id: string; name: string; starts_on: string }[];
   /** Its plan offerings with no catalog offering yet, and their planned sessions. */
@@ -155,9 +155,9 @@ export function sessionGroups(difference: Ready): SyncSessionGroup[] {
 interface OfferingRows {
   key: string;
   product_id: string | null;
-  /** Its name after its product's, and its form and first day. */
+  /** Its name after its product's, and its camp and first day. */
   name: string | null;
-  form_id: string | null;
+  camp_id: string | null;
   starts_on: string | null;
   rows: SyncRow[];
 }
@@ -170,7 +170,7 @@ function rowsOf(difference: Ready, names: SyncNames): OfferingRows[] {
       key: o.id,
       product_id: o.product_id,
       name: o.name,
-      form_id: names.sessions.find((s) => s.id === o.session_id)?.registration_form_id ?? o.registration_form_id,
+      camp_id: names.sessions.find((s) => s.id === o.session_id)?.clubspot_camp_id ?? o.clubspot_camp_id ?? null,
       starts_on: names.sessions.find((s) => s.id === o.session_id)?.starts_on ?? o.starts_on,
       rows,
     });
@@ -186,7 +186,7 @@ function rowsOf(difference: Ready, names: SyncNames): OfferingRows[] {
       key: planOfferingId,
       product_id: po?.product_id ?? null,
       name: session?.name ?? null,
-      form_id: actual?.registration_form_id ?? null,
+      camp_id: actual?.clubspot_camp_id ?? null,
       starts_on: session?.starts_on ?? null,
       rows,
     });
@@ -251,27 +251,27 @@ function rowsOf(difference: Ready, names: SyncNames): OfferingRows[] {
 const byName = <T extends { name: string } | null>(a: T, b: T) =>
   a === null ? 1 : b === null ? -1 : a.name.localeCompare(b.name);
 
-/** The difference's offerings grouped by program area, then registration form ("No form yet" last), then offering. */
+/** The difference's offerings grouped by program area, then Clubspot camp ("No camp yet" last), then offering. */
 export function syncGroups(difference: Ready, names: SyncNames): SyncAreaGroup[] {
   const areas = new Map<string, SyncAreaGroup>();
   for (const o of rowsOf(difference, names)) {
     const product = names.products.find((p) => p.id === o.product_id);
     const area = names.areas.find((a) => a.id === product?.program_area_id) ?? null;
-    const areaGroup = areas.get(area?.id ?? "") ?? { area, forms: [] };
+    const areaGroup = areas.get(area?.id ?? "") ?? { area, camps: [] };
     areas.set(area?.id ?? "", areaGroup);
-    const form = names.forms.find((f) => f.id === o.form_id) ?? null;
-    let formGroup = areaGroup.forms.find((g) => g.form?.id === form?.id);
-    if (formGroup === undefined) {
-      formGroup = { form, offerings: [] };
-      areaGroup.forms.push(formGroup);
+    const camp = names.camps.find((f) => f.id === o.camp_id) ?? null;
+    let campGroup = areaGroup.camps.find((g) => g.camp?.id === camp?.id);
+    if (campGroup === undefined) {
+      campGroup = { camp, offerings: [] };
+      areaGroup.camps.push(campGroup);
     }
     const label = offeringLabel({ name: o.name, product_id: o.product_id ?? "" }, names) || "Offering with no program";
-    formGroup.offerings.push({ key: o.key, label, starts_on: o.starts_on, rows: o.rows });
+    campGroup.offerings.push({ key: o.key, label, starts_on: o.starts_on, rows: o.rows });
   }
   const groups = [...areas.values()].sort((a, b) => byName(a.area, b.area));
   for (const g of groups) {
-    g.forms.sort((a, b) => byName(a.form, b.form));
-    for (const f of g.forms) {
+    g.camps.sort((a, b) => byName(a.camp, b.camp));
+    for (const f of g.camps) {
       // By first day, with an offering that has none last, then by name.
       f.offerings.sort(
         (a, b) => (a.starts_on ?? "9999").localeCompare(b.starts_on ?? "9999") || a.label.localeCompare(b.label),

@@ -16,6 +16,7 @@ const sections: (NavItem & { shown: (permissions: Permissions) => boolean })[] =
   { to: "/household", label: "Household", shown: canSeeHousehold },
   // Accounts, not products, which a team's household reads too.
   { to: "/catalog", label: "Catalog", shown: (p) => canRead(p, "accounts") },
+  { to: "/clubspot", label: "Clubspot", shown: (p) => canRead(p, "clubspot_camps") },
 ];
 
 /** Where to ask for help, at the foot of the sidebar. */

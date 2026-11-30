@@ -1,32 +1,64 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { CatalogPage } from "@/components/catalog/catalog-page";
-import { OfferingsList } from "@/components/catalog/offerings-list";
+import { OfferingsTable, type GroupBy } from "@/components/catalog/offerings-table";
 import { buttonVariants } from "@/components/ui/button";
 import { canWrite } from "@/directus/access";
-import { useSession } from "@/directus/use-session";
 import { seattleToday } from "@/model/roster";
-import { WithCatalog } from "./-catalog";
+import { WithOfferings } from "./-catalog";
+
+/** The year shown, and how the offerings are grouped, kept in the address: this year, by camp, unless it says. */
+function offeringsSearch(search: Record<string, unknown>): { year?: number; group?: Exclude<GroupBy, "camp"> } {
+  const year = Number(search["year"]);
+  return {
+    ...(Number.isInteger(year) && year > 2000 && { year }),
+    ...((search["group"] === "program" || search["group"] === "session") && { group: search["group"] }),
+  };
+}
 
 export const Route = createFileRoute("/catalog/offerings")({
+  validateSearch: offeringsSearch,
   component: OfferingsPage,
 });
 
 function OfferingsPage() {
-  const session = useSession();
-  const permissions = session.kind === "signed-in" ? session.permissions : undefined;
-  // Only a Catalog Writer can apply what the sync shows.
-  const sync = canWrite(permissions, "offerings", "update") && (
-    <Link to="/catalog/offerings/sync" className={buttonVariants({ variant: "outline" })}>
-      Sync from plan
-    </Link>
-  );
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const today = seattleToday();
   return (
-    <WithCatalog>
-      {(c) => (
+    <WithOfferings today={today}>
+      {({ catalog, data, registrations, planned, clubspot, permissions }) => (
         <CatalogPage current="offerings">
-          <OfferingsList offerings={c.offerings} products={c.products} today={seattleToday()} actions={sync} />
+          <OfferingsTable
+            offerings={catalog.offerings}
+            products={catalog.products}
+            sessions={data.sessions}
+            camps={data.camps}
+            clubspot={clubspot}
+            registrations={registrations}
+            planned={planned}
+            year={search.year ?? Number(today.slice(0, 4))}
+            onYear={(year) => void navigate({ search: { ...search, year }, replace: true })}
+            groupBy={search.group ?? "camp"}
+            onGroupBy={(next) =>
+              void navigate({
+                search: {
+                  ...(search.year !== undefined && { year: search.year }),
+                  ...(next !== "camp" && { group: next }),
+                },
+                replace: true,
+              })
+            }
+            actions={
+              // Only a Catalog Writer can apply what the sync shows.
+              canWrite(permissions, "offerings", "update") && (
+                <Link to="/catalog/offerings/sync" className={buttonVariants({ variant: "outline" })}>
+                  Sync from plan
+                </Link>
+              )
+            }
+          />
         </CatalogPage>
       )}
-    </WithCatalog>
+    </WithOfferings>
   );
 }

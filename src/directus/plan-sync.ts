@@ -47,18 +47,18 @@ async function readIn<T>(table: string, field: string, ids: string[], fields: st
   return (await Promise.all(chunks.map((chunk) => readAll<T>(table, { [field]: { _in: chunk } }, fields)))).flat();
 }
 
-type SessionOffering = Omit<SyncOffering, "session_id" | "name" | "registration_form_id" | "starts_on" | "ends_on"> & {
+type SessionOffering = Omit<SyncOffering, "session_id" | "name" | "clubspot_camp_id" | "starts_on" | "ends_on"> & {
   session_id: (NonNullable<WithSession["session_id"]> & { id: string }) | null;
 };
 
-/** A catalog offering as the sync reads it, with its session's name, dates and form as its own. */
+/** A catalog offering as the sync reads it, with its session's name, dates and camp as its own. */
 const synced = ({ session_id: session, ...offering }: SessionOffering): SyncOffering => ({
   ...offering,
   session_id: session?.id ?? null,
   name: session?.name ?? null,
   starts_on: session?.starts_on ?? null,
   ends_on: session?.ends_on ?? null,
-  registration_form_id: session?.registration_form_id ?? null,
+  clubspot_camp_id: session?.clubspot_camp_id ?? null,
 });
 
 /** The years with a Financial Plan, newest first, and the one to sync first: the latest with a plan in force. */
@@ -125,7 +125,7 @@ export const planSyncQuery = (year: number | undefined, today: string) =>
         "archived_at",
         "confirmed_count",
       ];
-      const CATALOG_SESSION_FIELDS = ["id", "name", "starts_on", "ends_on", "registration_form_id", "archived_at"];
+      const CATALOG_SESSION_FIELDS = ["id", "name", "starts_on", "ends_on", "clubspot_camp_id", "archived_at"];
       // The catalog sessions the plan links to, and those it could link to by name.
       const [linked, sameName] = await Promise.all([
         readIn<SyncInput["sessions"][number]>(
@@ -142,7 +142,7 @@ export const planSyncQuery = (year: number | undefined, today: string) =>
         ),
       ]);
       const sessions = [...new Map([...linked, ...sameName].map((s) => [s.id, s])).values()];
-      const [planActivities, offerings, sessionOfferings, schedule, activities, products, areas, forms] =
+      const [planActivities, offerings, sessionOfferings, schedule, activities, products, areas, camps] =
         await Promise.all([
           readIn<SyncInput["planActivities"][number]>("plan_activities", "plan_id", inForce, [
             "id",
@@ -176,7 +176,7 @@ export const planSyncQuery = (year: number | undefined, today: string) =>
           ]),
           readAll<SyncNames["products"][number]>("products", undefined, ["id", "name", "program_area_id"]),
           readAll<SyncNames["areas"][number]>("program_areas", undefined, ["id", "name"]),
-          readAll<SyncNames["forms"][number]>("registration_forms", undefined, ["id", "name"]),
+          readAll<SyncNames["camps"][number]>("clubspot_camps", { archived: { _eq: false } }, ["id", "name"]),
         ]);
       const own = planOfferings.filter((o) => inForce.includes(o.plan_id));
       const difference = catalogDifference({
@@ -200,7 +200,7 @@ export const planSyncQuery = (year: number | undefined, today: string) =>
         names: {
           products,
           areas,
-          forms,
+          camps,
           planSessions,
           planOfferings: own.filter((o) => o.offering_id === null),
           sessions,
@@ -219,12 +219,12 @@ interface PlannedRow {
   copied_from_id: string | null;
 }
 
-/** What one apply shares between its rows: the sessions it made, and each make's form. */
+/** What one apply shares between its rows: the sessions it made, and each make's camp. */
 export interface ApplyContext {
   /** When it's applied, which stamps what it archives. */
   now: string;
-  /** The form each session make goes on, by its key; none for "No form yet". */
-  forms: Map<string, string | null>;
+  /** The camp each session make goes in, by its key; none for "No camp yet". */
+  camps: Map<string, string | null>;
   /** The catalog session each session make made, by its key. */
   made: Map<string, string>;
   /** Every plan of the year's Financial Plans. */
@@ -265,7 +265,7 @@ export async function applyRow(row: SyncRow, context: ApplyContext): Promise<voi
         name: row.name,
         starts_on: row.starts_on,
         ends_on: row.ends_on,
-        registration_form_id: context.forms.get(row.key) ?? null,
+        clubspot_camp_id: context.camps.get(row.key) ?? null,
       })) as { id: string };
       context.made.set(row.key, made.id);
       await writeBack("plan_sessions", "session_id", row.plan_session_ids, made.id, context.yearPlanIds);

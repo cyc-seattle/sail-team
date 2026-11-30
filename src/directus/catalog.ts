@@ -81,14 +81,16 @@ export const catalogQuery = (permissions: Permissions | undefined) =>
           "revenue_account_id",
           ...programFields(permissions),
         ]),
-        readIf<Omit<CatalogOffering, keyof SessionFields> & WithSession>(permissions, "offerings", [
+        readIf<Omit<CatalogOffering, keyof SessionFields | "session_id"> & WithSession>(permissions, "offerings", [
           "id",
           "product_id",
           "price_cents",
           "capacity",
+          "clubspot_class_id",
           "archived_at",
+          "session_id.id",
           ...SESSION_FIELDS,
-        ]).then((rows) => rows.map(throughSession)),
+        ]).then((rows) => rows.map((row) => ({ ...throughSession(row), session_id: row.session_id?.id ?? null }))),
         readIf<CatalogAccount>(permissions, "accounts", [
           "id",
           "number",

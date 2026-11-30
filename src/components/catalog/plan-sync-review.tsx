@@ -19,14 +19,14 @@ const ALL = "all";
 
 /** Every row under a group, an offering, or the whole review. */
 const rowsIn = (groups: SyncAreaGroup[]) =>
-  groups.flatMap((a) => a.forms.flatMap((f) => f.offerings.flatMap((o) => o.rows)));
+  groups.flatMap((a) => a.camps.flatMap((f) => f.offerings.flatMap((o) => o.rows)));
 
-const NO_FORM = "none";
+const NO_CAMP = "none";
 
 /**
  * The plan-to-catalog sync's review (cyc-seattle/platform#395): what the frozen plan in force lacks in the catalog,
- * its sessions first, then its offerings by program area, then registration form, then offering. The Catalog Writer
- * ticks what to apply, and picks the form each new session goes on.
+ * its sessions first, then its offerings by program area, then Clubspot camp, then offering. The Catalog Writer
+ * ticks what to apply, and picks the camp each new session goes in.
  */
 export function PlanSyncReview({
   sync,
@@ -36,15 +36,15 @@ export function PlanSyncReview({
 }: {
   sync: PlanSync;
   onYear: (year: number) => void;
-  /** Applies the ticked rows in order, with each new session's form, and gives back each one that failed, with why. */
-  onApply: (rows: SyncRow[], forms: Map<string, string | null>) => Promise<Map<string, string>>;
+  /** Applies the ticked rows in order, with each new session's camp, and gives back each one that failed, with why. */
+  onApply: (rows: SyncRow[], camps: Map<string, string | null>) => Promise<Map<string, string>>;
   /** The policies applying needs that the person doesn't have, such as Plan Admin. */
   missing?: string[];
 }) {
   const sessions = sync.state === "ready" ? sessionGroups(sync.difference) : [];
   const groups = sync.state === "ready" ? syncGroups(sync.difference, sync.names) : [];
   const [ticked, setTicked] = useState(() => tickedAtFirst([...sessions.flatMap((g) => g.rows), ...rowsIn(groups)]));
-  const [forms, setForms] = useState(new Map<string, string | null>());
+  const [camps, setCamps] = useState(new Map<string, string | null>());
   const [area, setArea] = useState(ALL);
   const [errors, setErrors] = useState(new Map<string, string>());
   const [applying, setApplying] = useState(false);
@@ -63,7 +63,7 @@ export function PlanSyncReview({
   const apply = async () => {
     setApplying(true);
     try {
-      setErrors(await onApply(toApply, forms));
+      setErrors(await onApply(toApply, camps));
     } finally {
       setApplying(false);
     }
@@ -151,7 +151,7 @@ export function PlanSyncReview({
               />
               {sessions.map((g) => (
                 <div key={g.key} className="grid gap-1.5 rounded-md border bg-card p-3">
-                  <GroupHeading level="form" label={g.label} rows={g.rows} ticked={ticked} onTick={tick} />
+                  <GroupHeading level="camp" label={g.label} rows={g.rows} ticked={ticked} onTick={tick} />
                   <ul className="grid gap-1">
                     {g.rows.map((r) => (
                       <Row key={r.id} row={r} ticked={ticked.has(r.id)} error={errors.get(r.id)} onTick={tick} />
@@ -161,11 +161,11 @@ export function PlanSyncReview({
                     (r) =>
                       r.kind === "make-session" &&
                       sync.state === "ready" && (
-                        <FormPicker
+                        <CampPicker
                           key={r.id}
-                          forms={sync.names.forms}
-                          value={forms.get(r.key) ?? null}
-                          onChange={(form) => setForms((was) => new Map(was).set(r.key, form))}
+                          camps={sync.names.camps}
+                          value={camps.get(r.key) ?? null}
+                          onChange={(camp) => setCamps((was) => new Map(was).set(r.key, camp))}
                         />
                       ),
                   )}
@@ -182,11 +182,11 @@ export function PlanSyncReview({
                 ticked={ticked}
                 onTick={tick}
               />
-              {g.forms.map((f) => (
-                <div key={f.form?.id ?? "none"} className="grid gap-3 border-l pl-3 sm:pl-4">
+              {g.camps.map((f) => (
+                <div key={f.camp?.id ?? "none"} className="grid gap-3 border-l pl-3 sm:pl-4">
                   <GroupHeading
-                    level="form"
-                    label={f.form?.name ?? "No form yet"}
+                    level="camp"
+                    label={f.camp?.name ?? "No camp yet"}
                     rows={f.offerings.flatMap((o) => o.rows)}
                     ticked={ticked}
                     onTick={tick}
@@ -236,7 +236,7 @@ function GroupHeading({
   ticked,
   onTick,
 }: {
-  level: "area" | "form" | "offering";
+  level: "area" | "camp" | "offering";
   label: string;
   rows: SyncRow[];
   ticked: Set<string>;
@@ -244,8 +244,8 @@ function GroupHeading({
 }) {
   const own = rows.filter(tickable);
   const count = own.filter((r) => ticked.has(r.id)).length;
-  const Heading = level === "area" ? "h3" : level === "form" ? "h4" : "h5";
-  const text = { area: "text-base font-semibold", form: "text-sm font-semibold", offering: "text-sm font-medium" }[
+  const Heading = level === "area" ? "h3" : level === "camp" ? "h4" : "h5";
+  const text = { area: "text-base font-semibold", camp: "text-sm font-semibold", offering: "text-sm font-medium" }[
     level
   ];
   return (
@@ -314,30 +314,30 @@ function Activities({
   );
 }
 
-/** The registration form a new session goes on, or none yet. */
-function FormPicker({
-  forms,
+/** The Clubspot camp a new session goes on, or none yet. */
+function CampPicker({
+  camps,
   value,
   onChange,
 }: {
-  forms: { id: string; name: string }[];
+  camps: { id: string; name: string }[];
   value: string | null;
-  onChange: (form: string | null) => void;
+  onChange: (camp: string | null) => void;
 }) {
   return (
     <label className="ml-6 flex flex-wrap items-center gap-2 text-sm">
-      Form
+      Camp
       <Select
-        items={[{ label: "No form yet", value: NO_FORM }, ...forms.map((f) => ({ label: f.name, value: f.id }))]}
-        value={value ?? NO_FORM}
-        onValueChange={(v) => onChange(v === NO_FORM ? null : String(v))}
+        items={[{ label: "No camp yet", value: NO_CAMP }, ...camps.map((f) => ({ label: f.name, value: f.id }))]}
+        value={value ?? NO_CAMP}
+        onValueChange={(v) => onChange(v === NO_CAMP ? null : String(v))}
       >
-        <SelectTrigger aria-label="Form" className="w-64">
+        <SelectTrigger aria-label="Camp" className="w-64">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={NO_FORM}>No form yet</SelectItem>
-          {forms.map((f) => (
+          <SelectItem value={NO_CAMP}>No camp yet</SelectItem>
+          {camps.map((f) => (
             <SelectItem key={f.id} value={f.id}>
               {f.name}
             </SelectItem>

@@ -57,6 +57,10 @@ export interface CatalogOffering {
   price_cents: number | null;
   capacity: number | null;
   archived_at: string | null;
+  /** The session it's sold in, which gives its name and dates. */
+  session_id: string | null;
+  /** Its class in Clubspot, once linked. */
+  clubspot_class_id: string | null;
 }
 
 export interface Qualification {
@@ -134,29 +138,4 @@ export function productsByArea(areas: CatalogArea[], products: CatalogProduct[])
     .map((area) => ({ area, products: sorted.filter((p) => p.program_area_id === area.id) }));
   groups.push({ area: null, products: sorted.filter((p) => !areas.some((a) => a.id === p.program_area_id)) });
   return groups.filter((g) => g.products.length > 0);
-}
-
-/**
- * Offerings that haven't ended by `today` and aren't archived, under their program: programs by name, each program's
- * offerings by the day they start, then by name with numbers in order.
- */
-export function offeringsByProgram(
-  offerings: CatalogOffering[],
-  products: CatalogProduct[],
-  today: string,
-): { program: CatalogProgram; offerings: CatalogOffering[] }[] {
-  const current = offerings.filter((o) => o.archived_at === null && (o.ends_on === null || o.ends_on >= today));
-  const programs = products
-    .flatMap((p) => p.programs.map((program) => ({ program, productId: p.id })))
-    .sort((a, b) => byName.compare(a.program.name, b.program.name));
-  return programs
-    .map(({ program, productId }) => ({
-      program,
-      offerings: current
-        .filter((o) => o.product_id === productId)
-        .sort(
-          (a, b) => (a.starts_on ?? "").localeCompare(b.starts_on ?? "") || byName.compare(a.name ?? "", b.name ?? ""),
-        ),
-    }))
-    .filter((g) => g.offerings.length > 0);
 }
