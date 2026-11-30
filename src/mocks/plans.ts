@@ -382,9 +382,12 @@ const offering = (
   starts_on: string,
   ends_on: string,
   fields: { capacity: number; target: number; price: number; cogs?: number; note?: string },
+  session: string,
 ) =>
   c.add("plan_offerings", name, {
     offering_id: catalogOffering(p.id, name),
+    product_id: p.id,
+    plan_session_id: plannedSession(c, session, starts_on, ends_on),
     term_id: term && c.op(termRow(term)),
     starts_on,
     ends_on,
@@ -394,6 +397,12 @@ const offering = (
     cogs_rate: fields.cogs ?? null,
     note: fields.note ?? null,
   });
+
+/** The plan's session named `name`, made once, which names the offerings in it. */
+const plannedSession = (c: Copy, name: string, starts_on: string, ends_on: string) =>
+  c.rows["plan_sessions"]?.some((r) => r["id"] === c.id(`session ${name}`))
+    ? c.id(`session ${name}`)
+    : c.add("plan_sessions", `session ${name}`, { name, starts_on, ends_on, session_id: null });
 
 const activity = (
   c: Copy,
@@ -527,13 +536,22 @@ function summer(plan: string, operations: string, instructors: number): Copy {
       .filter((camp) => camp.weeks.includes(week))
       .map((camp) => ({
         ...camp,
-        id: offering(c, `${camp.p.name} ${session}`, camp.p, "Summer 2027", monday, date(monday, 4), {
-          capacity: camp.max,
-          target: week === 1 && camp.p === products.guppies ? 6 : camp.target,
-          price: camp.price,
-          ...(camp.p === products.opti && { cogs: 0.04 }),
-          ...(camp.p === products.opti && week === 1 && { note: "Lunch is included." }),
-        }),
+        id: offering(
+          c,
+          `${camp.p.name} ${session}`,
+          camp.p,
+          "Summer 2027",
+          monday,
+          date(monday, 4),
+          {
+            capacity: camp.max,
+            target: week === 1 && camp.p === products.guppies ? 6 : camp.target,
+            price: camp.price,
+            ...(camp.p === products.opti && { cogs: 0.04 }),
+            ...(camp.p === products.opti && week === 1 && { note: "Lunch is included." }),
+          },
+          session,
+        ),
       }));
     for (let day = 0; day < 5; day++) {
       const on = date(monday, day);
@@ -568,11 +586,20 @@ function doublehanded(plan: string, operations: string): Copy {
     ["Spring", "2027-03-02", 12, 12],
     ["Fall", "2027-09-07", 10, 10],
   ] as const) {
-    const o = offering(c, `J-Pod ${session}`, products.jpod, `${session} 2027`, first, date(first, 7 * (weeks - 1)), {
-      capacity: 16,
-      target,
-      price: 145_000,
-    });
+    const o = offering(
+      c,
+      `J-Pod ${session}`,
+      products.jpod,
+      `${session} 2027`,
+      first,
+      date(first, 7 * (weeks - 1)),
+      {
+        capacity: 16,
+        target,
+        price: 145_000,
+      },
+      session,
+    );
     if (session === "Fall") {
       c.add("plan_trips", "Fall regatta", {
         offering_id: o,
@@ -660,6 +687,7 @@ const plans: { id: string; set: Row; kind: "program_area" | "operations"; progra
 const rowTables = [
   "plan_programs",
   "plan_offerings",
+  "plan_sessions",
   "plan_trips",
   "plan_activities",
   "plan_activity_blocks",
@@ -872,7 +900,16 @@ export const tables: Record<string, Row[]> = {
       product.kind === "program"
         ? [{ id: `program-${product.id}`, color: product.id === products.guppies.id ? "#0274c7" : null }]
         : [];
-    return { ...r, offering_id: { id: planned.id, name: planned.name, product_id: { ...named(product), programs } } };
+    const product_id = { ...named(product), programs };
+    const session = rowsOf(planIds, "plan_sessions").find((x) => x["id"] === r["plan_session_id"]);
+    return {
+      ...r,
+      offering_id: { id: planned.id, name: planned.name, product_id },
+      ...(r["product_id"] !== undefined && { product_id }),
+      plan_session_id: session
+        ? { id: session["id"], name: session["name"], starts_on: session["starts_on"], ends_on: session["ends_on"] }
+        : null,
+    };
   }),
   plan_boat_rates: rowsOf(planIds, "plan_boat_rates").map((r) => ({
     ...r,

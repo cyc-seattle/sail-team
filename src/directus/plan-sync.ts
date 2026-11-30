@@ -82,7 +82,8 @@ export const planSyncQuery = (year: number | undefined, today: string) =>
         plans.map((p) => p.id),
         ["id", "plan_id", "offering_id", "starts_on", "ends_on", "capacity", "price_cents"],
       );
-      const offeringIds = [...new Set(planOfferings.map((o) => o.offering_id))];
+      // A plan-only offering has no catalog offering yet (cyc-seattle/platform#430).
+      const offeringIds = [...new Set(planOfferings.flatMap((o) => (o.offering_id === null ? [] : [o.offering_id])))];
       const [planActivities, offerings, schedule, activities, products, areas, forms] = await Promise.all([
         readIn<SyncInput["planActivities"][number]>("plan_activities", "plan_id", inForce, [
           "id",

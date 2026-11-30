@@ -286,6 +286,15 @@ export interface PlanInputs {
   capital: Record<string, { note: string | null; link: string | null }>;
 }
 
+type PlannedProduct = {
+  id: string;
+  name: string;
+  programs: { id: string; color: string | null; sort: number | null }[];
+};
+
+const productFields = (path: string) =>
+  ["id", "name", "programs.id", "programs.color", "programs.sort"].map((f) => `${path}.${f}`);
+
 /** A Financial Plan's inputs, read from the plans it holds, which never change once it's frozen. */
 export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id" | "status">, plans: Plan[]) =>
   queryOptions({
@@ -307,35 +316,36 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id" | "status">
         capitalItems,
         termRows,
       ] = await Promise.all([
-        // Its product and name are its catalog offering's (cyc-seattle/platform#395).
+        // Its product is its own, and its name and dates its planned session's; one made before either reads its
+        // catalog offering's, and a plan-only one has no catalog offering (cyc-seattle/platform#430).
         rowsOf<
-          Omit<PlanOffering, "offering_id"> & {
-            offering_id: {
-              id: string;
-              name: string | null;
-              product_id: {
-                id: string;
-                name: string;
-                programs: { id: string; color: string | null; sort: number | null }[];
-              };
-            };
+          Omit<PlanOffering, "offering_id" | "product_id"> & {
+            product_id: PlannedProduct | null;
+            plan_session_id: { name: string; starts_on: string; ends_on: string } | null;
+            offering_id: { id: string; name: string | null; product_id: PlannedProduct } | null;
           }
         >("plan_offerings", planIds, [
           "*",
+          ...productFields("product_id"),
+          "plan_session_id.name",
+          "plan_session_id.starts_on",
+          "plan_session_id.ends_on",
           "offering_id.id",
           "offering_id.name",
-          "offering_id.product_id.id",
-          "offering_id.product_id.name",
-          "offering_id.product_id.programs.id",
-          "offering_id.product_id.programs.color",
-          "offering_id.product_id.programs.sort",
+          ...productFields("offering_id.product_id"),
         ]).then((rows) =>
-          rows.map(({ offering_id: planned, ...o }) => ({
-            ...o,
-            offering_id: planned.id,
-            name: planned.name ?? planned.product_id.name,
-            product_id: planned.product_id,
-          })),
+          rows.map(({ offering_id: planned, product_id, plan_session_id, ...o }) => {
+            const product = product_id ?? planned!.product_id;
+            return {
+              ...o,
+              offering_id: planned?.id ?? null,
+              name: plan_session_id?.name ?? planned?.name ?? product.name,
+              product_id: product,
+              // Its planned session's dates, once its own are dropped for them (cyc-seattle/platform#430).
+              starts_on: plan_session_id?.starts_on ?? o.starts_on,
+              ends_on: plan_session_id?.ends_on ?? o.ends_on,
+            };
+          }),
         ),
         rowsOf<PlanActivity>("plan_activities", planIds, [
           "id",
