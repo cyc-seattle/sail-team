@@ -7,7 +7,12 @@ type Row = Record<string, unknown>;
 
 const summerForm = { id: "form-summer-2027", name: "2027 Summer Sailing Camps" };
 const budgetPlans = [ids.summerBudget, ids.doublehandedBudget, ids.opsBudget];
-const planned = tables["plan_offerings"]!.filter((o) => budgetPlans.includes(o["plan_id"] as string));
+const inWeek9 = (o: Row) => (o["plan_session_id"] as { name: string } | null)?.name === "Week 9";
+// Budget plans Week 9 with no catalog offerings yet, which the sync offers to add.
+const planOfferings = tables["plan_offerings"]!.map((o) =>
+  budgetPlans.includes(o["plan_id"] as string) && inWeek9(o) ? { ...o, offering_id: null } : o,
+);
+const planned = planOfferings.filter((o) => budgetPlans.includes(o["plan_id"] as string) && o["offering_id"] !== null);
 const offeringOf = (o: Row) => (o["offering_id"] as { id: string }).id;
 
 // Values the catalog has that the plan in force changed, by the offering's name.
@@ -17,11 +22,37 @@ const differs: Record<string, Row> = {
   "Opti Camp Week 3": { starts_on: null, ends_on: null },
 };
 
+// Budget's planned sessions are in the catalog already, but Week 9, which it plans with no catalog offering yet, and
+// the catalog's Week 3 ends a day earlier than planned.
+const planSessions = tables["plan_sessions"]!.map((s) =>
+  budgetPlans.includes(s["plan_id"] as string) && s["name"] !== "Week 9"
+    ? { ...s, session_id: `session:${s["name"]}` }
+    : s,
+);
+const sessions: Row[] = [
+  ...new Map(
+    planSessions
+      .filter((s) => s["session_id"])
+      .map((s) => [
+        s["session_id"],
+        {
+          id: s["session_id"],
+          name: s["name"],
+          starts_on: s["starts_on"],
+          ends_on: s["name"] === "Week 3" ? "2027-07-08" : s["ends_on"],
+          registration_form_id: summerForm.id,
+          archived_at: null,
+        },
+      ]),
+  ).values(),
+];
+
 const catalogRows: Row[] = planned.map((o) => {
   const catalog = catalogOfferings.get(offeringOf(o))!;
   return {
     id: catalog.id,
     product_id: catalog.product_id,
+    session_id: planSessions.find((s) => s["id"] === o["plan_session_id"])?.["session_id"] ?? null,
     name: catalog.name,
     registration_form_id: o["plan_id"] === ids.summerBudget ? summerForm.id : null,
     starts_on: o["starts_on"],
@@ -75,5 +106,7 @@ export const planSyncTables: Record<string, Row[]> = {
   offering_schedule: [],
   activities,
   offerings: [...catalogTables["offerings"]!, ...catalogRows],
-  plan_offerings: [...tables["plan_offerings"]!, cutPlanned],
+  plan_offerings: [...planOfferings, cutPlanned],
+  plan_sessions: planSessions,
+  sessions,
 };

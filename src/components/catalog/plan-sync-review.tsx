@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import type { PlanSync } from "@/directus/plan-sync";
 import {
   describeRow,
+  sessionGroups,
   syncGroups,
   tickable,
   ticked as tickedAtFirst,
@@ -20,27 +21,35 @@ const ALL = "all";
 const rowsIn = (groups: SyncAreaGroup[]) =>
   groups.flatMap((a) => a.forms.flatMap((f) => f.offerings.flatMap((o) => o.rows)));
 
+const NO_FORM = "none";
+
 /**
  * The plan-to-catalog sync's review (cyc-seattle/platform#395): what the frozen plan in force lacks in the catalog,
- * by program area, then registration form, then offering. The Catalog Writer ticks what to apply.
+ * its sessions first, then its offerings by program area, then registration form, then offering. The Catalog Writer
+ * ticks what to apply, and picks the form each new session goes on.
  */
 export function PlanSyncReview({
   sync,
   onYear,
   onApply,
+  missing = [],
 }: {
   sync: PlanSync;
   onYear: (year: number) => void;
-  /** Applies the ticked rows in order, and gives back each one that failed, with why. */
-  onApply: (rows: SyncRow[]) => Promise<Map<string, string>>;
+  /** Applies the ticked rows in order, with each new session's form, and gives back each one that failed, with why. */
+  onApply: (rows: SyncRow[], forms: Map<string, string | null>) => Promise<Map<string, string>>;
+  /** The policies applying needs that the person doesn't have, such as Plan Admin. */
+  missing?: string[];
 }) {
+  const sessions = sync.state === "ready" ? sessionGroups(sync.difference) : [];
   const groups = sync.state === "ready" ? syncGroups(sync.difference, sync.names) : [];
-  const [ticked, setTicked] = useState(() => tickedAtFirst(groups));
+  const [ticked, setTicked] = useState(() => tickedAtFirst([...sessions.flatMap((g) => g.rows), ...rowsIn(groups)]));
+  const [forms, setForms] = useState(new Map<string, string | null>());
   const [area, setArea] = useState(ALL);
   const [errors, setErrors] = useState(new Map<string, string>());
   const [applying, setApplying] = useState(false);
   const shown = area === ALL ? groups : groups.filter((g) => (g.area?.id ?? "none") === area);
-  const toApply = rowsIn(shown).filter((r) => ticked.has(r.id));
+  const toApply = [...sessions.flatMap((g) => g.rows), ...rowsIn(shown)].filter((r) => ticked.has(r.id));
 
   const tick = (rows: SyncRow[], on: boolean) =>
     setTicked((was) => {
@@ -54,7 +63,7 @@ export function PlanSyncReview({
   const apply = async () => {
     setApplying(true);
     try {
-      setErrors(await onApply(toApply));
+      setErrors(await onApply(toApply, forms));
     } finally {
       setApplying(false);
     }
@@ -101,8 +110,8 @@ export function PlanSyncReview({
           </SelectContent>
         </Select>
       )}
-      {sync.state === "ready" && groups.length > 0 && (
-        <Button onClick={apply} disabled={applying || toApply.length === 0}>
+      {sync.state === "ready" && groups.length + sessions.length > 0 && (
+        <Button onClick={apply} disabled={applying || toApply.length === 0 || missing.length > 0}>
           {applying ? "Applying…" : `Apply ${toApply.length} ${toApply.length === 1 ? "change" : "changes"}`}
         </Button>
       )}
@@ -125,7 +134,45 @@ export function PlanSyncReview({
             Compares “{sync.plan.name}”, the plan in force for {sync.year}, with the catalog. Rows you don't apply show
             again next time.
           </p>
-          {groups.length === 0 && <p className="text-sm">No differences.</p>}
+          {missing.length > 0 && (
+            <p role="alert" className="text-sm text-destructive">
+              Applying needs the Catalog Writer and Plan Admin policies. You don't have {missing.join(" or ")}.
+            </p>
+          )}
+          {groups.length + sessions.length === 0 && <p className="text-sm">No differences.</p>}
+          {sessions.length > 0 && (
+            <section aria-label="Sessions" className="grid gap-3">
+              <GroupHeading
+                level="area"
+                label="Sessions"
+                rows={sessions.flatMap((g) => g.rows)}
+                ticked={ticked}
+                onTick={tick}
+              />
+              {sessions.map((g) => (
+                <div key={g.key} className="grid gap-1.5 rounded-md border bg-card p-3">
+                  <GroupHeading level="form" label={g.label} rows={g.rows} ticked={ticked} onTick={tick} />
+                  <ul className="grid gap-1">
+                    {g.rows.map((r) => (
+                      <Row key={r.id} row={r} ticked={ticked.has(r.id)} error={errors.get(r.id)} onTick={tick} />
+                    ))}
+                  </ul>
+                  {g.rows.map(
+                    (r) =>
+                      r.kind === "make-session" &&
+                      sync.state === "ready" && (
+                        <FormPicker
+                          key={r.id}
+                          forms={sync.names.forms}
+                          value={forms.get(r.key) ?? null}
+                          onChange={(form) => setForms((was) => new Map(was).set(r.key, form))}
+                        />
+                      ),
+                  )}
+                </div>
+              ))}
+            </section>
+          )}
           {shown.map((g) => (
             <section key={g.area?.id ?? "none"} aria-label={g.area?.name ?? "No program area"} className="grid gap-4">
               <GroupHeading
@@ -145,7 +192,7 @@ export function PlanSyncReview({
                     onTick={tick}
                   />
                   {f.offerings.map((o) => (
-                    <div key={o.offering.id} className="grid gap-1.5 rounded-md border bg-card p-3">
+                    <div key={o.key} className="grid gap-1.5 rounded-md border bg-card p-3">
                       <GroupHeading level="offering" label={o.label} rows={o.rows} ticked={ticked} onTick={tick} />
                       <ul className="grid gap-1">
                         {o.rows
@@ -267,8 +314,44 @@ function Activities({
   );
 }
 
+/** The registration form a new session goes on, or none yet. */
+function FormPicker({
+  forms,
+  value,
+  onChange,
+}: {
+  forms: { id: string; name: string }[];
+  value: string | null;
+  onChange: (form: string | null) => void;
+}) {
+  return (
+    <label className="ml-6 flex flex-wrap items-center gap-2 text-sm">
+      Form
+      <Select
+        items={[{ label: "No form yet", value: NO_FORM }, ...forms.map((f) => ({ label: f.name, value: f.id }))]}
+        value={value ?? NO_FORM}
+        onValueChange={(v) => onChange(v === NO_FORM ? null : String(v))}
+      >
+        <SelectTrigger aria-label="Form" className="w-64">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={NO_FORM}>No form yet</SelectItem>
+          {forms.map((f) => (
+            <SelectItem key={f.id} value={f.id}>
+              {f.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </label>
+  );
+}
+
 const ACTION_STYLE: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
   Add: "default",
+  Link: "secondary",
+  "Can't sync": "outline",
   Change: "secondary",
   "Bring back": "secondary",
   Archive: "destructive",

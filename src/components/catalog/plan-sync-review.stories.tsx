@@ -8,6 +8,7 @@ import { PlanSyncReview } from "./plan-sync-review";
 const offering = (id: string, fields: Partial<SyncOffering> = {}): SyncOffering => ({
   id,
   product_id: "guppies",
+  session_id: null,
   name: "Week 1",
   registration_form_id: "summer-form",
   starts_on: "2027-06-21",
@@ -32,6 +33,7 @@ const ready: PlanSync = {
   year: 2027,
   years: [2027, 2026],
   plan,
+  yearPlanIds: [],
   names: {
     products: [
       { id: "guppies", name: "Guppies", program_area_id: "summer" },
@@ -42,8 +44,14 @@ const ready: PlanSync = {
       { id: "doublehanded", name: "Doublehanded" },
     ],
     forms: [{ id: "summer-form", name: "2027 Summer Sailing Camps" }],
+    planSessions: [],
+    planOfferings: [],
+    sessions: [],
   },
   difference: {
+    sessions: [],
+    makes: [],
+    blocked: [],
     offerings: [
       {
         ...empty,
@@ -123,6 +131,62 @@ export const Failed: Story = {
   },
 };
 
+const week9 = {
+  key: "Week 9|2027-08-16|2027-08-20",
+  plan_session_ids: ["plan-week-9"],
+  name: "Week 9",
+  starts_on: "2027-08-16",
+  ends_on: "2027-08-20",
+};
+
+/** A week the catalog doesn't have yet: a new session, on the form the Catalog Writer picks, and Guppies in it. */
+export const NewSessions: Story = {
+  args: {
+    sync: {
+      ...ready,
+      names: {
+        ...ready.names,
+        planSessions: [{ id: "plan-week-9", name: "Week 9", starts_on: "2027-08-16" }],
+        planOfferings: [{ id: "p9", product_id: "guppies", plan_session_id: "plan-week-9" }],
+      },
+      difference: {
+        sessions: [{ kind: "make", planned: week9 }],
+        makes: [
+          {
+            kind: "make",
+            plan_offering_id: "p9",
+            product_id: "guppies",
+            session: { make: week9.key },
+            capacity: 12,
+            price_cents: 39_500,
+            schedule: [1, 2, 3, 4, 5].map((weekday) => ({ weekday, start_time: "09:00:00", end_time: "15:00:00" })),
+            adds: [],
+            skipped: [],
+          },
+        ],
+        blocked: [],
+        offerings: [],
+        archives: [],
+      },
+    } as PlanSync,
+  },
+  play: async ({ canvas, args, userEvent }) => {
+    await expect(canvas.getByText("Week 9, Mon, Aug 16 to Fri, Aug 20")).toBeInTheDocument();
+    await expect(canvas.getByText("Guppies Week 9")).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole("button", { name: "Apply 2 changes" }));
+    await waitFor(() => expect(args.onApply).toHaveBeenCalled());
+  },
+};
+
+/** Someone without Plan Admin can review, but not apply, since applying writes the actuals back to the plan. */
+export const MissingPolicy: Story = {
+  args: { missing: ["Plan Admin"] },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("alert")).toHaveTextContent("You don't have Plan Admin.");
+    await expect(canvas.getByRole("button", { name: "Apply 9 changes" })).toBeDisabled();
+  },
+};
+
 /** The plan in force is a draft, which the sync refuses. */
 export const Draft: Story = {
   args: { sync: { state: "draft", year: 2027, years: [2027], plan: { ...plan, name: "2027 Plan", status: "draft" } } },
@@ -136,5 +200,7 @@ export const NoneInForce: Story = { args: { sync: { state: "none", year: 2028, y
 
 /** The catalog has everything. */
 export const Nothing: Story = {
-  args: { sync: { ...ready, difference: { offerings: [], archives: [] } } as PlanSync },
+  args: {
+    sync: { ...ready, difference: { sessions: [], makes: [], blocked: [], offerings: [], archives: [] } } as PlanSync,
+  },
 };

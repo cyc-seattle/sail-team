@@ -1,4 +1,10 @@
-import { catalogDifference, planInForce, type CatalogDifference, type SyncInput } from "@cyc-seattle/platform/planning";
+import {
+  catalogDifference,
+  planInForce,
+  samePlannedRows,
+  type CatalogDifference,
+  type SyncInput,
+} from "@cyc-seattle/platform/planning";
 import { customEndpoint } from "@directus/sdk";
 import { queryOptions } from "@tanstack/react-query";
 import type { SyncNames, SyncRow } from "@/model/plan-sync";
@@ -28,6 +34,8 @@ export type PlanSync =
       plan: FinancialPlanRow;
       difference: Exclude<CatalogDifference, { refused: "draft" }>;
       names: SyncNames;
+      /** Every plan of the year's Financial Plans, whose planned rows get the actuals' ids. */
+      yearPlanIds: string[];
     };
 
 /** Rows whose `field` is one of `ids`, a hundred ids a request, so no address grows too long. */
@@ -80,69 +88,223 @@ export const planSyncQuery = (year: number | undefined, today: string) =>
         "plan_offerings",
         "plan_id",
         plans.map((p) => p.id),
-        ["id", "plan_id", "offering_id", "starts_on", "ends_on", "capacity", "price_cents"],
+        ["id", "plan_id", "offering_id", "product_id", "plan_session_id", "capacity", "price_cents"],
       );
+      const planSessions = await readIn<SyncInput["planSessions"][number]>("plan_sessions", "plan_id", inForce, [
+        "id",
+        "name",
+        "starts_on",
+        "ends_on",
+        "session_id",
+      ]);
       // A plan-only offering has no catalog offering yet (cyc-seattle/platform#430).
       const offeringIds = [...new Set(planOfferings.flatMap((o) => (o.offering_id === null ? [] : [o.offering_id])))];
-      const [planActivities, offerings, schedule, activities, products, areas, forms] = await Promise.all([
-        readIn<SyncInput["planActivities"][number]>("plan_activities", "plan_id", inForce, [
+      const OFFERING_FIELDS = [
+        "id",
+        "product_id",
+        "session_id",
+        "name",
+        "registration_form_id",
+        "starts_on",
+        "ends_on",
+        "capacity",
+        "price_cents",
+        "archived_at",
+        "confirmed_count",
+      ];
+      const SESSION_FIELDS = ["id", "name", "starts_on", "ends_on", "registration_form_id", "archived_at"];
+      // The catalog sessions the plan links to, and those it could link to by name.
+      const [linked, sameName] = await Promise.all([
+        readIn<SyncInput["sessions"][number]>(
+          "sessions",
           "id",
-          "offering_id",
-          "date",
-          "start_time",
-          "end_time",
-          "kind",
-        ]),
-        readIn<SyncInput["offerings"][number]>("offerings", "id", offeringIds, [
-          "id",
-          "product_id",
+          planSessions.flatMap((s) => (s.session_id === null ? [] : [s.session_id])),
+          SESSION_FIELDS,
+        ),
+        readIn<SyncInput["sessions"][number]>(
+          "sessions",
           "name",
-          "registration_form_id",
-          "starts_on",
-          "ends_on",
-          "capacity",
-          "price_cents",
-          "archived_at",
-          "confirmed_count",
-        ]),
-        readIn<SyncInput["schedule"][number]>("offering_schedule", "offering_id", offeringIds, [
-          "id",
-          "offering_id",
-          "weekday",
-          "start_time",
-          "end_time",
-        ]),
-        readIn<SyncInput["activities"][number]>("activities", "offering_id", offeringIds, [
-          "id",
-          "offering_id",
-          "date",
-          "start_time",
-          "end_time",
-          "archived_at",
-        ]),
-        readAll<SyncNames["products"][number]>("products", undefined, ["id", "name", "program_area_id"]),
-        readAll<SyncNames["areas"][number]>("program_areas", undefined, ["id", "name"]),
-        readAll<SyncNames["forms"][number]>("registration_forms", undefined, ["id", "name"]),
+          [...new Set(planSessions.map((s) => s.name))],
+          SESSION_FIELDS,
+        ),
       ]);
+      const sessions = [...new Map([...linked, ...sameName].map((s) => [s.id, s])).values()];
+      const [planActivities, offerings, sessionOfferings, schedule, activities, products, areas, forms] =
+        await Promise.all([
+          readIn<SyncInput["planActivities"][number]>("plan_activities", "plan_id", inForce, [
+            "id",
+            "offering_id",
+            "date",
+            "start_time",
+            "end_time",
+            "kind",
+          ]),
+          readIn<SyncInput["offerings"][number]>("offerings", "id", offeringIds, OFFERING_FIELDS),
+          readIn<SyncInput["offerings"][number]>(
+            "offerings",
+            "session_id",
+            sessions.map((s) => s.id),
+            OFFERING_FIELDS,
+          ),
+          readIn<SyncInput["schedule"][number]>("offering_schedule", "offering_id", offeringIds, [
+            "id",
+            "offering_id",
+            "weekday",
+            "start_time",
+            "end_time",
+          ]),
+          readIn<SyncInput["activities"][number]>("activities", "offering_id", offeringIds, [
+            "id",
+            "offering_id",
+            "date",
+            "start_time",
+            "end_time",
+            "archived_at",
+          ]),
+          readAll<SyncNames["products"][number]>("products", undefined, ["id", "name", "program_area_id"]),
+          readAll<SyncNames["areas"][number]>("program_areas", undefined, ["id", "name"]),
+          readAll<SyncNames["forms"][number]>("registration_forms", undefined, ["id", "name"]),
+        ]);
+      const own = planOfferings.filter((o) => inForce.includes(o.plan_id));
       const difference = catalogDifference({
         financialPlan: plan,
-        planOfferings: planOfferings.filter((o) => inForce.includes(o.plan_id)),
+        planSessions,
+        planOfferings: own,
         planActivities,
+        sessions,
         offerings,
+        sessionOfferings: sessionOfferings.filter((o) => !offeringIds.includes(o.id)),
         schedule,
         activities,
       });
       if (difference.refused) return { state: "draft", year: chosen, years, plan };
-      return { state: "ready", year: chosen, years, plan, difference, names: { products, areas, forms } };
+      return {
+        state: "ready",
+        year: chosen,
+        years,
+        plan,
+        difference,
+        names: {
+          products,
+          areas,
+          forms,
+          planSessions,
+          planOfferings: own.filter((o) => o.offering_id === null),
+          sessions,
+        },
+        yearPlanIds: plans.map((p) => p.id),
+      };
     },
   });
 
 const write = (method: "POST" | "PATCH" | "DELETE", path: string, body?: unknown) =>
   client().request(customEndpoint({ path, method, ...(body !== undefined && { body: JSON.stringify(body) }) }));
 
-/** Applies one row to the catalog, as the signed-in person. `now` stamps what it archives. */
-export async function applyRow(row: SyncRow, now: string): Promise<void> {
+interface PlannedRow {
+  id: string;
+  plan_id: string;
+  copied_from_id: string | null;
+}
+
+/** What one apply shares between its rows: the sessions it made, and each make's form. */
+export interface ApplyContext {
+  /** When it's applied, which stamps what it archives. */
+  now: string;
+  /** The form each session make goes on, by its key; none for "No form yet". */
+  forms: Map<string, string | null>;
+  /** The catalog session each session make made, by its key. */
+  made: Map<string, string>;
+  /** Every plan of the year's Financial Plans. */
+  yearPlanIds: string[];
+}
+
+/**
+ * Writes an actual's id to `ids`, the planned rows it was made from, and to the same planned rows in each of the year's
+ * other Financial Plans that have none yet: copies of them, or rows they were copied from (cyc-seattle/platform#430).
+ */
+async function writeBack(
+  collection: "plan_sessions" | "plan_offerings",
+  field: "session_id" | "offering_id",
+  ids: string[],
+  actual: string,
+  yearPlanIds: string[],
+) {
+  // Every year's, so two plans copied from last year's match.
+  const rows = await readAll<PlannedRow & Record<string, string | null>>(collection, undefined, [
+    "id",
+    "plan_id",
+    "copied_from_id",
+    field,
+  ]);
+  const same = new Set(ids.flatMap((id) => samePlannedRows(rows, id)));
+  const keys = rows
+    .filter((r) => ids.includes(r.id) || (same.has(r.id) && yearPlanIds.includes(r.plan_id) && r[field] === null))
+    .map((r) => r.id);
+  await write("PATCH", `/items/${collection}`, { keys, data: { [field]: actual } });
+}
+
+/** Applies one row to the catalog, as the signed-in person, in `applyOrder`. */
+export async function applyRow(row: SyncRow, context: ApplyContext): Promise<void> {
+  const { now } = context;
   switch (row.kind) {
+    case "make-session": {
+      const made = (await write("POST", "/items/sessions", {
+        name: row.name,
+        starts_on: row.starts_on,
+        ends_on: row.ends_on,
+        registration_form_id: context.forms.get(row.key) ?? null,
+      })) as { id: string };
+      context.made.set(row.key, made.id);
+      await writeBack("plan_sessions", "session_id", row.plan_session_ids, made.id, context.yearPlanIds);
+      return;
+    }
+    case "link-session":
+      await writeBack("plan_sessions", "session_id", row.plan_session_ids, row.session.id, context.yearPlanIds);
+      return;
+    case "session-field":
+      await write("PATCH", `/items/sessions/${row.session_id}`, { [row.field]: row.plan });
+      return;
+    case "make-offering": {
+      const sessionId = "session_id" in row.session ? row.session.session_id : context.made.get(row.session.make);
+      if (sessionId === undefined) throw new Error("Add its session first.");
+      const [session] = await readAll<{
+        name: string;
+        starts_on: string;
+        ends_on: string;
+        registration_form_id: string | null;
+      }>("sessions", { id: { _eq: sessionId } }, ["name", "starts_on", "ends_on", "registration_form_id"]);
+      // The offering's own name, dates and form stay until they're dropped for its session's (#430, step 7).
+      const offering = (await write("POST", "/items/offerings", {
+        product_id: row.product_id,
+        session_id: sessionId,
+        capacity: row.capacity,
+        price_cents: row.price_cents,
+        name: session?.name ?? null,
+        starts_on: session?.starts_on ?? null,
+        ends_on: session?.ends_on ?? null,
+        registration_form_id: session?.registration_form_id ?? null,
+      })) as { id: string };
+      if (row.schedule.length > 0)
+        await write(
+          "POST",
+          "/items/offering_schedule",
+          row.schedule.map((d) => ({ offering_id: offering.id, ...d })),
+        );
+      if (row.adds.length > 0)
+        await write(
+          "POST",
+          "/items/activities",
+          row.adds.map((a) => ({ offering_id: offering.id, ...a })),
+        );
+      await writeBack("plan_offerings", "offering_id", [row.plan_offering_id], offering.id, context.yearPlanIds);
+      return;
+    }
+    case "link-offering":
+      await writeBack("plan_offerings", "offering_id", [row.plan_offering_id], row.offering_id, context.yearPlanIds);
+      return;
+    case "session-conflict":
+    case "blocked":
+      return;
     case "field":
       await write("PATCH", `/items/offerings/${row.offering_id}`, { [row.field]: row.plan });
       return;
