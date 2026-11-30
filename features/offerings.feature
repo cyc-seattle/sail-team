@@ -1,7 +1,7 @@
 Feature: Offerings
   Offerings lists what CSC sells, one offering to a row, for a year, grouped by camp, program or session. Nothing
   there is edited: an offering changes in the plan, then Sync from plan. Each offering warns where it differs from
-  the plan in force or from Clubspot, so someone can put it right.
+  the active plan or from Clubspot, so someone can put it right.
 
   Scenario: Someone who reads the catalog and Clubspot sees an offering under its camp, and where it differs from Clubspot
     Given I'm a Catalog Reader who reads Clubspot
