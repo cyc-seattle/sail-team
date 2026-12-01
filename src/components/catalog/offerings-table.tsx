@@ -30,8 +30,8 @@ const groupings: { value: GroupBy; label: string }[] = [
   { value: "term", label: "Term" },
 ];
 
-/** How a term reads where its year is already shown: its name, or "Whole year" for the one with none. */
-const termLabel = (term: CatalogTerm | null) => (term === null ? "No term" : (term.name ?? "Whole year"));
+/** How a term reads where its year is already shown: its name, or the year for the one with none. */
+const termLabel = (term: CatalogTerm | null) => (term === null ? "No term" : (term.name ?? String(term.year)));
 
 interface OfferingRow {
   offering: CatalogOffering;

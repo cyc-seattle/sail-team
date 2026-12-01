@@ -205,6 +205,9 @@ export const NoneInForce: Story = { args: { sync: { state: "none", year: 2028, y
 /** The catalog has everything. */
 export const Nothing: Story = {
   args: {
-    sync: { ...ready, difference: { terms: [], sessions: [], makes: [], blocked: [], offerings: [], archives: [] } } as PlanSync,
+    sync: {
+      ...ready,
+      difference: { terms: [], sessions: [], makes: [], blocked: [], offerings: [], archives: [] },
+    } as PlanSync,
   },
 };

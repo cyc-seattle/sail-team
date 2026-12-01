@@ -174,7 +174,7 @@ export interface PlanLine {
 export interface ResultTerm {
   /** The Operations Plan's key for it. */
   term_id: string | null;
-  /** Such as Summer 2027. */
+  /** Such as Summer, without the year. */
   term_name: string | null;
   term_starts_on: string | null;
 }

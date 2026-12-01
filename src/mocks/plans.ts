@@ -160,7 +160,7 @@ const catalog = {
   boats,
 };
 
-/** A term's row name in the Operations Plan, such as "Term Summer 2027", which its id comes from. */
+/** A term's row name in the Operations Plan, such as "Term Summer", which its id comes from. */
 const termRow = (name: string) => `Term ${name}`;
 /** The row name of the term that covers the whole year, which has no name of its own. */
 const YEAR_TERM = "whole year";

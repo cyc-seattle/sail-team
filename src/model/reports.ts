@@ -218,6 +218,7 @@ export interface TermGroup {
 /**
  * Offerings by term, the term that covers the whole year first, then in the order their offerings start, then by
  * program, in the catalog's order, then by start date. A term is told by its key, since the whole year's has no name.
+ * Under its term and program, an offering is named by its session, unless two there share one.
  */
 export function byTermAndProgram(offerings: ReportOffering[]): TermGroup[] {
   const sorted = byStart(numberedOfferings(offerings).flatMap((g) => g.offerings));
@@ -230,10 +231,12 @@ export function byTermAndProgram(offerings: ReportOffering[]): TermGroup[] {
     return {
       key,
       term: key === yearTerm ? null : (own[0]!.term ?? null),
-      programs: programsOf(own).map((program) => ({
-        program,
-        offerings: own.filter((o) => o.program === program),
-      })),
+      programs: programsOf(own).map((program) => {
+        const listed = own.filter((o) => o.program === program);
+        const sessions = listed.map((o) => o.session);
+        const bySession = sessions.every((n) => n !== "") && new Set(sessions).size === sessions.length;
+        return { program, offerings: bySession ? listed.map((o) => ({ ...o, own: o.session })) : listed };
+      }),
     };
   });
 }

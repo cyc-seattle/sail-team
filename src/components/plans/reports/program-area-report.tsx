@@ -28,9 +28,6 @@ import { WarningsSection } from "./warnings-section";
 import { PlanCalendar } from "./plan-calendar";
 import { StatementTable } from "./statement-table";
 
-/** How a report heads the term that covers the whole year, which has no name. */
-export const WHOLE_YEAR = "Whole year";
-
 const pinned = "sticky left-0 z-10 bg-background";
 const count = (n: number) => n.toLocaleString("en-US");
 const none = <span className="text-muted-foreground">—</span>;
@@ -177,8 +174,11 @@ function GroupedTable({
   sums,
   footer,
   warnings = [],
+  year,
 }: {
   label: string;
+  /** The Financial Plan's year, which heads the term that covers the whole year. */
+  year?: number | undefined;
   warnings?: PlanWarning[];
   head: Column[];
   offerings: ReportOffering[];
@@ -209,7 +209,7 @@ function GroupedTable({
           <Fragment key={key}>
             {showTerms && (
               <TableRow highlight={false} className="font-semibold">
-                <TableCell className={cn(pinned, "pt-4")}>{term ?? WHOLE_YEAR}</TableCell>
+                <TableCell className={cn(pinned, "pt-4")}>{term ?? year ?? ""}</TableCell>
                 {subtotals(own.flatMap((p) => p.offerings))}
               </TableRow>
             )}
@@ -298,6 +298,8 @@ export interface ProgramAreaReportProps {
   /** The area plan's own fixed costs and staff time outside its programs. */
   fixedCosts: FixedCost[];
   staffTime: StaffTime[];
+  /** The Financial Plan's year, which heads the term that covers the whole year. */
+  year?: number;
 }
 
 /**
@@ -320,6 +322,7 @@ export function ProgramAreaReport({
   trips,
   fixedCosts,
   staffTime,
+  year,
 }: ProgramAreaReportProps) {
   const [ownDay, setOwnDay] = useState<string | null>(null);
   const numbered = new Map(numberedOfferings(offerings).flatMap((g) => g.offerings.map((o) => [o.key, o])));
@@ -362,6 +365,7 @@ export function ProgramAreaReport({
 
       <ReportSection id="budget" title="Budget">
         <GroupedTable
+          year={year}
           label="Budget"
           warnings={warnings}
           head={budgetHead}
@@ -387,6 +391,7 @@ export function ProgramAreaReport({
 
       <ReportSection id="enrollment" title="Enrollment">
         <GroupedTable
+          year={year}
           label="Enrollment"
           head={enrollmentHead}
           offerings={offerings}
@@ -412,6 +417,7 @@ export function ProgramAreaReport({
 
       <ReportSection id="fees" title="Fees">
         <GroupedTable
+          year={year}
           label="Fees"
           head={feeHead}
           offerings={offerings}

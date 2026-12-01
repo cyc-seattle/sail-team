@@ -39,6 +39,7 @@ const meta = {
     trips: doublehandedTrips,
     fixedCosts: [],
     staffTime: [],
+    year: 2027,
   },
 } satisfies Meta<typeof ProgramAreaReport>;
 export default meta;
@@ -101,6 +102,7 @@ export const Summer: Story = {
     trips: [],
     fixedCosts: summerFixedCosts,
     staffTime: summerStaffTime,
+    year: 2027,
   },
 };
 
@@ -133,14 +135,14 @@ export const Budget: Story = {
   play: async ({ canvas }) => {
     const rows = rowsOf(canvas.getByRole("table", { name: "Budget" }));
     await expect(rows.slice(0, 5).map((r) => r[0])).toEqual([
-      "Spring 2027",
+      "Spring",
       "J-Pod",
       "J-Pod Spring",
       "K-Pod",
       "K-Pod Spring",
     ]);
     // Summer's coaches cost more than its sailors pay.
-    await expect(rows.find((r) => r[0] === "Summer 2027")?.[3]).toMatch(/^−/);
+    await expect(rows.find((r) => r[0] === "Summer")?.[3]).toMatch(/^−/);
     await expect(rows.at(-2)).toEqual(["Charged to the area", "$0", "$7,000", "−$7,000"]);
     // The same as the statement above it.
     await expect(rows.at(-1)).toEqual(["Total", "$93,000", "$85,000", "$8,000"]);
@@ -151,19 +153,19 @@ export const Budget: Story = {
 export const Subtotals: Story = {
   play: async ({ canvas }) => {
     const enrollment = rowsOf(canvas.getByRole("table", { name: "Enrollment" }));
-    await expect(enrollment[0]).toEqual(["Spring 2027", "", "48", "48", "34", "748", "2,244"]);
+    await expect(enrollment[0]).toEqual(["Spring", "", "48", "48", "34", "748", "2,244"]);
     await expect(enrollment.at(-1)).toEqual(["Total", "", "128", "128", "86", "1,892", "5,676"]);
     const fees = rowsOf(canvas.getByRole("table", { name: "Fees" }));
-    await expect(fees[0]).toEqual(["Spring 2027", ""]);
+    await expect(fees[0]).toEqual(["Spring", ""]);
   },
 };
 
-/** Offerings in no term come last, under No term. */
-export const NoTerm: Story = {
+/** Offerings in the term that covers the whole year come first, under the year. */
+export const WholeYear: Story = {
   args: Summer.args!,
   play: async ({ canvas }) => {
     const rows = rowsOf(canvas.getByRole("table", { name: "Fees" }));
-    const terms = rows.filter((r) => r[0] === "Summer 2027" || r[0] === "No term").map((r) => r[0]);
-    await expect(terms).toEqual(["Summer 2027", "No term"]);
+    const terms = rows.filter((r) => r[0] === "Summer" || r[0] === "2027").map((r) => r[0]);
+    await expect(terms).toEqual(["2027", "Summer"]);
   },
 };
