@@ -17,6 +17,7 @@ const offering = (id: string, fields: Partial<SyncOffering> = {}): SyncOffering 
   price_cents: 39_500,
   archived_at: null,
   confirmed_count: 0,
+  term_id: "summer",
   ...fields,
 });
 const empty = { fields: [], term: null, schedule: null, adds: [], changes: [], archives: [], skipped: [] };
@@ -164,7 +165,7 @@ export const NewSessions: Story = {
             session: { make: week9.key },
             capacity: 12,
             price_cents: 39_500,
-            term: null,
+            term: { term_id: "summer" },
             schedule: [1, 2, 3, 4, 5].map((weekday) => ({ weekday, start_time: "09:00:00", end_time: "15:00:00" })),
             adds: [],
             skipped: [],
