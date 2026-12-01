@@ -94,6 +94,8 @@ const ready: PlanSync = {
       },
     ],
     archives: [offering("week-10", { name: "Week 10", starts_on: "2027-08-23", confirmed_count: 4 })],
+    blocks: [],
+    blockWarnings: [],
   },
 };
 
@@ -171,6 +173,8 @@ export const NewSessions: Story = {
         blocked: [],
         offerings: [],
         archives: [],
+        blocks: [],
+        blockWarnings: [],
       },
     } as PlanSync,
   },
@@ -178,6 +182,79 @@ export const NewSessions: Story = {
     await expect(canvas.getByText("Week 9, Mon, Aug 16 to Fri, Aug 20")).toBeInTheDocument();
     await expect(canvas.getByText("Guppies Week 9")).toBeInTheDocument();
     await userEvent.click(canvas.getByRole("button", { name: "Apply 2 changes" }));
+    await waitFor(() => expect(args.onApply).toHaveBeenCalled());
+  },
+};
+
+const tuesday = { id: "tuesday", date: "2027-03-02", name: "Tuesday", archived_at: null };
+const practice = (offering_id: string, date: string, start_time = "16:15:00") => ({
+  activity_id: `${offering_id}-${date}-${start_time}`,
+  offering_id,
+  date,
+  start_time,
+});
+
+/**
+ * The plan's blocks: one to make, one whose name and activities differ, one the plan no longer has, and one with a
+ * practice on another day.
+ */
+export const Blocks: Story = {
+  args: {
+    sync: {
+      ...ready,
+      names: {
+        ...ready.names,
+        offerings: [
+          { id: "spring", product_id: "j-pod", name: "Spring" },
+          { id: "fj", product_id: "fj-team", name: "Spring" },
+        ],
+        products: [...ready.names.products, { id: "fj-team", name: "FJ Team", program_area_id: "doublehanded" }],
+      },
+      difference: {
+        ...ready.difference,
+        offerings: [],
+        archives: [],
+        blocks: [
+          {
+            kind: "change",
+            plan_block_id: "plan-tuesday",
+            block: tuesday,
+            name: "Doublehanded Tuesday",
+            restore: false,
+            joins: [practice("fj", "2027-03-02")],
+            leaves: [practice("spring", "2027-03-02", "18:00:00")],
+          },
+          {
+            kind: "make",
+            plan_block_id: "plan-thursday",
+            date: "2027-03-04",
+            name: "Doublehanded Thursday",
+            activities: [practice("spring", "2027-03-04"), practice("fj", "2027-03-04")],
+          },
+          { kind: "archive", block: { id: "saturday", date: "2027-03-06", name: "Saturday", archived_at: null } },
+        ],
+        blockWarnings: [
+          {
+            plan_block_id: "plan-thursday",
+            date: "2027-03-04",
+            name: "Doublehanded Thursday",
+            activities: [{ plan_activity_id: "x", date: "2027-03-05" }],
+          },
+        ],
+      },
+    } as PlanSync,
+  },
+  play: async ({ canvas, args, userEvent }) => {
+    await expect(canvas.getByText("Doublehanded Tuesday, Tue, Mar 2")).toBeInTheDocument();
+    await expect(
+      canvas.getByRole("checkbox", { name: "Add: New block: J-Pod Spring, 4:15 pm; FJ Team Spring, 4:15 pm" }),
+    ).toBeChecked();
+    // Base UI's checkbox is a span, so it says it's disabled with aria-disabled.
+    await expect(canvas.getByRole("checkbox", { name: /Check: The plan has activities/ })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    await userEvent.click(canvas.getByRole("button", { name: "Apply 5 changes" }));
     await waitFor(() => expect(args.onApply).toHaveBeenCalled());
   },
 };
@@ -207,7 +284,16 @@ export const Nothing: Story = {
   args: {
     sync: {
       ...ready,
-      difference: { terms: [], sessions: [], makes: [], blocked: [], offerings: [], archives: [] },
+      difference: {
+        terms: [],
+        sessions: [],
+        makes: [],
+        blocked: [],
+        offerings: [],
+        archives: [],
+        blocks: [],
+        blockWarnings: [],
+      },
     } as PlanSync,
   },
 };

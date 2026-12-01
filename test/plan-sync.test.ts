@@ -2,6 +2,7 @@ import type { SyncOffering } from "@cyc-seattle/platform/planning";
 import { describe, expect, it } from "vitest";
 import {
   applyOrder,
+  blockGroups,
   describeRow,
   scheduleText,
   sessionGroups,
@@ -75,6 +76,8 @@ describe("the sync's review", () => {
       },
     ],
     archives: [offering("week-10", { name: "Week 10", starts_on: "2027-08-23", confirmed_count: 4 })],
+    blocks: [],
+    blockWarnings: [],
   };
 
   it("groups by program area, then Clubspot camp, then offering by its first day", () => {
@@ -98,7 +101,7 @@ describe("the sync's review", () => {
     const rows = syncGroups(difference, names).flatMap((g) =>
       g.camps.flatMap((f) => f.offerings.flatMap((o) => o.rows)),
     );
-    expect(rows.map(describeRow)).toEqual([
+    expect(rows.map((r) => describeRow(r))).toEqual([
       { action: "Add", what: "Tue, Mar 2, 4 pm–7 pm" },
       { action: "Skipped", what: "Mon, Jun 21: no start or end time" },
       { action: "Change", what: "Price: $375 to $395" },
@@ -155,6 +158,8 @@ describe("the sync's new sessions and offerings", () => {
     blocked: [],
     offerings: [],
     archives: [],
+    blocks: [],
+    blockWarnings: [],
   };
 
   it("lists each session to make or in dispute, and names a new offering by its planned session", () => {
@@ -163,7 +168,7 @@ describe("the sync's new sessions and offerings", () => {
       ["Week 1, Mon, Jun 21 to Fri, Jun 25", ["Can't sync"]],
     ]);
     const [area] = syncGroups(difference, names);
-    expect(area!.camps[0]!.offerings.map((o) => [o.label, o.rows.map(describeRow)])).toEqual([
+    expect(area!.camps[0]!.offerings.map((o) => [o.label, o.rows.map((r) => describeRow(r))])).toEqual([
       ["Guppies Week 9", [{ action: "Add", what: "New offering: 12 sailors, $395, Mon–Fri 9 am–3 pm" }]],
     ]);
   });
@@ -223,6 +228,8 @@ describe("the sync's terms", () => {
       },
     ],
     archives: [],
+    blocks: [],
+    blockWarnings: [],
   };
   const withTerms: SyncNames = {
     ...names,
@@ -248,7 +255,7 @@ describe("the sync's terms", () => {
   it("shows an offering whose term changes", () => {
     const [area] = syncGroups(difference, withTerms);
     const rows = area!.camps[0]!.offerings[0]!.rows;
-    expect(rows.map(describeRow)).toEqual([{ action: "Change", what: "Term: 2027 Summer to 2027 Fall" }]);
+    expect(rows.map((r) => describeRow(r))).toEqual([{ action: "Change", what: "Term: 2027 Summer to 2027 Fall" }]);
   });
 
   it("applies terms first, then sessions, so what's made in them finds them", () => {
@@ -257,6 +264,88 @@ describe("the sync's terms", () => {
       ...termGroups(difference)[1]!.rows,
     ];
     expect(applyOrder(rows).map((r) => r.kind)).toEqual(["link-term", "term-field", "offering-term"]);
+  });
+});
+
+describe("the sync's activity blocks", () => {
+  const tuesday = { id: "tuesday", date: "2027-06-22", name: "Tuesday", archived_at: null };
+  const practice = (offering_id: string, date: string) => ({
+    activity_id: `${offering_id}-${date}`,
+    offering_id,
+    date,
+    start_time: "09:00:00",
+  });
+  const difference = {
+    terms: [],
+    sessions: [],
+    makes: [],
+    blocked: [],
+    offerings: [],
+    archives: [],
+    blocks: [
+      { kind: "archive" as const, block: { ...tuesday, id: "gone", date: "2027-06-25", name: null } },
+      {
+        kind: "change" as const,
+        plan_block_id: "plan-tuesday",
+        block: { ...tuesday, archived_at: "x" },
+        name: "Guppies Tuesday",
+        restore: true,
+        joins: [practice("week-1", "2027-06-22")],
+        leaves: [practice("week-2", "2027-06-23")],
+      },
+      {
+        kind: "make" as const,
+        plan_block_id: "plan-monday",
+        date: "2027-06-21",
+        name: "Guppies Monday",
+        activities: [practice("week-1", "2027-06-21")],
+      },
+    ],
+    blockWarnings: [
+      {
+        plan_block_id: "plan-monday",
+        date: "2027-06-21",
+        name: "Guppies Monday",
+        activities: [{ plan_activity_id: "a", date: "2027-06-23" }],
+      },
+    ],
+  };
+  const withOfferings = { ...names, offerings: [offering("week-1"), offering("week-2", { name: "Week 2" })] };
+
+  it("groups by block, by day, and says what each row does, naming each activity by its offering", () => {
+    expect(blockGroups(difference).map((g) => [g.label, g.rows.map((r) => describeRow(r, withOfferings))])).toEqual([
+      [
+        "Guppies Monday, Mon, Jun 21",
+        [
+          { action: "Add", what: "New block: Guppies Week 1, 9 am" },
+          { action: "Check", what: "The plan has activities in this block on another day: Wed, Jun 23." },
+        ],
+      ],
+      [
+        "Guppies Tuesday, Tue, Jun 22",
+        [
+          { action: "Bring back", what: "Block the plan in force still has" },
+          { action: "Change", what: "Name: Tuesday to Guppies Tuesday" },
+          { action: "Add", what: "Guppies Week 1, Tue, Jun 22, 9 am" },
+          { action: "Remove", what: "Guppies Week 2, Wed, Jun 23, 9 am" },
+        ],
+      ],
+      ["Fri, Jun 25", [{ action: "Archive", what: "Block not in the plan in force." }]],
+    ]);
+  });
+
+  it("ticks every row but a warning", () => {
+    const rows = blockGroups(difference).flatMap((g) => g.rows);
+    expect(rows.filter((r) => !ticked(rows).has(r.id)).map((r) => r.kind)).toEqual(["block-warning"]);
+  });
+
+  it("applies blocks last, once the activities they hold are in the catalog", () => {
+    const rows = [
+      { kind: "make-block", id: "b" },
+      { kind: "add-activity", id: "a" },
+      { kind: "make-session", id: "s" },
+    ] as SyncRow[];
+    expect(applyOrder(rows).map((r) => r.id)).toEqual(["s", "a", "b"]);
   });
 });
 

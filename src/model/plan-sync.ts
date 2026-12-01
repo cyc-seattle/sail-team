@@ -1,5 +1,6 @@
 import {
   termName,
+  type BlockActivity,
   type CatalogDifference,
   type ScheduleDay,
   type SyncOffering,
@@ -11,8 +12,8 @@ import { formatCents } from "./money.ts";
 
 // The plan-to-catalog sync's review (cyc-seattle/platform#395): what the frozen plan in force lacks in the catalog,
 // as rows a Catalog Writer ticks and applies: the plan's terms first, then its sessions, then its offerings, grouped by
-// program area, then Clubspot camp, then offering. It makes the catalog terms, sessions and offerings the plan has none
-// of yet, and writes each one's id back to the plan (cyc-seattle/platform#430, #457).
+// program area, then Clubspot camp, then offering, then its activity blocks. It makes the catalog terms, sessions and
+// offerings the plan has none of yet, and writes each one's id back to the plan (cyc-seattle/platform#430, #457).
 
 type Planned = { plan_session_ids: string[]; name: string; starts_on: string; ends_on: string };
 
@@ -82,7 +83,14 @@ export type SyncRow =
     }
   | { kind: "archive-activity"; id: string; activity_id: string; date: string; start_time: string }
   | { kind: "archive-offering"; id: string; offering_id: string; registrations: number }
-  | { kind: "skipped"; id: string; date: string };
+  | { kind: "skipped"; id: string; date: string }
+  | { kind: "make-block"; id: string; date: string; name: string; activities: BlockActivity[] }
+  | { kind: "block-name"; id: string; block_id: string; plan: string; catalog: string | null }
+  | { kind: "restore-block"; id: string; block_id: string }
+  | { kind: "join-block"; id: string; block_id: string; activity: BlockActivity }
+  | { kind: "leave-block"; id: string; block_id: string; activity: BlockActivity }
+  | { kind: "archive-block"; id: string; block_id: string }
+  | { kind: "block-warning"; id: string; dates: string[] };
 
 export interface SyncOfferingGroup {
   /** Its catalog offering, or its plan offering's id when it has none yet. */
@@ -99,6 +107,15 @@ export interface SyncSessionGroup {
   key: string;
   /** Its name and dates, such as "Week 3, Mon, Jul 5 to Fri, Jul 9". */
   label: string;
+  rows: SyncRow[];
+}
+
+/** A catalog block the sync makes, changes or archives, or a plan block it warns of. */
+export interface SyncBlockGroup {
+  key: string;
+  /** Its name and day, such as "Doublehanded practice, Tue, Jun 22". */
+  label: string;
+  date: string;
   rows: SyncRow[];
 }
 
@@ -131,6 +148,8 @@ export interface SyncNames {
   planOfferings: { id: string; product_id: string | null; plan_session_id: string | null }[];
   /** The catalog sessions it links to. */
   sessions: SyncSession[];
+  /** The catalog offerings it plans, which name the activities a block holds. */
+  offerings?: Pick<SyncOffering, "id" | "product_id" | "name">[];
 }
 
 /** An offering's name after its product's, unless it already starts with it. */
@@ -373,7 +392,70 @@ export function syncGroups(difference: Ready, names: SyncNames): SyncAreaGroup[]
   return groups;
 }
 
-const UNTICKABLE: SyncRow["kind"][] = ["skipped", "session-conflict", "blocked"];
+/** The plan's blocks as rows, by catalog block, by day. */
+export function blockGroups(difference: Ready): SyncBlockGroup[] {
+  const groups = new Map<string, SyncBlockGroup>();
+  const group = (key: string, name: string | null, date: string) => {
+    const g = groups.get(key) ?? { key, label: name === null ? day(date) : `${name}, ${day(date)}`, date, rows: [] };
+    groups.set(key, g);
+    return g;
+  };
+  for (const d of difference.blocks) {
+    if (d.kind === "make") {
+      group(d.plan_block_id, d.name, d.date).rows.push({
+        kind: "make-block",
+        id: `block:make:${d.plan_block_id}`,
+        date: d.date,
+        name: d.name,
+        activities: d.activities,
+      });
+    } else if (d.kind === "archive") {
+      group(d.block.id, d.block.name, d.block.date).rows.push({
+        kind: "archive-block",
+        id: `block:${d.block.id}:archive`,
+        block_id: d.block.id,
+      });
+    } else {
+      const id = d.block.id;
+      group(d.plan_block_id, d.name ?? d.block.name, d.block.date).rows.push(
+        ...(d.restore ? [{ kind: "restore-block" as const, id: `block:${id}:restore`, block_id: id }] : []),
+        ...(d.name === null
+          ? []
+          : [
+              {
+                kind: "block-name" as const,
+                id: `block:${id}:name`,
+                block_id: id,
+                plan: d.name,
+                catalog: d.block.name,
+              },
+            ]),
+        ...d.joins.map((activity) => ({
+          kind: "join-block" as const,
+          id: `block:${id}:join:${activity.activity_id}`,
+          block_id: id,
+          activity,
+        })),
+        ...d.leaves.map((activity) => ({
+          kind: "leave-block" as const,
+          id: `block:${id}:leave:${activity.activity_id}`,
+          block_id: id,
+          activity,
+        })),
+      );
+    }
+  }
+  for (const w of difference.blockWarnings) {
+    group(w.plan_block_id, w.name, w.date).rows.push({
+      kind: "block-warning",
+      id: `block:${w.plan_block_id}:warning`,
+      dates: w.activities.map((a) => a.date),
+    });
+  }
+  return [...groups.values()].sort((a, b) => a.date.localeCompare(b.date) || a.label.localeCompare(b.label));
+}
+
+const UNTICKABLE: SyncRow["kind"][] = ["skipped", "session-conflict", "blocked", "block-warning"];
 
 /** Whether a row can be applied: a skipped plan activity, a session in dispute, or a blocked offering can't. */
 export const tickable = (row: SyncRow) => !UNTICKABLE.includes(row.kind);
@@ -386,10 +468,11 @@ export function ticked(rows: SyncRow[]): Set<string> {
 }
 
 const TERM_KINDS: SyncRow["kind"][] = ["make-term", "link-term", "term-field"];
-const rank = (row: SyncRow) => (TERM_KINDS.includes(row.kind) ? 0 : row.kind.includes("session") ? 1 : 2);
+const stage = (row: SyncRow) =>
+  TERM_KINDS.includes(row.kind) ? 0 : row.kind.includes("session") ? 1 : row.kind.includes("block") ? 3 : 2;
 
-/** The order rows apply in: terms, then sessions, so the offerings made in them find them. */
-export const applyOrder = (rows: SyncRow[]) => [...rows].sort((a, b) => rank(a) - rank(b));
+/** The order rows apply in: terms, then sessions, so the offerings made in them find them, and blocks last. */
+export const applyOrder = (rows: SyncRow[]) => [...rows].sort((a, b) => stage(a) - stage(b));
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -458,8 +541,17 @@ const offeringNumbers = (capacity: number | null, price: number | null) =>
     .filter(Boolean)
     .join(", ");
 
-/** What a row does, in words: what it does, and what to. */
-export function describeRow(row: SyncRow): { action: string; what: string } {
+/** A block's activity as people read it, such as "Guppies Week 1, 9 am", with its day when it's another. */
+export function blockActivityText(activity: BlockActivity, names?: SyncNames, blockDate?: string): string {
+  const offering = names?.offerings?.find((o) => o.id === activity.offering_id);
+  const label = offering === undefined || names === undefined ? "Activity" : offeringLabel(offering, names);
+  const when =
+    activity.date === blockDate ? clock(activity.start_time) : `${day(activity.date)}, ${clock(activity.start_time)}`;
+  return `${label}, ${when}`;
+}
+
+/** What a row does, in words: what it does, and what to. Names its offerings by `names`, when given. */
+export function describeRow(row: SyncRow, names?: SyncNames): { action: string; what: string } {
   switch (row.kind) {
     case "make-term":
       return { action: "Add", what: "New term" };
@@ -535,6 +627,26 @@ export function describeRow(row: SyncRow): { action: string; what: string } {
       };
     case "skipped":
       return { action: "Skipped", what: `${day(row.date)}: no start or end time` };
+    case "make-block":
+      return {
+        action: "Add",
+        what: `New block: ${row.activities.map((a) => blockActivityText(a, names, row.date)).join("; ")}`,
+      };
+    case "block-name":
+      return { action: "Change", what: `Name: ${row.catalog ?? "none"} to ${row.plan}` };
+    case "restore-block":
+      return { action: "Bring back", what: "Block the plan in force still has" };
+    case "join-block":
+      return { action: "Add", what: blockActivityText(row.activity, names) };
+    case "leave-block":
+      return { action: "Remove", what: blockActivityText(row.activity, names) };
+    case "archive-block":
+      return { action: "Archive", what: "Block not in the plan in force." };
+    case "block-warning":
+      return {
+        action: "Check",
+        what: `The plan has activities in this block on another day: ${row.dates.map(day).join(", ")}.`,
+      };
   }
 }
 
