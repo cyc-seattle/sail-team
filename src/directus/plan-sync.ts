@@ -151,6 +151,7 @@ export const planSyncQuery = (year: number | undefined, today: string) =>
             "start_time",
             "end_time",
             "kind",
+            "block_id",
           ]),
           readIn<SessionOffering>("offerings", "id", offeringIds, OFFERING_FIELDS).then((rows) => rows.map(synced)),
           readIn<SessionOffering>(
@@ -173,11 +174,26 @@ export const planSyncQuery = (year: number | undefined, today: string) =>
             "start_time",
             "end_time",
             "archived_at",
+            "block_id",
           ]),
           readAll<SyncNames["products"][number]>("products", undefined, ["id", "name", "program_area_id"]),
           readAll<SyncNames["areas"][number]>("program_areas", undefined, ["id", "name"]),
           readAll<SyncNames["camps"][number]>("clubspot_camps", { archived: { _eq: false } }, ["id", "name"]),
         ]);
+      // The catalog blocks the activities are in, and the plan's, which the sync matches (cyc-seattle/platform#430).
+      const [blocks, planBlocks] = await Promise.all([
+        readIn<NonNullable<SyncInput["blocks"]>[number]>(
+          "activity_blocks",
+          "id",
+          [...new Set(activities.flatMap((a) => (a.block_id ? [a.block_id] : [])))],
+          ["id", "date", "name", "archived_at"],
+        ),
+        readIn<NonNullable<SyncInput["planBlocks"]>[number]>("plan_activity_blocks", "plan_id", inForce, [
+          "id",
+          "date",
+          "name",
+        ]),
+      ]);
       const own = planOfferings.filter((o) => inForce.includes(o.plan_id));
       const difference = catalogDifference({
         financialPlan: plan,
@@ -189,6 +205,8 @@ export const planSyncQuery = (year: number | undefined, today: string) =>
         sessionOfferings: sessionOfferings.filter((o) => !offeringIds.includes(o.id)),
         schedule,
         activities,
+        planBlocks,
+        blocks,
       });
       if (difference.refused) return { state: "draft", year: chosen, years, plan };
       return {
@@ -204,6 +222,7 @@ export const planSyncQuery = (year: number | undefined, today: string) =>
           planSessions,
           planOfferings: own.filter((o) => o.offering_id === null),
           sessions,
+          offerings,
         },
         yearPlanIds: plans.map((p) => p.id),
       };
@@ -346,6 +365,32 @@ export async function applyRow(row: SyncRow, context: ApplyContext): Promise<voi
       await write("PATCH", `/items/offerings/${row.offering_id}`, { archived_at: now });
       return;
     case "skipped":
+    case "block-warning":
+      return;
+    case "make-block": {
+      const made = (await write("POST", "/items/activity_blocks", { date: row.date, name: row.name })) as {
+        id: string;
+      };
+      await write("PATCH", "/items/activities", {
+        keys: row.activities.map((a) => a.activity_id),
+        data: { block_id: made.id },
+      });
+      return;
+    }
+    case "block-name":
+      await write("PATCH", `/items/activity_blocks/${row.block_id}`, { name: row.plan });
+      return;
+    case "restore-block":
+      await write("PATCH", `/items/activity_blocks/${row.block_id}`, { archived_at: null });
+      return;
+    case "join-block":
+      await write("PATCH", `/items/activities/${row.activity.activity_id}`, { block_id: row.block_id });
+      return;
+    case "leave-block":
+      await write("PATCH", `/items/activities/${row.activity.activity_id}`, { block_id: null });
+      return;
+    case "archive-block":
+      await write("PATCH", `/items/activity_blocks/${row.block_id}`, { archived_at: now });
       return;
   }
 }

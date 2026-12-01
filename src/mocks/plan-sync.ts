@@ -109,12 +109,29 @@ const activities: Row[] = week1Activities.map((a, i) => ({
   start_time: a["start_time"],
   end_time: i === 2 ? "11:30:00" : a["end_time"],
   archived_at: null,
+  // Its first day is already in a block, under another name; the plan's other blocks have none yet.
+  block_id: i === 0 ? "activity-block-guppies-week-1" : null,
 }));
+// A Saturday practice the plan dropped, in a block the plan doesn't have.
+activities.push({
+  id: "activity-guppies-week-1-saturday",
+  offering_id: week1.id,
+  date: "2027-06-26",
+  start_time: "09:00:00",
+  end_time: "12:00:00",
+  archived_at: null,
+  block_id: "activity-block-saturday",
+});
+const activityBlocks: Row[] = [
+  { id: "activity-block-guppies-week-1", date: week1Activities[0]!["date"], name: "Morning", archived_at: null },
+  { id: "activity-block-saturday", date: "2027-06-26", name: "Saturday dock", archived_at: null },
+];
 
 /** The sync's tables, which come before the others': offerings and plan offerings with the sync's added. */
 export const planSyncTables: Record<string, Row[]> = {
   offering_schedule: [],
   activities,
+  activity_blocks: activityBlocks,
   // The catalog's own, but those the plan in force already has for the same program and session.
   offerings: [
     ...catalogTables["offerings"]!.filter(
