@@ -65,7 +65,7 @@ const member = (id: string, first: string): CrewMember => ({
   person: { id: `p-${id}`, first_name: first, last_name: "Example", email: `${first.toLowerCase()}@example.org` },
   website_bio: null,
   website_photo: null,
-  on_website: false,
+  website_lists: [],
 });
 
 const instructor = position("instructor", ["first-aid", "safesport"]);
@@ -156,6 +156,7 @@ const data: CrewData = {
   teams: [{ id: "jpod", name: "J-Pod" }],
   areas: [],
   staffLevels: [],
+  websiteLists: [],
 };
 
 describe("crewRows", () => {

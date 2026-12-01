@@ -47,12 +47,36 @@ const people: Row[] = [
 }));
 const person = (first: string) => people.find((p) => p["first_name"] === first)!;
 
+// The lists on Our Crew.
+const section = (n: number, title: string) => ({ id: id(9780 + n), title, sort: n });
+const sections: Row[] = [
+  section(1, "Staff"),
+  section(2, "Doublehanded Coaches"),
+  section(3, "Singlehanded Coaches"),
+  section(4, "Instructors"),
+  section(5, "Volunteers"),
+];
+const sectionId = (title: string) => sections.find((s) => s["title"] === title)!["id"];
+const groupId = (name: string) => rosterTables["program_groups"]!.find((g) => g["name"] === name)!["id"];
+
+let listings = 0;
+/** On the lists on Our Crew and the program groups' pages named. */
+const on = (...lists: string[]): Row[] =>
+  lists.map((list) => {
+    const isSection = sections.some((s) => s["title"] === list);
+    return {
+      id: id(9870 + listings++),
+      section_id: isSection ? sectionId(list) : null,
+      program_group_id: isSection ? null : groupId(list),
+    };
+  });
+
 const member = (n: number, first: string, profile: Row = {}): Row => ({
   id: id(9720 + n),
   person_id: person(first),
   website_bio: null,
   website_photo: null,
-  on_website: false,
+  website_lists: [],
   ...profile,
 });
 
@@ -60,20 +84,20 @@ const members: Row[] = [
   member(0, "Alex", {
     website_bio: "Alex has run CSC's sailing programs since 2019, after a decade coaching high school teams.",
     website_photo: id(9790),
-    on_website: true,
+    website_lists: on("Staff"),
   }),
-  member(1, "Sam", { on_website: true }),
+  member(1, "Sam", { website_lists: on("Volunteers") }),
   member(2, "Priya", {
     website_bio: "Priya has coached the race team since 2023.",
     website_photo: id(9791),
-    on_website: true,
+    website_lists: on("Singlehanded Coaches", "Opti Race Team"),
   }),
   member(3, "Jordan"),
   member(4, "Casey"),
   member(5, "Morgan"),
-  member(6, "Taylor", { on_website: true }),
-  member(7, "Riley", { on_website: true }),
-  member(8, "Pat", { on_website: true }),
+  member(6, "Taylor", { website_lists: on("Staff") }),
+  member(7, "Riley", { website_lists: on("Doublehanded Coaches", "Instructors", "Doublehanded Race Team") }),
+  member(8, "Pat", { website_lists: on("Volunteers") }),
 ];
 const memberId = (first: string) => members.find((m) => (m["person_id"] as Row)["first_name"] === first)!["id"];
 
@@ -187,6 +211,7 @@ export const crewTables: Record<string, Row[]> = {
   crew_positions: positions,
   crew_terms: crewTerms,
   crew_qualifications: crewQualifications,
+  website_crew_sections: sections,
   // Senior Instructor is archived, so the picker leaves it out.
   staff_levels: staffLevels.map((l) => ({
     ...l,

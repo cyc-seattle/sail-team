@@ -113,6 +113,8 @@ export const plannerPermissions: Permissions = {
   crew_terms: write(),
   crew_qualifications: write(),
   crew_position_qualifications: write(),
+  website_crew: write(),
+  website_crew_sections: read("full", ["id", "title", "sort"]),
   staff_levels: read("partial", ["id", "name", "archived_at"]),
 };
 
@@ -137,11 +139,13 @@ export const crewReaderPermissions: Permissions = {
   people: read("full", ["id", "first_name", "last_name", "email"]),
   programs: read("full", ["id", "name"]),
   program_areas: read("full", ["id", "name"]),
-  program_groups: read("full", ["id", "name"]),
+  program_groups: read("full", ["id", "name", "website_slug"]),
   race_teams: read("full", ["id", "program_group_id"]),
   qualifications: read("full"),
   qualification_covers: read("full"),
   staff_levels: read("full", ["id", "name", "archived_at"]),
+  website_crew: crewRead(),
+  website_crew_sections: read("full", ["id", "title", "sort"]),
 };
 
 /** A Catalog Reader, who reads the inventory but changes none of it, and reads no plans. */

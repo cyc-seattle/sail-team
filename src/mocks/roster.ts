@@ -14,13 +14,17 @@ const group = (n: number, name: string, kind: "group" | "race_team", parent: str
   parent_id: parent,
   sort,
   archived_at: null,
+  website_slug: null as string | null,
 });
-const juniors = group(0, "Junior Race Teams", "group", null, 1);
-const dhTeam = group(1, "Doublehanded Race Team", "race_team", juniors.id, 1);
+const juniors = { ...group(0, "Junior Race Teams", "group", null, 1), website_slug: "race-teams" };
+const dhTeam = {
+  ...group(1, "Doublehanded Race Team", "race_team", juniors.id, 1),
+  website_slug: "doublehanded-race-team",
+};
 const jPodGroup = group(2, "J-Pod", "race_team", dhTeam.id, 1);
 const kPodGroup = group(3, "K-Pod", "race_team", dhTeam.id, 2);
-const optiGroup = group(4, "Opti Race Team", "race_team", juniors.id, 2);
-const camps = group(5, "Summer Camps", "group", null, 2);
+const optiGroup = { ...group(4, "Opti Race Team", "race_team", juniors.id, 2), website_slug: "opti-race-team" };
+const camps = { ...group(5, "Summer Camps", "group", null, 2), website_slug: "summer-camps" };
 // An old team, archived, which no page shows.
 const oldTeam = { ...group(6, "Laser Race Team", "race_team", juniors.id, 3), archived_at: "2025-12-01T00:00:00Z" };
 const programGroups = [juniors, dhTeam, jPodGroup, kPodGroup, optiGroup, camps, oldTeam];

@@ -71,7 +71,7 @@ function Member() {
           await refresh();
         },
         profile: canWrite(permissions, "crew_members", "update")
-          ? { onSave: after((profile) => updateWebsiteProfile(member.id, profile)), onUpload: uploadPhoto }
+          ? { onSave: after((profile) => updateWebsiteProfile(member, profile)), onUpload: uploadPhoto }
           : undefined,
       }}
     />

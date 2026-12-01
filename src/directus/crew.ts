@@ -13,8 +13,10 @@ import type {
   PositionInput,
   StaffLevel,
   TermInput,
+  WebsiteList,
   WebsiteProfile,
 } from "@/model/crew";
+import { listKey } from "@/model/crew";
 import { canRead, readableFields, type Permissions } from "./access.ts";
 import { appDirectus } from "./app.ts";
 import { readAll } from "./plans.ts";
@@ -24,7 +26,15 @@ export const WEBSITE_FOLDER = "1dac44d4-d8ae-4ad1-9e11-f6b4da138a19";
 
 const personFields = ["id", "first_name", "last_name", "email"];
 
-const memberFields = ["id", "website_bio", "website_photo", "on_website", ...personFields.map((f) => `person_id.${f}`)];
+const memberFields = [
+  "id",
+  "website_bio",
+  "website_photo",
+  "website_lists.id",
+  "website_lists.section_id",
+  "website_lists.program_group_id",
+  ...personFields.map((f) => `person_id.${f}`),
+];
 
 const termFields = [
   "id",
@@ -63,6 +73,39 @@ async function readTeams(permissions: Permissions | undefined): Promise<Named[]>
   }));
 }
 
+/** The lists on Our Crew, in their order, then the program groups with a page, by name. */
+async function readWebsiteLists(permissions: Permissions | undefined): Promise<WebsiteList[]> {
+  const [sections, groups] = await Promise.all([
+    readIf<{ id: string; title: string; sort: number | null }>(permissions, "website_crew_sections", [
+      "id",
+      "title",
+      "sort",
+    ]),
+    readIf<{ id: string; name: string; website_slug: string | null }>(permissions, "program_groups", [
+      "id",
+      "name",
+      "website_slug",
+    ]),
+  ]);
+  return [
+    ...sections
+      .toSorted((a, b) => (a.sort ?? Infinity) - (b.sort ?? Infinity))
+      .map((s): WebsiteList => ({
+        key: listKey({ section_id: s.id, program_group_id: null }),
+        kind: "section",
+        name: s.title,
+      })),
+    ...groups
+      .filter((g) => g.website_slug)
+      .toSorted((a, b) => a.name.localeCompare(b.name))
+      .map((g): WebsiteList => ({
+        key: listKey({ section_id: null, program_group_id: g.id }),
+        kind: "group",
+        name: g.name,
+      })),
+  ];
+}
+
 /** Whether someone may open Crew: Crew Readers and Writers, who read qualifications held. */
 export const canSeeCrew = (permissions: Permissions | undefined) => canRead(permissions, "crew_qualifications");
 
@@ -79,33 +122,35 @@ export const crewQuery = (permissions: Permissions | undefined) =>
   queryOptions({
     queryKey: ["crew"],
     queryFn: async (): Promise<CrewData> => {
-      const [members, positions, terms, held, qualifications, covers, teams, areas, staffLevels] = await Promise.all([
-        readAll<MemberRow>("crew_members", undefined, memberFields),
-        readAll<PositionRow>("crew_positions", undefined, [
-          "id",
-          "name",
-          "description",
-          "qualifications.id",
-          "qualifications.qualification_id",
-        ]),
-        readAll<CrewTerm>("crew_terms", undefined, readableFields(permissions, "crew_terms", termFields)),
-        readAll<HeldQualification>("crew_qualifications", undefined, [
-          "id",
-          "crew_member_id",
-          "qualification_id",
-          "earned_on",
-          "expires_on",
-          "note",
-        ]),
-        readIf<Named>(permissions, "qualifications", ["id", "name"]),
-        readIf<{ qualification_id: string; covers_id: string }>(permissions, "qualification_covers", [
-          "qualification_id",
-          "covers_id",
-        ]),
-        readTeams(permissions),
-        readIf<Named>(permissions, "program_areas", ["id", "name"]),
-        readIf<StaffLevel>(permissions, "staff_levels", ["id", "name", "archived_at"]),
-      ]);
+      const [members, positions, terms, held, qualifications, covers, teams, areas, staffLevels, websiteLists] =
+        await Promise.all([
+          readAll<MemberRow>("crew_members", undefined, memberFields),
+          readAll<PositionRow>("crew_positions", undefined, [
+            "id",
+            "name",
+            "description",
+            "qualifications.id",
+            "qualifications.qualification_id",
+          ]),
+          readAll<CrewTerm>("crew_terms", undefined, readableFields(permissions, "crew_terms", termFields)),
+          readAll<HeldQualification>("crew_qualifications", undefined, [
+            "id",
+            "crew_member_id",
+            "qualification_id",
+            "earned_on",
+            "expires_on",
+            "note",
+          ]),
+          readIf<Named>(permissions, "qualifications", ["id", "name"]),
+          readIf<{ qualification_id: string; covers_id: string }>(permissions, "qualification_covers", [
+            "qualification_id",
+            "covers_id",
+          ]),
+          readTeams(permissions),
+          readIf<Named>(permissions, "program_areas", ["id", "name"]),
+          readIf<StaffLevel>(permissions, "staff_levels", ["id", "name", "archived_at"]),
+          readWebsiteLists(permissions),
+        ]);
       const byName = (a: Named, b: Named) => a.name.localeCompare(b.name);
       return {
         members: members.map(({ person_id, ...m }) => ({ ...m, person: person_id })),
@@ -123,6 +168,7 @@ export const crewQuery = (permissions: Permissions | undefined) =>
         teams: teams.sort(byName),
         areas: areas.sort(byName),
         staffLevels: staffLevels.sort(byName),
+        websiteLists,
       };
     },
   });
@@ -164,9 +210,9 @@ export function findPeople(q: string): Promise<CrewPerson[]> {
   );
 }
 
-/** Puts someone already in People on Crew, off the website, and returns the new crew member's id. */
+/** Puts someone already in People on Crew, on none of the website's lists, and returns the new crew member's id. */
 export async function addCrewMember(personId: string): Promise<string> {
-  const row = await create<{ id: string }>("crew_members", { person_id: personId, on_website: false });
+  const row = await create<{ id: string }>("crew_members", { person_id: personId });
   return row.id;
 }
 
@@ -175,8 +221,20 @@ export async function deleteCrewMember(id: string): Promise<void> {
   await remove("crew_members", id);
 }
 
-export async function updateWebsiteProfile(id: string, profile: WebsiteProfile): Promise<void> {
-  await update("crew_members", id, profile);
+/** Changes a crew member's bio and photo, and adds and removes the lists they're on to match, in one request. */
+export async function updateWebsiteProfile(member: CrewMember, { lists, ...fields }: WebsiteProfile): Promise<void> {
+  const on = new Set(member.website_lists.map(listKey));
+  const website_lists = {
+    create: lists
+      .filter((key) => !on.has(key))
+      .map((key) => {
+        const [kind, id] = key.split(":");
+        return kind === "section" ? { section_id: id } : { program_group_id: id };
+      }),
+    update: [],
+    delete: member.website_lists.filter((l) => !lists.includes(listKey(l))).map((l) => l.id),
+  };
+  await update("crew_members", member.id, { ...fields, website_lists });
 }
 
 /** Uploads a photo into the Website folder, where anyone can see it, and returns its id. */

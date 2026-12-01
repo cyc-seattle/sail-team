@@ -129,7 +129,7 @@ export const AddAQualification: Story = {
   },
 };
 
-/** Changing the website profile saves only with Save, and Discard puts it back. */
+/** Changing the website profile, the lists they're on included, saves only with Save, and Discard puts it back. */
 export const EditTheProfile: Story = {
   play: async ({ canvas, args }) => {
     const save = canvas.getByRole("button", { name: "Save" });
@@ -138,10 +138,18 @@ export const EditTheProfile: Story = {
     await userEvent.type(bio, " She sails a 29er.");
     await userEvent.click(canvas.getByRole("button", { name: "Discard" }));
     await expect(bio).toHaveValue("Priya has coached the race team since 2023.");
-    await userEvent.click(canvas.getByRole("switch", { name: "On the website" }));
+    await userEvent.click(canvas.getByRole("checkbox", { name: "Singlehanded Coaches" }));
+    await userEvent.click(canvas.getByRole("checkbox", { name: "Doublehanded Coaches" }));
     await userEvent.click(save);
     await waitFor(() =>
-      expect(args.actions.profile!.onSave).toHaveBeenCalledWith(expect.objectContaining({ on_website: false })),
+      expect(args.actions.profile!.onSave).toHaveBeenCalledWith(
+        expect.objectContaining({
+          lists: [
+            crew.websiteLists.find((l) => l.name === "Opti Race Team")!.key,
+            crew.websiteLists.find((l) => l.name === "Doublehanded Coaches")!.key,
+          ],
+        }),
+      ),
     );
   },
 };

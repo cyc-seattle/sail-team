@@ -16,10 +16,40 @@ export interface CrewMember {
   website_bio: string | null;
   /** A file in the Website folder, which anyone can see. */
   website_photo: string | null;
-  on_website: boolean;
+  /** The website's lists they're on. They're on the website while they're on one. */
+  website_lists: WebsiteListing[];
 }
 
-export type WebsiteProfile = Pick<CrewMember, "website_bio" | "website_photo" | "on_website">;
+/** One crew member on one of the website's lists: a list on Our Crew, or a program group's page. */
+export interface WebsiteListing {
+  id: string;
+  section_id: string | null;
+  program_group_id: string | null;
+}
+
+/** One of the website's lists a crew member can be on, by its key from `listKey`. */
+export interface WebsiteList {
+  key: string;
+  kind: "section" | "group";
+  name: string;
+}
+
+/** A list's key: `section:<id>` for a list on Our Crew, `group:<id>` for a group's page. */
+export const listKey = (l: Pick<WebsiteListing, "section_id" | "program_group_id">): string =>
+  l.section_id ? `section:${l.section_id}` : `group:${l.program_group_id}`;
+
+/** What the website shows of a crew member, as Sail Team edits it: the lists by their keys. */
+export interface WebsiteProfile {
+  website_bio: string | null;
+  website_photo: string | null;
+  lists: string[];
+}
+
+export const websiteProfile = (m: CrewMember): WebsiteProfile => ({
+  website_bio: m.website_bio,
+  website_photo: m.website_photo,
+  lists: m.website_lists.map(listKey),
+});
 
 /** A job, such as Treasurer or Parent Coordinator. */
 export interface CrewPosition {
@@ -213,6 +243,8 @@ export interface CrewData {
   teams: Named[];
   areas: Named[];
   staffLevels: StaffLevel[];
+  /** The lists on Our Crew, in their order, then the program groups with a page, by name. */
+  websiteLists: WebsiteList[];
 }
 
 /** A term's position, with where it is: "Parent Coordinator, J-Pod". */

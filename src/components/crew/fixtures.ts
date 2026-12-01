@@ -2,7 +2,16 @@ import { catalogTables } from "@/mocks/catalog";
 import { crewTables } from "@/mocks/crew";
 import { tables } from "@/mocks/plans";
 import { rosterTables } from "@/mocks/roster";
-import type { CrewData, CrewMember, CrewPerson, CrewPosition, CrewTerm, HeldQualification, Named } from "@/model/crew";
+import {
+  listKey,
+  type CrewData,
+  type CrewMember,
+  type CrewPerson,
+  type CrewPosition,
+  type CrewTerm,
+  type HeldQualification,
+  type Named,
+} from "@/model/crew";
 import { today } from "@/model/financial-plans";
 
 type Row = Record<string, unknown>;
@@ -42,6 +51,20 @@ export const crew: CrewData = {
     name: l["name"] as string,
     archived_at: l["archived_at"] as string | null,
   })),
+  websiteLists: [
+    ...crewTables["website_crew_sections"]!.map((s) => ({
+      key: listKey({ section_id: s["id"] as string, program_group_id: null }),
+      kind: "section" as const,
+      name: s["title"] as string,
+    })),
+    ...rosterTables["program_groups"]!.filter((g) => g["website_slug"])
+      .map((g) => ({
+        key: listKey({ section_id: null, program_group_id: g["id"] as string }),
+        kind: "group" as const,
+        name: g["name"] as string,
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+  ],
 };
 
 /** Today, which the made-up dates are counted from. */
