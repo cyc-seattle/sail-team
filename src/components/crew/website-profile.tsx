@@ -1,12 +1,13 @@
 import { useBlocker } from "@tanstack/react-router";
 import { ImageIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { FormField } from "@/components/form-field";
-import { LabeledSwitch } from "@/components/labeled-switch";
 import { ReportSection } from "@/components/plans/reports/report-page";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import type { WebsiteProfile as Profile } from "@/model/crew";
+import type { WebsiteProfile as Profile, WebsiteList } from "@/model/crew";
 import { SaveFailed } from "./row-menu";
 import { runSave, type SaveState } from "./save";
 
@@ -17,16 +18,19 @@ export interface ProfileActions {
 }
 
 /**
- * What the public website shows of a crew member: whether it shows them at all, their bio, and their photo. Their
+ * What the public website shows of a crew member: the lists it shows them on, their bio, and their photo. Their
  * name comes from People, first name only for anyone under 18. A Crew
  * Writer changes it here, with Save and Discard; anyone else reads it.
  */
 export function WebsiteProfile({
   profile,
+  lists,
   photoUrl,
   actions,
 }: {
   profile: Profile;
+  /** Every list they could be on. */
+  lists: WebsiteList[];
   /** Where a photo is shown from. */
   photoUrl: (id: string) => string;
   /** None for someone who can't change it. */
@@ -39,7 +43,7 @@ export function WebsiteProfile({
   const dirty =
     (draft.website_bio ?? "") !== (profile.website_bio ?? "") ||
     draft.website_photo !== profile.website_photo ||
-    draft.on_website !== profile.on_website;
+    [...draft.lists].sort().join() !== [...profile.lists].sort().join();
   useBlocker({
     shouldBlockFn: () => !window.confirm("Leave without saving the website profile?"),
     enableBeforeUnload: dirty,
@@ -66,7 +70,21 @@ export function WebsiteProfile({
         }}
       >
         <fieldset disabled={readOnly} className="grid gap-4">
-          <LabeledSwitch label="On the website" checked={draft.on_website} onChange={(on) => set({ on_website: on })} />
+          <ListPicker
+            title="Our Crew"
+            lists={lists.filter((l) => l.kind === "section")}
+            on={draft.lists}
+            onChange={(on) => set({ lists: on })}
+          />
+          <ListPicker
+            title="Program group pages"
+            lists={lists.filter((l) => l.kind === "group")}
+            on={draft.lists}
+            onChange={(on) => set({ lists: on })}
+          />
+          {draft.lists.length === 0 && (
+            <p className="text-sm text-muted-foreground">Not on the website. Pick a list to show them.</p>
+          )}
           <div className="grid gap-4 md:grid-cols-[10rem_1fr]">
             <div className="grid content-start gap-2">
               {draft.website_photo ? (
@@ -159,5 +177,41 @@ export function WebsiteProfile({
         )}
       </form>
     </ReportSection>
+  );
+}
+
+/** A checkbox for each list, in one group: the website shows them on each list that's checked. */
+function ListPicker({
+  title,
+  lists,
+  on,
+  onChange,
+}: {
+  title: string;
+  lists: WebsiteList[];
+  on: string[];
+  onChange: (on: string[]) => void;
+}) {
+  const label = useId();
+  if (lists.length === 0) {
+    return null;
+  }
+  return (
+    <div role="group" aria-labelledby={label} className="grid gap-2">
+      <span id={label} className="text-sm font-medium">
+        {title}
+      </span>
+      <div className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
+        {lists.map((l) => (
+          <Label key={l.key} className="flex min-h-tap items-center gap-2 font-normal md:min-h-8">
+            <Checkbox
+              checked={on.includes(l.key)}
+              onCheckedChange={(checked) => onChange(checked ? [...on, l.key] : on.filter((k) => k !== l.key))}
+            />
+            {l.name}
+          </Label>
+        ))}
+      </div>
+    </div>
   );
 }

@@ -197,6 +197,14 @@ export function handlers(directusUrl: string, session: MockSession = { me: plann
         boats.push(...nested.create.map((b) => ({ id: crypto.randomUUID(), asset_id: row["id"], ...b })));
         changes["boats"] = boats;
       }
+      // A crew member's website lists, changed with their profile.
+      if (table === "crew_members" && changes["website_lists"]) {
+        const nested = changes["website_lists"] as { create: Row[]; delete: string[] };
+        changes["website_lists"] = [
+          ...(row["website_lists"] as Row[]).filter((l) => !nested.delete.includes(l["id"] as string)),
+          ...nested.create.map((l) => ({ id: crypto.randomUUID(), section_id: null, program_group_id: null, ...l })),
+        ];
+      }
       // A position's qualifications, changed with it.
       if (table === "crew_positions" && changes["qualifications"]) {
         const nested = changes["qualifications"] as { create: Row[]; delete: string[] };
@@ -228,7 +236,7 @@ export function handlers(directusUrl: string, session: MockSession = { me: plann
       // A new crew member's person, read back with their name, as Directus expands the relation.
       if (table === "crew_members") {
         const person = crewTables["people"]!.find((p) => p["id"] === body["person_id"]);
-        Object.assign(row, { website_name: null, website_bio: null, website_photo: null, person_id: person });
+        Object.assign(row, { website_bio: null, website_photo: null, website_lists: [], person_id: person });
       }
       if (table === "crew_positions") {
         row["qualifications"] = ((body["qualifications"] as Row[] | undefined) ?? []).map((q) => ({

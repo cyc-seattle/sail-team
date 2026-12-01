@@ -20,6 +20,7 @@ import {
   sortHeld,
   sortTerms,
   termPlace,
+  websiteProfile,
   type CrewData,
   type CrewMember,
   type CrewTerm,
@@ -304,7 +305,13 @@ export function MemberView({
         )}
       </ReportSection>
 
-      <WebsiteProfile key={member.id} profile={member} photoUrl={photoUrl} actions={actions.profile} />
+      <WebsiteProfile
+        key={member.id}
+        profile={websiteProfile(member)}
+        lists={data.websiteLists}
+        photoUrl={photoUrl}
+        actions={actions.profile}
+      />
 
       <TermDialog
         open={pending?.kind === "add-term" || pending?.kind === "edit-term"}

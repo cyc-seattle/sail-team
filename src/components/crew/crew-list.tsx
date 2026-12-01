@@ -197,7 +197,7 @@ export function CrewList({
                   />
                 </TableCell>
                 <TableCell>
-                  <BooleanCheck checked={r.member.on_website} label="On the website" />
+                  <BooleanCheck checked={r.member.website_lists.length > 0} label="On the website" />
                 </TableCell>
               </TableRow>
             ))}
@@ -245,7 +245,7 @@ function MemberCard({ row, qualificationName }: { row: CrewRow; qualificationNam
           {row.name}
         </Link>
         <span className="flex items-center gap-2 text-muted-foreground">
-          <BooleanCheck checked={row.member.on_website} label="On the website" />
+          <BooleanCheck checked={row.member.website_lists.length > 0} label="On the website" />
           <span aria-hidden>Website</span>
         </span>
       </div>
