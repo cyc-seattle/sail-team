@@ -6,12 +6,14 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { PlanSync } from "@/directus/plan-sync";
 import {
+  blockGroups,
   describeRow,
   sessionGroups,
   syncGroups,
   tickable,
   ticked as tickedAtFirst,
   type SyncAreaGroup,
+  type SyncNames,
   type SyncRow,
 } from "@/model/plan-sync";
 
@@ -25,8 +27,8 @@ const NO_CAMP = "none";
 
 /**
  * The plan-to-catalog sync's review (cyc-seattle/platform#395): what the frozen plan in force lacks in the catalog,
- * its sessions first, then its offerings by program area, then Clubspot camp, then offering. The Catalog Writer
- * ticks what to apply, and picks the camp each new session goes in.
+ * its sessions first, then its offerings by program area, then Clubspot camp, then offering, then its activity blocks.
+ * The Catalog Writer ticks what to apply, and picks the camp each new session goes in.
  */
 export function PlanSyncReview({
   sync,
@@ -43,13 +45,19 @@ export function PlanSyncReview({
 }) {
   const sessions = sync.state === "ready" ? sessionGroups(sync.difference) : [];
   const groups = sync.state === "ready" ? syncGroups(sync.difference, sync.names) : [];
-  const [ticked, setTicked] = useState(() => tickedAtFirst([...sessions.flatMap((g) => g.rows), ...rowsIn(groups)]));
+  const blocks = sync.state === "ready" ? blockGroups(sync.difference) : [];
+  const names = sync.state === "ready" ? sync.names : undefined;
+  const [ticked, setTicked] = useState(() =>
+    tickedAtFirst([...sessions.flatMap((g) => g.rows), ...rowsIn(groups), ...blocks.flatMap((g) => g.rows)]),
+  );
   const [camps, setCamps] = useState(new Map<string, string | null>());
   const [area, setArea] = useState(ALL);
   const [errors, setErrors] = useState(new Map<string, string>());
   const [applying, setApplying] = useState(false);
   const shown = area === ALL ? groups : groups.filter((g) => (g.area?.id ?? "none") === area);
-  const toApply = [...sessions.flatMap((g) => g.rows), ...rowsIn(shown)].filter((r) => ticked.has(r.id));
+  const toApply = [...sessions.flatMap((g) => g.rows), ...rowsIn(shown), ...blocks.flatMap((g) => g.rows)].filter((r) =>
+    ticked.has(r.id),
+  );
 
   const tick = (rows: SyncRow[], on: boolean) =>
     setTicked((was) => {
@@ -110,7 +118,7 @@ export function PlanSyncReview({
           </SelectContent>
         </Select>
       )}
-      {sync.state === "ready" && groups.length + sessions.length > 0 && (
+      {sync.state === "ready" && groups.length + sessions.length + blocks.length > 0 && (
         <Button onClick={apply} disabled={applying || toApply.length === 0 || missing.length > 0}>
           {applying ? "Applying…" : `Apply ${toApply.length} ${toApply.length === 1 ? "change" : "changes"}`}
         </Button>
@@ -132,14 +140,14 @@ export function PlanSyncReview({
         <div className="grid gap-6">
           <p className="text-sm text-muted-foreground">
             Compares “{sync.plan.name}”, the plan in force for {sync.year}, with the catalog. Rows you don't apply show
-            again next time.
+            again next time. A block shows its new activities once they're added.
           </p>
           {missing.length > 0 && (
             <p role="alert" className="text-sm text-destructive">
               Applying needs the Catalog Writer and Plan Admin policies. You don't have {missing.join(" or ")}.
             </p>
           )}
-          {groups.length + sessions.length === 0 && <p className="text-sm">No differences.</p>}
+          {groups.length + sessions.length + blocks.length === 0 && <p className="text-sm">No differences.</p>}
           {sessions.length > 0 && (
             <section aria-label="Sessions" className="grid gap-3">
               <GroupHeading
@@ -222,6 +230,34 @@ export function PlanSyncReview({
               ))}
             </section>
           ))}
+          {blocks.length > 0 && (
+            <section aria-label="Blocks" className="grid gap-3">
+              <GroupHeading
+                level="area"
+                label="Blocks"
+                rows={blocks.flatMap((g) => g.rows)}
+                ticked={ticked}
+                onTick={tick}
+              />
+              {blocks.map((g) => (
+                <div key={g.key} className="grid gap-1.5 rounded-md border bg-card p-3">
+                  <GroupHeading level="camp" label={g.label} rows={g.rows} ticked={ticked} onTick={tick} />
+                  <ul className="grid gap-1">
+                    {g.rows.map((r) => (
+                      <Row
+                        key={r.id}
+                        row={r}
+                        names={names}
+                        ticked={ticked.has(r.id)}
+                        error={errors.get(r.id)}
+                        onTick={tick}
+                      />
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </section>
+          )}
         </div>
       )}
     </ReportSection>
@@ -355,21 +391,26 @@ const ACTION_STYLE: Record<string, "default" | "secondary" | "destructive" | "ou
   Change: "secondary",
   "Bring back": "secondary",
   Archive: "destructive",
+  Remove: "secondary",
   Skipped: "outline",
+  Check: "outline",
 };
 
 function Row({
   row,
+  names,
   ticked,
   error,
   onTick,
 }: {
   row: SyncRow;
+  /** Names a block's activities by their offerings. */
+  names?: SyncNames | undefined;
   ticked: boolean;
   error: string | undefined;
   onTick: (rows: SyncRow[], on: boolean) => void;
 }) {
-  const { action, what } = describeRow(row);
+  const { action, what } = describeRow(row, names);
   return (
     <li className="grid gap-0.5">
       <label className="flex items-start gap-2 text-sm">
