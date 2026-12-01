@@ -39,6 +39,33 @@ export class Club {
     return row;
   }
 
+  /** The run's catalog term for the year, which every offering it makes is in (cyc-seattle/platform#457). */
+  private catalogTerms = new Map<number, Promise<string>>();
+  private catalogTerm(): Promise<string> {
+    let term = this.catalogTerms.get(this.year);
+    if (term === undefined) {
+      term = this.create("terms", {
+        year: this.year,
+        name: `Term ${this.run}`,
+        starts_on: `${this.year}-01-01`,
+        ends_on: `${this.year}-12-31`,
+      }).then((t) => t["id"] as string);
+      this.catalogTerms.set(this.year, term);
+    }
+    return term;
+  }
+
+  /** Each plan's term, which a plan offering the run makes is in unless a journey names one. */
+  private planTerms = new Map<string, Promise<string>>();
+  private planTerm(plan: string): Promise<string> {
+    let term = this.planTerms.get(plan);
+    if (term === undefined) {
+      term = this.term(plan, `Term ${this.run}`, "01-01", "12-31");
+      this.planTerms.set(plan, term);
+    }
+    return term;
+  }
+
   /** A row in `plan`. Deleting its Financial Plan deletes it. */
   private async inPlan(collection: string, plan: string, fields: Row): Promise<Row> {
     return asAdmin("POST", `/items/${collection}`, { id: randomUUID(), plan_id: plan, ...fields });
@@ -170,9 +197,14 @@ export class Club {
       starts_on: `${this.year}-07-05`,
       ends_on: `${this.year}-07-16`,
     });
-    const catalog = await this.create("offerings", { product_id: this.productId, session_id: session["id"] });
+    const catalog = await this.create("offerings", {
+      product_id: this.productId,
+      session_id: session["id"],
+      term_id: await this.catalogTerm(),
+    });
     const offering = await this.inPlan("plan_offerings", plan, {
       offering_id: catalog["id"],
+      term_id: extra["term_id"] ?? (await this.planTerm(plan)),
       capacity: sailors,
       target_enrollment: sailors,
       price_cents: price,

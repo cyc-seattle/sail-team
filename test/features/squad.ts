@@ -127,8 +127,17 @@ export class Squad {
       ends_on: endsOn,
       clubspot_session_id: session["id"],
     });
+    // Every offering is in a term (cyc-seattle/platform#457): here, one of the run's own for the year.
+    const year = Number(startsOn.slice(0, 4));
+    const term = await this.create("terms", {
+      year,
+      name: `Term ${this.key("term")}`,
+      starts_on: `${year}-01-01`,
+      ends_on: `${year}-12-31`,
+    });
     const offering = await this.create("offerings", {
       product_id: program["product_id"],
+      term_id: term["id"],
       capacity: null,
       clubspot_class_id: klass["id"],
       session_id: catalogSession["id"],
