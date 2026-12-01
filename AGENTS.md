@@ -99,8 +99,11 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   `/plans/financial/<set>/<report>` its other reports: `calendar`, `rates` (Assumptions), a Program Plan's
   program area id, the same in every Financial Plan, or `non-program`. The Overview's
   Notes, closed at first, show the Financial Plan's note, then the Operations Plan's notes. Storage, on Assumptions, lists the lines on the Storage account, 7351 under 7350 Occupancy/Rent:
-  what each area pays, then what every program shares. A program area's report shows each offering's term: one of the
-  Operations Plan's `plan_terms`, which an offering names by `term_id`. The Calendar shows every program area, and it and each area's
+  what each area pays, then what every program shares. A program area's report groups offerings by term: one of the
+  Operations Plan's `plan_terms`, which an offering names by `term_id` (cyc-seattle/platform#457). A term's name
+  leaves out the year; the one with no name covers the whole year, and the reports head it with the year. Under its
+  term and program, an offering is named by its session. Elsewhere, such as on the Calendar, it's labelled by platform's
+  `offeringNames`: "J-Pod · Spring", "Guppies · Week 3". The Calendar shows every program area, and it and each area's
   report keep their day in the address (`?day=<date>`). The engine's warnings and errors show where they apply (`placeOf` in `src/model/warnings.ts`): on a calendar
   day and its block, a program, or an offering's Enrollment row. Each program area's report lists its own in a table,
   and the Overview those about no area, with each area's count beside it. The count beside a plan's status on every
@@ -123,8 +126,8 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   A session (`sessions`) is what a family signs up for, such as Week 8, with its dates: one Clubspot session
   (`clubspot_session_id`) in a Clubspot camp (`clubspot_camp_id`), which is what families sign up on at once. An
   offering is one program in a session, sold as one Clubspot class (`clubspot_class_id`); its name and dates are its
-  session's (`src/directus/offering-session.ts`). `/catalog/offerings` lists offerings for a year, grouped by camp,
-  program or session, both kept in the address. Nothing there is edited: an offering changes in the plan, then Sync
+  session's (`src/directus/offering-session.ts`). `/catalog/offerings` lists offerings for a year, with each one's term
+  (`terms`, by `offerings.term_id`), grouped by camp, program, session or term, both kept in the address. Nothing there is edited: an offering changes in the plan, then Sync
   from plan. Each warns where it differs from the active plan or from Clubspot: price against the class's fee in that
   session (`clubspot_session_classes.fee_cents`), capacity against its cap (`clubspot_entry_caps`), and dates
   (`src/model/offering-checks.ts`). Clubspot, for anyone who reads `clubspot_camps`, lists its camps with their status
