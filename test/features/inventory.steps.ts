@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { app, test } from "./fixtures";
 import { giveThroughGroup, makeDirectusUser } from "./visitors";
@@ -6,6 +6,28 @@ import { giveThroughGroup, makeDirectusUser } from "./visitors";
 // Steps for features/inventory.feature, with a made-up boat class (./fleet.ts).
 
 const { Given, When, Then } = createBdd(test);
+
+/** The asset list: a grid for someone who can change it, a table for someone who reads it. */
+const assetList = (page: Page) =>
+  page.getByRole("grid", { name: "Assets" }).or(page.getByRole("table", { name: "Assets" }));
+
+/** The scenario's boat's row, found by its class. */
+async function boatRow(page: Page, className: string) {
+  await page.getByRole("searchbox", { name: "Find by name or number" }).fill(className);
+  return assetList(page).getByRole("row").filter({ hasText: className });
+}
+
+/** Changes a cell of the scenario's boat, by its column, and holds the change with Enter. */
+async function changeCell(page: Page, className: string, column: string, label: string, value: string) {
+  const row = await boatRow(page, className);
+  await row.locator(`[data-col="${column}"]`).click();
+  const input = page.getByRole("textbox", { name: new RegExp(`^${label} of `) });
+  await input.fill(value);
+  await input.press("Enter");
+}
+
+/** What the page asked before leaving, by page. */
+const asked = new WeakMap<Page, string>();
 
 Given("I'm a Catalog Writer", async ({ visitor }) => {
   await makeDirectusUser(visitor);
@@ -19,6 +41,11 @@ Given("I'm a Catalog Reader", async ({ visitor }) => {
 
 Given("a boat class with no boats yet", async ({ fleet }) => {
   await fleet.boatClass();
+});
+
+Given("a sailboat of a new boat class, with sail number {int}", async ({ fleet }, sailNumber: number) => {
+  await fleet.boatClass();
+  await fleet.sailboat(String(sailNumber));
 });
 
 When("I open Inventory", async ({ page }) => {
@@ -38,7 +65,7 @@ When("I add a sailboat of that class with sail number {int}", async ({ page, fle
 
 Then("the asset list shows it under Sailboats", async ({ page, fleet }) => {
   await page.getByRole("searchbox", { name: "Find by name or number" }).fill(fleet.className);
-  const table = page.getByRole("table", { name: "Assets" });
+  const table = assetList(page);
   await expect(table.getByRole("rowheader")).toHaveText(["Sailboats 1"]);
   await expect(table.getByRole("row").filter({ hasText: `${fleet.className} 77` })).toBeVisible();
 });
@@ -55,4 +82,66 @@ Then("I see the asset list", async ({ page }) => {
 
 Then("I can't add an asset", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Add asset" })).toHaveCount(0);
+});
+
+Then("I can't change the asset list", async ({ page }) => {
+  await expect(page.getByRole("grid", { name: "Assets" })).toHaveCount(0);
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+});
+
+When("I change its sail number to {int} in the asset list", async ({ page, fleet }, sailNumber: number) => {
+  await changeCell(page, fleet.className, "sail_number", "Sail no.", String(sailNumber));
+});
+
+When("I change its value to {int} in the asset list", async ({ page, fleet }, value: number) => {
+  await changeCell(page, fleet.className, "value_cents", "Value", String(value));
+});
+
+When("I change its make to {string} in the asset list", async ({ page, fleet }, make: string) => {
+  await changeCell(page, fleet.className, "make", "Make", make);
+});
+
+Then("the asset list says {int} unsaved change", async ({ page }, count: number) => {
+  await expect(page.getByRole("status").filter({ hasText: "unsaved" })).toHaveText(`${count} unsaved change`);
+});
+
+When("I save the changes", async ({ page }) => {
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "unsaved" })).toHaveCount(0, { timeout: 15_000 });
+});
+
+When("I open Inventory again", async ({ page }) => {
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "Inventory" })).toBeVisible({ timeout: 30_000 });
+});
+
+Then("the asset list shows sail number {int}", async ({ page, fleet }, sailNumber: number) => {
+  const row = await boatRow(page, fleet.className);
+  await expect(row.locator('[data-col="sail_number"]')).toHaveText(String(sailNumber));
+});
+
+Then("its value says {string}", async ({ page, fleet }, message: string) => {
+  const row = await boatRow(page, fleet.className);
+  await expect(row.locator('[data-col="value_cents"]')).toContainText(message);
+});
+
+Then("I can't save the changes", async ({ page }) => {
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+});
+
+When("I try to open Boat classes", async ({ page }) => {
+  page.once("dialog", async (dialog) => {
+    asked.set(page, dialog.message());
+    await dialog.dismiss();
+  });
+  await page.getByRole("link", { name: "Boat classes" }).click();
+});
+
+Then("I'm asked whether to leave without saving", async ({ page }) => {
+  await expect.poll(() => asked.get(page)).toBe("Leave without saving your changes?");
+});
+
+Then("when I stay, the asset list still says {int} unsaved change", async ({ page }, count: number) => {
+  await expect(page).toHaveURL(/\/inventory$/);
+  await expect(page.getByRole("status").filter({ hasText: "unsaved" })).toHaveText(`${count} unsaved change`);
 });
