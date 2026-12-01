@@ -19,7 +19,7 @@ const offering = (id: string, fields: Partial<SyncOffering> = {}): SyncOffering 
   confirmed_count: 0,
   ...fields,
 });
-const empty = { fields: [], schedule: null, adds: [], changes: [], archives: [], skipped: [] };
+const empty = { fields: [], term: null, schedule: null, adds: [], changes: [], archives: [], skipped: [] };
 const plan = {
   id: "budget",
   name: "Budget",
@@ -46,9 +46,11 @@ const ready: PlanSync = {
     camps: [{ id: "summer-camp", name: "2027 Summer Sailing Camps" }],
     planSessions: [],
     planOfferings: [],
+    terms: [],
     sessions: [],
   },
   difference: {
+    terms: [],
     sessions: [],
     makes: [],
     blocked: [],
@@ -152,6 +154,7 @@ export const NewSessions: Story = {
         planOfferings: [{ id: "p9", product_id: "guppies", plan_session_id: "plan-week-9" }],
       },
       difference: {
+        terms: [],
         sessions: [{ kind: "make", planned: week9 }],
         makes: [
           {
@@ -161,6 +164,7 @@ export const NewSessions: Story = {
             session: { make: week9.key },
             capacity: 12,
             price_cents: 39_500,
+            term: null,
             schedule: [1, 2, 3, 4, 5].map((weekday) => ({ weekday, start_time: "09:00:00", end_time: "15:00:00" })),
             adds: [],
             skipped: [],
@@ -281,6 +285,7 @@ export const Nothing: Story = {
     sync: {
       ...ready,
       difference: {
+        terms: [],
         sessions: [],
         makes: [],
         blocked: [],

@@ -9,6 +9,7 @@ import {
   blockGroups,
   describeRow,
   sessionGroups,
+  termGroups,
   syncGroups,
   tickable,
   ticked as tickedAtFirst,
@@ -43,21 +44,30 @@ export function PlanSyncReview({
   /** The policies applying needs that the person doesn't have, such as Plan Admin. */
   missing?: string[];
 }) {
+  const terms = sync.state === "ready" ? termGroups(sync.difference) : [];
   const sessions = sync.state === "ready" ? sessionGroups(sync.difference) : [];
   const groups = sync.state === "ready" ? syncGroups(sync.difference, sync.names) : [];
   const blocks = sync.state === "ready" ? blockGroups(sync.difference) : [];
   const names = sync.state === "ready" ? sync.names : undefined;
   const [ticked, setTicked] = useState(() =>
-    tickedAtFirst([...sessions.flatMap((g) => g.rows), ...rowsIn(groups), ...blocks.flatMap((g) => g.rows)]),
+    tickedAtFirst([
+      ...terms.flatMap((g) => g.rows),
+      ...sessions.flatMap((g) => g.rows),
+      ...rowsIn(groups),
+      ...blocks.flatMap((g) => g.rows),
+    ]),
   );
   const [camps, setCamps] = useState(new Map<string, string | null>());
   const [area, setArea] = useState(ALL);
   const [errors, setErrors] = useState(new Map<string, string>());
   const [applying, setApplying] = useState(false);
   const shown = area === ALL ? groups : groups.filter((g) => (g.area?.id ?? "none") === area);
-  const toApply = [...sessions.flatMap((g) => g.rows), ...rowsIn(shown), ...blocks.flatMap((g) => g.rows)].filter((r) =>
-    ticked.has(r.id),
-  );
+  const toApply = [
+    ...terms.flatMap((g) => g.rows),
+    ...sessions.flatMap((g) => g.rows),
+    ...rowsIn(shown),
+    ...blocks.flatMap((g) => g.rows),
+  ].filter((r) => ticked.has(r.id));
 
   const tick = (rows: SyncRow[], on: boolean) =>
     setTicked((was) => {
@@ -118,7 +128,7 @@ export function PlanSyncReview({
           </SelectContent>
         </Select>
       )}
-      {sync.state === "ready" && groups.length + sessions.length + blocks.length > 0 && (
+      {sync.state === "ready" && groups.length + terms.length + sessions.length + blocks.length > 0 && (
         <Button onClick={apply} disabled={applying || toApply.length === 0 || missing.length > 0}>
           {applying ? "Applying…" : `Apply ${toApply.length} ${toApply.length === 1 ? "change" : "changes"}`}
         </Button>
@@ -147,7 +157,30 @@ export function PlanSyncReview({
               Applying needs the Catalog Writer and Plan Admin policies. You don't have {missing.join(" or ")}.
             </p>
           )}
-          {groups.length + sessions.length + blocks.length === 0 && <p className="text-sm">No differences.</p>}
+          {groups.length + terms.length + sessions.length + blocks.length === 0 && (
+            <p className="text-sm">No differences.</p>
+          )}
+          {terms.length > 0 && (
+            <section aria-label="Terms" className="grid gap-3">
+              <GroupHeading
+                level="area"
+                label="Terms"
+                rows={terms.flatMap((g) => g.rows)}
+                ticked={ticked}
+                onTick={tick}
+              />
+              {terms.map((g) => (
+                <div key={g.key} className="grid gap-1.5 rounded-md border bg-card p-3">
+                  <GroupHeading level="camp" label={g.label} rows={g.rows} ticked={ticked} onTick={tick} />
+                  <ul className="grid gap-1">
+                    {g.rows.map((r) => (
+                      <Row key={r.id} row={r} ticked={ticked.has(r.id)} error={errors.get(r.id)} onTick={tick} />
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </section>
+          )}
           {sessions.length > 0 && (
             <section aria-label="Sessions" className="grid gap-3">
               <GroupHeading

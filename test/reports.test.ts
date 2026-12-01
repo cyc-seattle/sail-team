@@ -79,66 +79,66 @@ const offering = (program: string, session: string, starts_on: string): ReportOf
 });
 
 describe("numberedOfferings", () => {
-  it("names each program's offerings by session, by start date, programs A to Z", () => {
+  const inTerm = (program: string, session: string, starts_on: string, term_id: string, term: string | null) => ({
+    ...offering(program, session, starts_on),
+    key: `${program} ${session} ${starts_on}`,
+    term_id,
+    term,
+  });
+
+  it("labels each by program, then term, then session, as cyc-seattle/platform#457 names them, programs A to Z", () => {
     const groups = numberedOfferings([
-      offering("K-Pod", "Fall", "2027-09-08"),
-      offering("J-Pod", "Fall", "2027-09-07"),
-      offering("K-Pod", "Spring", "2027-03-02"),
-      offering("J-Pod", "Spring", "2027-03-01"),
+      inTerm("K Pod", "Tuesdays & Wednesdays", "2026-09-08", "fall", "Fall"),
+      inTerm("J Pod", "Mondays & Wednesdays", "2026-09-08", "fall", "Fall"),
+      inTerm("J Pod", "Mondays & Wednesdays", "2026-03-09", "spring", "Spring"),
+      inTerm("K Pod", "Tuesdays & Thursdays", "2026-09-08", "fall", "Fall"),
+      inTerm("K Pod", "Tuesdays, Wednesdays or Thursdays", "2026-03-09", "spring", "Spring"),
+      inTerm("Guppies Sailing", "Week 3", "2026-07-06", "summer", "Summer"),
+      inTerm("Guppies Sailing", "Week 4", "2026-07-13", "summer", "Summer"),
+      inTerm("Merchandise", "", "2026-01-01", "year", null),
     ]);
-    expect(groups.map((g) => [g.program, g.offerings.map((o) => o.label)])).toEqual([
-      ["J-Pod", ["J-Pod Spring", "J-Pod Fall"]],
-      ["K-Pod", ["K-Pod Spring", "K-Pod Fall"]],
+    expect(groups.map((g) => [g.program, g.offerings.map((o) => [o.own, o.label])])).toEqual([
+      [
+        "Guppies Sailing",
+        [
+          ["Week 3", "Guppies Sailing · Week 3"],
+          ["Week 4", "Guppies Sailing · Week 4"],
+        ],
+      ],
+      [
+        "J Pod",
+        [
+          ["Spring", "J Pod · Spring"],
+          ["Fall", "J Pod · Fall"],
+        ],
+      ],
+      [
+        "K Pod",
+        [
+          ["Spring", "K Pod · Spring"],
+          ["Fall · Tuesdays & Thursdays", "K Pod · Fall · Tuesdays & Thursdays"],
+          ["Fall · Tuesdays & Wednesdays", "K Pod · Fall · Tuesdays & Wednesdays"],
+        ],
+      ],
+      ["Merchandise", [["Merchandise", "Merchandise"]]],
     ]);
   });
 
   it("puts programs in the catalog's sort order, then those with none A to Z, whenever they start", () => {
     const groups = numberedOfferings([
-      offering("Youth Beginner", "Week 1", "2027-06-28"),
-      offering("Teen Sailing", "Week 1", "2027-06-28"),
-      { ...offering("Youth Advanced", "Week 2", "2027-07-05"), program_sort: 2 },
-      { ...offering("Guppies Sailing", "Week 1", "2027-06-28"), program_sort: 1 },
-      offering("Teen Adventure", "Week 4", "2027-07-19"),
+      { ...offering("Opti", "Week 1", "2027-06-21"), program_sort: 2 },
+      { ...offering("Guppies", "Week 1", "2027-06-28"), program_sort: 1 },
+      offering("Adult", "Week 1", "2027-05-01"),
     ]);
-    expect(groups.map((g) => g.program)).toEqual([
-      "Guppies Sailing",
-      "Youth Advanced",
-      "Teen Adventure",
-      "Teen Sailing",
-      "Youth Beginner",
-    ]);
+    expect(groups.map((g) => g.program)).toEqual(["Guppies", "Opti", "Adult"]);
   });
 
-  it("names offerings in one session by what their own names add, without the year", () => {
+  it("adds the day they start to two that would share a label", () => {
     const groups = numberedOfferings([
-      { ...offering("Adult LTS", "Summer", "2027-07-01"), name: "Adult LTS Weekend Jul 2027" },
-      { ...offering("Adult LTS", "Summer", "2027-07-01"), key: "weekday", name: "Adult LTS Weekday Jul 2027" },
-      { ...offering("Guppies", "Summer", "2027-07-12"), name: "Guppies week of 2027-07-12" },
-      { ...offering("Guppies", "Summer", "2027-07-05"), name: "Guppies week of 2027-07-05" },
+      inTerm("Guppies", "Week 3", "2027-07-12", "summer", "Summer"),
+      inTerm("Guppies", "Week 3", "2027-07-05", "summer", "Summer"),
     ]);
-    expect(groups.map((g) => g.offerings.map((o) => o.label))).toEqual([
-      ["Adult LTS Weekday Jul", "Adult LTS Weekend Jul"],
-      ["Guppies week of Jul 5", "Guppies week of Jul 12"],
-    ]);
-  });
-
-  it("names each offering apart from its program too", () => {
-    const groups = numberedOfferings([
-      { ...offering("Guppies Sailing", "Summer", "2027-06-28"), name: "Guppies Sailing Week 2" },
-      { ...offering("Guppies Sailing", "Summer", "2027-06-21"), key: "w1", name: "Guppies Sailing Week 1" },
-    ]);
-    expect(groups[0]?.offerings.map((o) => [o.own, o.label])).toEqual([
-      ["Week 1", "Guppies Sailing Week 1"],
-      ["Week 2", "Guppies Sailing Week 2"],
-    ]);
-  });
-
-  it("names offerings in one session by the day they start when their own names don't tell them apart", () => {
-    const groups = numberedOfferings([
-      offering("Guppies", "Summer", "2027-07-12"),
-      offering("Guppies", "Summer", "2027-07-05"),
-    ]);
-    expect(groups[0]?.offerings.map((o) => o.label)).toEqual(["Guppies Jul 5", "Guppies Jul 12"]);
+    expect(groups[0]?.offerings.map((o) => o.label)).toEqual(["Guppies · Week 3 · Jul 5", "Guppies · Week 3 · Jul 12"]);
   });
 });
 
@@ -474,29 +474,41 @@ describe("capitalList", () => {
 });
 
 describe("byTermAndProgram", () => {
-  const at = (program: string, session: string, starts_on: string, term: string | null) => ({
+  const at = (program: string, session: string, starts_on: string, term_id: string | null, term: string | null) => ({
     ...offering(program, session, starts_on),
+    term_id,
     term,
   });
 
-  it("groups by term in the order they start, no term last, then by program, then by start date", () => {
+  it("groups by term, the whole year's first with any in no term, then by program, then by start date", () => {
     const groups = byTermAndProgram([
-      at("K-Pod", "Fall", "2027-09-02", "Fall"),
-      at("Race Camp", "Week 2", "2027-07-01", null),
-      at("J-Pod", "Fall", "2027-09-01", "Fall"),
-      at("J-Pod", "Spring", "2027-03-01", "Spring"),
-      at("J-Pod", "Fall 2", "2027-10-01", "Fall"),
+      at("K-Pod", "Fall", "2027-09-02", "fall", "Fall"),
+      at("Race Camp", "Week 2", "2027-07-01", null, null),
+      at("J-Pod", "Fall", "2027-09-01", "fall", "Fall"),
+      at("J-Pod", "Spring", "2027-03-01", "spring", "Spring"),
+      at("J-Pod", "Fall 2", "2027-10-01", "fall", "Fall"),
+      at("Merchandise", "", "2027-01-01", "year", null),
     ]);
-    expect(groups.map((g) => [g.term, g.programs.map((p) => [p.program, p.offerings.map((o) => o.session)])])).toEqual([
-      ["Spring", [["J-Pod", ["Spring"]]]],
+    expect(
+      groups.map((g) => [g.key, g.term, g.programs.map((p) => [p.program, p.offerings.map((o) => o.session)])]),
+    ).toEqual([
       [
+        "year",
+        null,
+        [
+          ["Merchandise", [""]],
+          ["Race Camp", ["Week 2"]],
+        ],
+      ],
+      ["spring", "Spring", [["J-Pod", ["Spring"]]]],
+      [
+        "fall",
         "Fall",
         [
           ["J-Pod", ["Fall", "Fall 2"]],
           ["K-Pod", ["Fall"]],
         ],
       ],
-      [null, [["Race Camp", ["Week 2"]]]],
     ]);
   });
 });

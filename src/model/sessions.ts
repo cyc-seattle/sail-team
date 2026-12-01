@@ -55,8 +55,19 @@ export interface ClubspotClass {
 }
 
 /** The catalog's sessions, and Clubspot's camps, sessions and classes to link them to, as far as the person can read. */
+/** A catalog term: a part of a year, such as 2026 Spring, or the whole year, which has no name. */
+export interface CatalogTerm {
+  id: string;
+  year: number;
+  name: string | null;
+  starts_on: string;
+  ends_on: string;
+}
+
 export interface SessionsData {
   sessions: CatalogSession[];
+  /** Every term, which the offerings are in. */
+  terms?: CatalogTerm[];
   camps: ClubspotCamp[];
   clubspotSessions: ClubspotSession[];
   classes: ClubspotClass[];

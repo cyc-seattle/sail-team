@@ -61,6 +61,8 @@ export interface CatalogOffering {
   session_id: string | null;
   /** Its class in Clubspot, once linked. */
   clubspot_class_id: string | null;
+  /** Its term, such as 2026 Spring (cyc-seattle/platform#457). */
+  term_id?: string | null;
 }
 
 export interface Qualification {

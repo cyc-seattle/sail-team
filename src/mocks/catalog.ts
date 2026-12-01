@@ -228,6 +228,33 @@ const entries: Row[] = Object.entries(signUps).flatMap(([key, [confirmed, waitli
   ];
 });
 
+/**
+ * The catalog's terms (cyc-seattle/platform#457): 2027's from the plan in force, but the whole year's, which Sync from
+ * plan offers to add, and a Fall that ends earlier than the plan's; and 2026's Summer.
+ */
+const term = (year: number, name: string | null, starts_on: string, ends_on: string): Row => ({
+  id: `term:${year}${name ? ` ${name}` : ""}`,
+  year,
+  name,
+  starts_on,
+  ends_on,
+  archived_at: null,
+});
+const terms: Row[] = [
+  term(2027, "Spring", "2027-03-01", "2027-06-15"),
+  term(2027, "Summer", "2027-06-16", "2027-08-31"),
+  term(2027, "Fall", "2027-09-01", "2027-11-22"),
+  term(2026, "Summer", "2026-06-15", "2026-08-31"),
+];
+/** Each session's term, by its id; the winter clinics' is the whole year's, which the catalog lacks so far. */
+const termOfSession: Record<string, string | null> = {
+  "session:Spring": "term:2027 Spring",
+  "session:Fall": "term:2027 Fall",
+  "session:Jan 9th - 10th": null,
+  "session:Thanksgiving": null,
+  "session:2026 Week 1": "term:2026 Summer",
+};
+
 const offering = (
   n: number,
   program: string,
@@ -245,6 +272,7 @@ const offering = (
   capacity,
   clubspot_class_id,
   archived_at,
+  term_id: sessionId in termOfSession ? termOfSession[sessionId] : "term:2027 Summer",
 });
 
 const qualifications = [
@@ -273,6 +301,7 @@ export const catalogTables: Record<string, Row[]> = {
     ...rosterTables["offerings"]!,
   ],
   sessions,
+  terms,
   clubspot_camps: camps,
   clubspot_sessions: clubspotSessions,
   clubspot_classes: clubspotClasses,

@@ -158,8 +158,9 @@ const camp = (program: string, n: number, fee: number, estimated: number, max: n
   estimated,
   max,
   max_set: true,
-  // Race Camp runs outside the summer term, as a one-off.
-  term: program === "Race Camp" ? null : "Summer 2027",
+  // Race Camp runs outside the summer term, as a one-off, in the term that covers the whole year.
+  term_id: program === "Race Camp" ? "term-year" : "term-summer",
+  term: program === "Race Camp" ? null : "Summer",
   // Week 5's Opti Camp is short a coach, and Race Camp needs more sailors than it expects.
   room: program === "Opti Camp" && n === 4 ? 12 : max,
   breakeven: program === "Race Camp" ? 9 : program === "Guppies" ? 7 : 10,
@@ -187,7 +188,7 @@ const termOffering = (
   program,
   session,
   term_id: `term-${session.toLowerCase()}`,
-  term: `${session} 2027`,
+  term: session,
   starts_on,
   ends_on,
   fee_cents: 145_000,
@@ -451,7 +452,7 @@ export const bonusAmounts: BonusResult[] = [
   {
     bonus_owner_id: "summer",
     role_name: "Summer Director",
-    term_name: "Fall 2027",
+    term_name: "Fall",
     term_starts_on: "2027-09-01",
     net_cents: -120_050,
     bonus_cents: 0,
@@ -467,7 +468,7 @@ export const bonusAmounts: BonusResult[] = [
   {
     bonus_owner_id: "pd-bonus",
     role_name: "Program Director",
-    term_name: "Summer 2027",
+    term_name: "Summer",
     term_starts_on: "2027-06-16",
     net_cents: 4_512_340,
     bonus_cents: 451_234,
@@ -475,7 +476,7 @@ export const bonusAmounts: BonusResult[] = [
   {
     bonus_owner_id: "summer",
     role_name: "Summer Director",
-    term_name: "Summer 2027",
+    term_name: "Summer",
     term_starts_on: "2027-06-16",
     net_cents: 3_100_000,
     bonus_cents: 155_000,

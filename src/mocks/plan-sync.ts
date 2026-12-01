@@ -15,10 +15,17 @@ const planOfferings = tables["plan_offerings"]!.map((o) =>
 const planned = planOfferings.filter((o) => budgetPlans.includes(o["plan_id"] as string) && o["offering_id"] !== null);
 const offeringOf = (o: Row) => (o["offering_id"] as { id: string }).id;
 
-// Values the catalog has that the plan in force changed, by the offering's name.
+// Values the catalog has that the plan in force changed, by the offering's name. Sea Otters Week 1 isn't in a term
+// yet, which the sync offers to set (cyc-seattle/platform#457).
 const differs: Record<string, Row> = {
   "Guppies Week 2": { price_cents: 37_500 },
-  "Sea Otters Week 1": { capacity: 8 },
+  "Sea Otters Week 1": { capacity: 8, term_id: null },
+};
+const planTerms = tables["plan_terms"]!;
+// Each catalog offering is in its plan offering's term, as Sync from plan put it.
+const catalogTerm = (o: Row) => {
+  const name = planTerms.find((t) => t["id"] === (o["term_id"] as { id: string } | string | null))?.["name"];
+  return name ? `term:2027 ${name as string}` : null;
 };
 
 // Budget's planned sessions are in the catalog already, but Week 9, which it plans with no catalog offering yet, and
@@ -72,6 +79,7 @@ const catalogRows: Row[] = planned.map((o) => {
     confirmed_count: 6,
     // Each program's offerings are linked to its class in the summer camp, where Clubspot has one.
     clubspot_class_id: classIn2027(catalog.name.replace(/ Week \d+$/, "")),
+    term_id: catalogTerm(o),
     ...differs[catalog.name],
   };
 });

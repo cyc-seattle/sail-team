@@ -164,7 +164,7 @@ function BonusAmounts({ bonuses }: { bonuses: BonusResult[] }) {
       {byTerm(bonuses).map((b) => (
         <TableRow key={`${b.bonus_owner_id} ${b.term_name ?? ""}`}>
           <TableCell>{b.role_name}</TableCell>
-          <TableCell>{b.term_name ?? "No term"}</TableCell>
+          <TableCell>{b.term_name ?? (b.term_id ? b.term_starts_on?.slice(0, 4) : "No term")}</TableCell>
           <Num>
             <Money cents={b.net_cents} colored />
           </Num>

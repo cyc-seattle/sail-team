@@ -33,7 +33,7 @@ export const ABlockThatDiffers: Story = {
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByRole("button", { name: /^Morning dock.*different from the usual$/ }));
     const block = canvas.getByRole("complementary", { name: "Activity block" });
-    await expect(block).toHaveTextContent("Guppies Week 2");
+    await expect(block).toHaveTextContent("Guppies · Week 2");
     await expect(block).toHaveTextContent("Different from the usual: 2 Instructors.");
   },
 };
@@ -53,7 +53,7 @@ export const ABlockOfOne: Story = {
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByRole("button", { name: /^J-Pod Summer/ }));
     const block = canvas.getByRole("complementary", { name: "Activity block" });
-    await expect(canvas.getByRole("heading", { name: "J-Pod Summer" })).toBeVisible();
+    await expect(canvas.getByRole("heading", { name: "J-Pod · Summer" })).toBeVisible();
     await expect(block).toHaveTextContent("9 of 16 sailors");
     await expect(canvas.getByRole("list", { name: "Staff, coach boats and boats" })).toHaveTextContent(
       "4 sailor-owned 420s",

@@ -8,6 +8,7 @@ import type {
   ClubspotSession,
   Registrations,
   SessionsData,
+  CatalogTerm,
 } from "@/model/sessions";
 import { canRead, type Permissions } from "./access.ts";
 import { appDirectus } from "./app.ts";
@@ -57,7 +58,7 @@ export const sessionsQuery = (permissions: Permissions | undefined) =>
   queryOptions({
     queryKey: ["catalog", "sessions"],
     queryFn: async (): Promise<SessionsData> => {
-      const [sessions, camps, clubspotSessions, classes] = await Promise.all([
+      const [sessions, terms, camps, clubspotSessions, classes] = await Promise.all([
         readIf<CatalogSession>(permissions, "sessions", [
           "id",
           "name",
@@ -67,6 +68,7 @@ export const sessionsQuery = (permissions: Permissions | undefined) =>
           "clubspot_session_id",
           "archived_at",
         ]),
+        readIf<CatalogTerm>(permissions, "terms", ["id", "year", "name", "starts_on", "ends_on"]),
         readIf<ClubspotCamp>(permissions, "clubspot_camps", [
           "id",
           "name",
@@ -79,7 +81,7 @@ export const sessionsQuery = (permissions: Permissions | undefined) =>
         readIf<ClubspotSession>(permissions, "clubspot_sessions", ["id", "camp_id", "name", "start_date", "end_date"]),
         readIf<ClubspotClass>(permissions, "clubspot_classes", ["id", "camp_id", "name"]),
       ]);
-      return { sessions, camps, clubspotSessions, classes };
+      return { sessions, terms, camps, clubspotSessions, classes };
     },
   });
 

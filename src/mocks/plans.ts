@@ -160,8 +160,10 @@ const catalog = {
   boats,
 };
 
-/** A term's row name in the Operations Plan, such as "Term Summer 2027", which its id comes from. */
+/** A term's row name in the Operations Plan, such as "Term Summer", which its id comes from. */
 const termRow = (name: string) => `Term ${name}`;
+/** The row name of the term that covers the whole year, which has no name of its own. */
+const YEAR_TERM = "whole year";
 
 /**
  * Rows of a plan, each with an id of its own, made from its plan and its name, and its plan. A row names another by
@@ -345,16 +347,18 @@ function operations(plan: string): Copy {
   line("Storage dock upkeep", accounts.boats, 300_000, "offering", c.id("Boat storage"));
   laborLine(c, "Winter boat repairs", "Instructor", 120, "pool", c.id("Program admin"), accounts.boats);
   c.add("plan_closed_dates", "Fourth of July", { date: "2027-07-05", name: "Independence Day, observed" });
+  // Each term's name leaves out the year, which is the Financial Plan's; the whole year's has none (cyc-seattle/platform#457).
   for (const [name, starts_on, ends_on] of [
-    ["Spring 2027", "2027-03-01", "2027-06-15"],
-    ["Summer 2027", "2027-06-16", "2027-08-31"],
-    ["Fall 2027", "2027-09-01", "2027-11-30"],
+    [null, "2027-01-01", "2027-12-31"],
+    ["Spring", "2027-03-01", "2027-06-15"],
+    ["Summer", "2027-06-16", "2027-08-31"],
+    ["Fall", "2027-09-01", "2027-11-30"],
   ]) {
-    c.add("plan_terms", termRow(name!), { name, starts_on, ends_on });
+    c.add("plan_terms", termRow(name ?? YEAR_TERM), { name, starts_on, ends_on });
   }
   c.add("plan_offerings", "Boat storage", {
     offering_id: catalogOffering(products.storage.id, "Boat storage 2027"),
-    term_id: null,
+    term_id: c.op(termRow(YEAR_TERM)),
     starts_on: "2027-01-01",
     ends_on: "2027-12-31",
     capacity: 40,
@@ -388,7 +392,7 @@ const offering = (
     offering_id: catalogOffering(p.id, name),
     product_id: p.id,
     plan_session_id: plannedSession(c, session, starts_on, ends_on),
-    term_id: term && c.op(termRow(term)),
+    term_id: c.op(termRow(term ?? YEAR_TERM)),
     starts_on,
     ends_on,
     capacity: fields.capacity,
@@ -540,7 +544,7 @@ function summer(plan: string, operations: string, instructors: number): Copy {
           c,
           `${camp.p.name} ${session}`,
           camp.p,
-          "Summer 2027",
+          "Summer",
           monday,
           date(monday, 4),
           {
@@ -590,7 +594,7 @@ function doublehanded(plan: string, operations: string): Copy {
       c,
       `J-Pod ${session}`,
       products.jpod,
-      `${session} 2027`,
+      session,
       first,
       date(first, 7 * (weeks - 1)),
       {

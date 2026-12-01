@@ -36,7 +36,16 @@ export const ByCamp: Story = {
       "2027 Summer Sailing Camps",
       "2027 Race Teams",
     ]);
-    await expect(headers(canvas)).toEqual(["Program", "Session", "Start", "End", "Price", "Registrations", "Warnings"]);
+    await expect(headers(canvas)).toEqual([
+      "Program",
+      "Session",
+      "Term",
+      "Start",
+      "End",
+      "Price",
+      "Registrations",
+      "Warnings",
+    ]);
   },
 };
 
@@ -44,7 +53,16 @@ export const ByCamp: Story = {
 export const ByProgram: Story = {
   args: { groupBy: "program" },
   play: async ({ canvas }) => {
-    await expect(headers(canvas)).toEqual(["Session", "Start", "End", "Camp", "Price", "Registrations", "Warnings"]);
+    await expect(headers(canvas)).toEqual([
+      "Session",
+      "Term",
+      "Start",
+      "End",
+      "Camp",
+      "Price",
+      "Registrations",
+      "Warnings",
+    ]);
     await expect(canvas.getByRole("rowheader", { name: "Guppies" })).toBeVisible();
   },
 };

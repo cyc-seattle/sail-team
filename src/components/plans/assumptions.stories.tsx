@@ -50,9 +50,9 @@ export const BonusAmounts: Story = {
     const rows = within(canvas.getByRole("table", { name: "Bonus amounts" })).getAllByRole("row");
     await expect(rows.map((r) => r.textContent)).toEqual([
       "RoleTermNetBonus",
-      "Program DirectorSummer 2027$45,123.40$4,512.34",
-      "Summer DirectorSummer 2027$31,000.00$1,550.00",
-      "Summer DirectorFall 2027−$1,200.50$0.00",
+      "Program DirectorSummer$45,123.40$4,512.34",
+      "Summer DirectorSummer$31,000.00$1,550.00",
+      "Summer DirectorFall−$1,200.50$0.00",
       "Program DirectorNo term$18,000.00$1,800.00",
     ]);
   },

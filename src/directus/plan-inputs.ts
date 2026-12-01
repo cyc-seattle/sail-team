@@ -500,7 +500,7 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id" | "status">
                   ...o,
                   // An offering whose term isn't in the Operations Plan is in none.
                   term_id: (o.term_id && termName.has(o.term_id) && o.term_id) || null,
-                  term: (o.term_id && termName.get(o.term_id)) ?? null,
+                  term: (o.term_id && termName.get(o.term_id)) || null,
                   program: o.product_id.name,
                   program_id: o.product_id.programs[0]?.id ?? null,
                   program_color: o.product_id.programs[0]?.color ?? null,

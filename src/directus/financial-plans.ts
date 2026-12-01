@@ -184,6 +184,7 @@ async function readResults(setId: string): Promise<Results | null> {
     readAll<Omit<BonusResult, "role_name"> & { name: string }>("plan_result_bonuses", bySet, [
       "bonus_owner_id",
       "name",
+      "term_id",
       "term_name",
       "term_starts_on",
       "net_cents",

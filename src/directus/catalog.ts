@@ -88,6 +88,7 @@ export const catalogQuery = (permissions: Permissions | undefined) =>
           "capacity",
           "clubspot_class_id",
           "archived_at",
+          "term_id",
           "session_id.id",
           ...SESSION_FIELDS,
         ]).then((rows) => rows.map((row) => ({ ...throughSession(row), session_id: row.session_id?.id ?? null }))),
