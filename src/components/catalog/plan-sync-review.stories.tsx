@@ -245,7 +245,11 @@ export const Blocks: Story = {
     await expect(
       canvas.getByRole("checkbox", { name: "Add: New block: J-Pod Spring, 4:15 pm; FJ Team Spring, 4:15 pm" }),
     ).toBeChecked();
-    await expect(canvas.getByRole("checkbox", { name: /Check: The plan has activities/ })).toBeDisabled();
+    // Base UI's checkbox is a span, so it says it's disabled with aria-disabled.
+    await expect(canvas.getByRole("checkbox", { name: /Check: The plan has activities/ })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     await userEvent.click(canvas.getByRole("button", { name: "Apply 5 changes" }));
     await waitFor(() => expect(args.onApply).toHaveBeenCalled());
   },
