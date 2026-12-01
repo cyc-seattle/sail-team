@@ -24,6 +24,7 @@ async function deleteRun(run: string): Promise<void> {
     await deleteWhere("programs", byField("product_id", id));
   }
   await deleteWhere("sessions", byName(run));
+  await deleteWhere("terms", byName(run));
   const camps: { id: string }[] = await asAdmin(
     "GET",
     `/items/clubspot_camps?filter=${byName(run)}&fields=id&limit=-1`,
@@ -117,9 +118,17 @@ export class Camp {
       clubspot_camp_id: this.campId,
       clubspot_session_id: sessionId,
     });
+    // Every offering is in a term (cyc-seattle/platform#457): here, one named for the run.
+    const term = await asAdmin("POST", "/items/terms", {
+      year: 2027,
+      name: `${this.run} term`,
+      starts_on: "2027-01-01",
+      ends_on: "2027-12-31",
+    });
     await asAdmin("POST", "/items/offerings", {
       product_id: product.id,
       session_id: session.id,
+      term_id: term.id,
       price_cents: 39_500,
       capacity,
       clubspot_class_id: classId,
