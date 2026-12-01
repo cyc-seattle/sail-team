@@ -24,6 +24,8 @@
   /* Behind the table row under the pointer. Opaque, so a pinned first column shows it too. As dark as keeps
      money-positive text at 4.5:1. */
   --row-hover: oklch(0.955 0.006 255);
+  /* Behind a table cell changed but not yet saved. Warm, so it isn't read as hover or selection. */
+  --changed: oklch(0.97 0.045 92);
 
   /* Status: one lightness and chroma, so each reads as text on a card. */
   --success: oklch(0.52 0.14 150);
@@ -88,6 +90,7 @@
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.55 0.012 257);
   --row-hover: oklch(0.215 0.007 265);
+  --changed: oklch(0.3 0.045 92);
 
   --success: oklch(0.74 0.14 150);
   --warning: oklch(0.74 0.14 70);

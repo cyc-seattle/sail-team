@@ -1,8 +1,8 @@
-import { MoreHorizontalIcon, PlusIcon, SearchIcon } from "lucide-react";
-import { useId, useState, type FormEvent } from "react";
+import { useBlocker } from "@tanstack/react-router";
+import { PlusIcon, SearchIcon } from "lucide-react";
+import { useCallback, useId, useMemo, useState, type FormEvent } from "react";
+import { DatePicker } from "@/components/date-picker";
 import { LabeledSwitch } from "@/components/labeled-switch";
-import { NoteInfo } from "@/components/plans/note-info";
-import { Money } from "@/components/plans/money";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -13,25 +13,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { refusalOf } from "@/directus/financial-plans";
-import { cn } from "@/lib/utils";
-import { formatDay } from "@/model/dates";
 import {
   assetKinds,
   assetName,
-  inService,
   sortAssets,
   sortClasses,
   type Asset,
@@ -40,6 +28,7 @@ import {
   type StorageArea,
 } from "@/model/inventory";
 import { AssetDialog } from "./asset-dialog";
+import { AssetTable } from "./asset-table";
 
 export interface AssetActions {
   /** What the person may do, from `/permissions/me`. Directus still checks each request. */
@@ -54,7 +43,6 @@ export interface AssetActions {
 }
 
 const ALL = "all";
-const pinned = "sticky left-0 z-10 bg-background";
 
 function Filter({
   label,
@@ -125,16 +113,22 @@ export function AssetList({
   const [pending, setPending] = useState<Pending | null>(null);
   const sortedClasses = sortClasses(classes);
   const needle = q.trim().toLowerCase();
-  const shown = sortAssets(assets, classes).filter(
-    (a) =>
+  const sorted = useMemo(() => sortAssets(assets, classes), [assets, classes]);
+  const show = useCallback(
+    (a: Asset) =>
       (kind === ALL || a.kind === kind) &&
       (classId === ALL || a.boat?.boat_class_id === classId) &&
       (showDisposed || a.disposed_on === null || a.disposed_on > day) &&
       (!needle || found(a, classes, needle)),
+    [kind, classId, showDisposed, day, needle, classes],
   );
-  const total = shown.reduce((sum, a) => sum + (a.value_cents ?? 0), 0);
+  const [held, setHeld] = useState(0);
+  useBlocker({
+    shouldBlockFn: () => !window.confirm("Leave without saving your changes?"),
+    enableBeforeUnload: held > 0,
+    disabled: held === 0,
+  });
   const close = () => setPending(null);
-  const columns = showDisposed ? 11 : 10;
 
   return (
     <section aria-label="Assets" className="grid gap-4">
@@ -171,70 +165,17 @@ export function AssetList({
           </Button>
         )}
       </div>
-      {shown.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{assets.length === 0 ? "No assets yet." : "No assets match."}</p>
-      ) : (
-        <Table aria-label="Assets">
-          <TableHeader>
-            <TableRow>
-              <TableHead className={pinned}>Name</TableHead>
-              <TableHead>Boat class</TableHead>
-              <TableHead>Sail no.</TableHead>
-              <TableHead>Make</TableHead>
-              <TableHead>Model</TableHead>
-              <TableHead>Serial no.</TableHead>
-              <TableHead>Location</TableHead>
-              <TableHead>Acquired</TableHead>
-              {showDisposed && <TableHead>Disposed</TableHead>}
-              <TableHead className="text-right">Value</TableHead>
-              <TableHead>
-                <span className="sr-only">Actions</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          {assetKinds
-            .filter((k) => shown.some((a) => a.kind === k.kind))
-            .map((k) => {
-              const rows = shown.filter((a) => a.kind === k.kind);
-              return (
-                <TableBody key={k.kind}>
-                  <TableRow highlight={false} className="bg-muted/50">
-                    <TableHead scope="rowgroup" colSpan={columns - 2} className={pinned + " bg-transparent"}>
-                      {k.plural} <span className="font-normal text-muted-foreground tabular-nums">{rows.length}</span>
-                    </TableHead>
-                    <TableCell className="text-right font-medium">
-                      <Money cents={rows.reduce((sum, a) => sum + (a.value_cents ?? 0), 0)} whole />
-                    </TableCell>
-                    <TableCell />
-                  </TableRow>
-                  {rows.map((a) => (
-                    <AssetRow
-                      key={a.id}
-                      asset={a}
-                      classes={classes}
-                      areas={areas}
-                      day={day}
-                      showDisposed={showDisposed}
-                      actions={actions}
-                      onPick={(kind) => setPending({ kind, asset: a })}
-                    />
-                  ))}
-                </TableBody>
-              );
-            })}
-          <TableFooter className="bg-transparent">
-            <TableRow>
-              <TableCell colSpan={columns - 2} className={pinned}>
-                Total
-              </TableCell>
-              <TableCell className="text-right">
-                <Money cents={total} whole />
-              </TableCell>
-              <TableCell />
-            </TableRow>
-          </TableFooter>
-        </Table>
-      )}
+      <AssetTable
+        assets={sorted}
+        show={show}
+        classes={classes}
+        areas={areas}
+        day={day}
+        showDisposed={showDisposed}
+        actions={actions}
+        onPick={(kind, asset) => setPending({ kind, asset })}
+        onHeldChange={setHeld}
+      />
       <AssetDialog
         open={pending?.kind === "add" || pending?.kind === "edit"}
         onOpenChange={(open) => !open && close()}
@@ -259,106 +200,6 @@ export function AssetList({
         onDelete={actions.onDelete}
       />
     </section>
-  );
-}
-
-function AssetRow({
-  asset,
-  classes,
-  areas,
-  day,
-  showDisposed,
-  actions,
-  onPick,
-}: {
-  asset: Asset;
-  classes: BoatClass[];
-  areas: StorageArea[];
-  day: string;
-  showDisposed: boolean;
-  actions: AssetActions;
-  onPick: (kind: "edit" | "dispose" | "delete") => void;
-}) {
-  const [failed, setFailed] = useState<string | null>(null);
-  const name = assetName(asset, classes);
-  const gone = !inService(asset, day) && asset.disposed_on !== null;
-  const items: { key: "edit" | "dispose" | "return" | "delete"; label: string }[] = [
-    ...(actions.canUpdate ? [{ key: "edit" as const, label: "Edit" }] : []),
-    ...(actions.canUpdate
-      ? gone
-        ? [{ key: "return" as const, label: "Bring back" }]
-        : [{ key: "dispose" as const, label: "Dispose of" }]
-      : []),
-    ...(actions.canDelete ? [{ key: "delete" as const, label: "Delete" }] : []),
-  ];
-  const label = `More for ${name}`;
-  return (
-    <TableRow className={cn(gone && "text-muted-foreground")}>
-      <TableCell className={cn(pinned, "font-medium")}>
-        <span className="inline-flex items-center gap-1">
-          {name}
-          <NoteInfo note={asset.note} label={`Note on ${name}`} />
-        </span>
-      </TableCell>
-      <TableCell>{classes.find((c) => c.id === asset.boat?.boat_class_id)?.name}</TableCell>
-      <TableCell className="tabular-nums">{asset.boat?.sail_number}</TableCell>
-      <TableCell>{asset.make}</TableCell>
-      <TableCell>{asset.model}</TableCell>
-      <TableCell className="tabular-nums">{asset.identifier}</TableCell>
-      <TableCell className="whitespace-nowrap">{areas.find((a) => a.id === asset.location_id)?.name}</TableCell>
-      <TableCell className="whitespace-nowrap tabular-nums">
-        {asset.acquired_on && formatDay(asset.acquired_on)}
-      </TableCell>
-      {showDisposed && (
-        <TableCell className="whitespace-nowrap tabular-nums">
-          {asset.disposed_on && formatDay(asset.disposed_on)}
-        </TableCell>
-      )}
-      <TableCell className="text-right">
-        {asset.value_cents !== null && <Money cents={asset.value_cents} whole />}
-      </TableCell>
-      <TableCell className="text-right">
-        {failed && (
-          <span role="alert" className="mr-2 text-sm text-destructive">
-            {failed}
-          </span>
-        )}
-        {items.length > 0 && (
-          <DropdownMenu>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <DropdownMenuTrigger
-                    render={<Button variant="ghost" size="icon" className="size-tap md:size-8" aria-label={label} />}
-                  />
-                }
-              >
-                <MoreHorizontalIcon aria-hidden />
-              </TooltipTrigger>
-              <TooltipContent>{label}</TooltipContent>
-            </Tooltip>
-            <DropdownMenuContent align="end">
-              {items.map((item) => (
-                <DropdownMenuItem
-                  key={item.key}
-                  variant={item.key === "delete" ? "destructive" : "default"}
-                  onClick={() => {
-                    if (item.key === "return") {
-                      setFailed(null);
-                      actions.onDispose(asset, null).catch((error) => setFailed(refusalOf(error)));
-                      return;
-                    }
-                    onPick(item.key);
-                  }}
-                >
-                  {item.label}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-      </TableCell>
-    </TableRow>
   );
 }
 
@@ -410,7 +251,7 @@ function DisposeDialog({
           </DialogHeader>
           <div className="grid gap-2">
             <Label htmlFor={id}>Sold, scrapped, or given away on</Label>
-            <Input id={id} type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+            <DatePicker id={id} value={date} onChange={(d) => d && setDate(d)} required />
           </div>
           {state.kind === "failed" && (
             <p role="alert" className="text-sm text-destructive">

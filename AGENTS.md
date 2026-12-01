@@ -49,7 +49,9 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
 - `public/` is served as it is. `public/sign-in/` holds the logo and photo on the sign-in page, which platform's
   Authentik links to (`stacks/authentik/index.ts`), so renaming one breaks that page.
 - `src/components/ui/` holds shadcn's components on Base UI, `src/components/` the club's own, each with a story beside
-  it. `src/components/plans/` holds Planning's shared parts: Page Header, Money, Assumptions, Version Badge, the
+  it. `src/components/data-table/` holds the Data Table, a table people change in place, on TanStack Table 9, with
+  changes held until Save (`drafts.ts`). It knows nothing of Inventory, the router, TanStack Query or Directus, so the
+  website can share it later. `src/components/date-picker.tsx` is the Date Picker, shadcn's Calendar in a Popover. `src/components/plans/` holds Planning's shared parts: Page Header, Money, Assumptions, Version Badge, the
   Financial Plan Actions, and the Plan Details Dialog. `src/components/plans/reports/` holds Planning itself: the
   Planning Page that lists every Financial Plan, and a Financial Plan's reports, each on a Report Page with its Report
   Nav: Overview, Calendar (Plan Calendar), Assumptions (Rates Report, with Storage), one Program Area Report for each
@@ -110,7 +112,7 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   old address, `/plans/club/<set>`, sends people to its
   Financial Plan.
 - `src/directus/inventory.ts` reads and writes Inventory: `assets`, each with its `boats` row when it's a sailboat or
-  powerboat, and `boat_classes`. `/inventory` lists every asset by kind, and `/inventory/classes` each boat class with
+  powerboat, and `boat_classes`. `/inventory` lists every asset by kind, in a Data Table a Catalog Writer changes in place, and `/inventory/classes` each boat class with
   how many boats CSC has today. `/inventory/storage` shows each storage area (`storage_areas`, by name) with what's kept there, by boat class and kind, and the ft² its boats take against the area's own; each asset names its area in `location_id` (Location). A Catalog Writer adds and edits them in the app; an asset that leaves is disposed of
   (`disposed_on`), and Bring back clears it. An asset and its boat details are written in one request, so they never
   disagree. Boat rates belong to each plan, on its Assumptions, not here. Anyone who reads `assets` sees Inventory.

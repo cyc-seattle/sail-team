@@ -29,6 +29,14 @@ export class Fleet {
     this.classId = id;
   }
 
+  /** Adds a sailboat of the scenario's class. */
+  async sailboat(sailNumber: string): Promise<void> {
+    await asAdmin("POST", "/items/assets", {
+      kind: "sailboat",
+      boats: [{ boat_class_id: this.classId, sail_number: sailNumber }],
+    });
+  }
+
   async cleanUp(): Promise<void> {
     if (this.classId) {
       await deleteClass(this.classId);

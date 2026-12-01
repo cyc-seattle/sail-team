@@ -62,6 +62,9 @@ const textPairs = [
   ["warning", "card"],
   ["info", "card"],
   ["destructive", "card"],
+  ["foreground", "changed"],
+  ["muted-foreground", "changed"],
+  ["destructive", "changed"],
 ] as const;
 
 describe.each(Object.entries(themes))("the %s theme", (_, theme) => {
