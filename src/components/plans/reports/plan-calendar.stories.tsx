@@ -33,7 +33,7 @@ export const ABlockThatDiffers: Story = {
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByRole("button", { name: /^Morning dock.*different from the usual$/ }));
     const block = canvas.getByRole("complementary", { name: "Activity block" });
-    await expect(block).toHaveTextContent("Guppies Week 2");
+    await expect(block).toHaveTextContent("Guppies · Week 2");
     await expect(block).toHaveTextContent("Different from the usual: 2 Instructors.");
   },
 };

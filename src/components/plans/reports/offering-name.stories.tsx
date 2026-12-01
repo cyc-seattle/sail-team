@@ -6,7 +6,7 @@ import { OfferingName } from "./offering-name";
 
 const guppies3 = numberedOfferings(summerOfferings)
   .flatMap((g) => g.offerings)
-  .find((o) => o.label === "Guppies Week 3")!;
+  .find((o) => o.label === "Guppies · Week 3")!;
 
 const meta = { component: OfferingName, args: { offering: guppies3 } } satisfies Meta<typeof OfferingName>;
 export default meta;
