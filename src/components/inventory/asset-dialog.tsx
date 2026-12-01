@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { DatePicker } from "@/components/date-picker";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -79,7 +80,7 @@ function AssetForm({
   const [registration, setRegistration] = useState(asset?.registration_number ?? "");
   const [location, setLocation] = useState(asset?.location_id ?? NONE);
   const [value, setValue] = useState(dollarsText(asset?.value_cents ?? null));
-  const [acquired, setAcquired] = useState(asset?.acquired_on ?? "");
+  const [acquired, setAcquired] = useState(asset?.acquired_on ?? null);
   const [note, setNote] = useState(asset?.note ?? "");
   const [state, setState] = useState<{ kind: "idle" | "saving" } | { kind: "failed"; reason: string }>({
     kind: "idle",
@@ -104,7 +105,7 @@ function AssetForm({
         identifier: text(identifier),
         registration_number: text(registration),
         value_cents: cents,
-        acquired_on: acquired || null,
+        acquired_on: acquired,
         note: text(note),
         location_id: location === NONE ? null : location,
         boat: boat ? { boat_class_id: classId, sail_number: kind === "sailboat" ? text(sailNumber) : null } : null,
@@ -197,9 +198,7 @@ function AssetForm({
             />
           )}
         </FormField>
-        <FormField label="Acquired">
-          {(id) => <Input id={id} type="date" value={acquired} onChange={(e) => setAcquired(e.target.value)} />}
-        </FormField>
+        <FormField label="Acquired">{(id) => <DatePicker id={id} value={acquired} onChange={setAcquired} />}</FormField>
         <FormField label="Location">
           {(id) => (
             <Select items={locationItems} value={location} onValueChange={(v) => setLocation(String(v ?? NONE))}>

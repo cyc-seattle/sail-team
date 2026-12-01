@@ -28,6 +28,7 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-row-hover: var(--row-hover);
+  --color-changed: var(--changed);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-info: var(--info);
