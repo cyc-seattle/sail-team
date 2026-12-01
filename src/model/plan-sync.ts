@@ -61,7 +61,7 @@ export type SyncRow =
       adds: { date: string; start_time: string; end_time: string }[];
     }
   | { kind: "link-offering"; id: string; plan_offering_id: string; offering_id: string }
-  | { kind: "blocked"; id: string; reason: "no product" | "no session" }
+  | { kind: "blocked"; id: string; reason: "no product" | "no session" | "no term" }
   | {
       kind: "field";
       id: string;
@@ -597,7 +597,12 @@ export function describeRow(row: SyncRow, names?: SyncNames): { action: string; 
     case "blocked":
       return {
         action: "Can't sync",
-        what: row.reason === "no product" ? "It has no program yet." : "It isn't in a session yet.",
+        what:
+          row.reason === "no product"
+            ? "It has no program yet."
+            : row.reason === "no session"
+              ? "It isn't in a session yet."
+              : "Its term isn't in the Operations Plan. Put it in one of the plan's terms.",
       };
     case "field":
       return {
