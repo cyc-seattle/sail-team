@@ -151,7 +151,7 @@ export const NegativeValue: Story = {
 /** Ticked assets move to another storage area together, held until Save. */
 export const MoveTo: Story = {
   play: async ({ canvas }) => {
-    await userEvent.click(canvas.getByRole("checkbox", { name: "Tick every one of Motors" }));
+    await userEvent.click(canvas.getByRole("checkbox", { name: "Tick all Motors" }));
     const bar = canvas.getByRole("toolbar", { name: "Ticked rows" });
     await expect(bar).toHaveTextContent("3 ticked");
     await userEvent.click(within(bar).getByRole("button", { name: "Move to…" }));

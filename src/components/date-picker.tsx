@@ -27,7 +27,7 @@ export function DatePicker({
   value,
   onChange,
   required = false,
-  placeholder = "Pick a day",
+  placeholder = "Choose a day",
   label,
   defaultOpen = false,
   onClose,

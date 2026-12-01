@@ -171,7 +171,7 @@ export const PickADay: Story = {
 /** Ticked rows get the bulk actions, whose changes are held like any other. */
 export const Ticking: Story = {
   play: async ({ canvas }) => {
-    await userEvent.click(canvas.getByRole("checkbox", { name: "Tick every one of Laser sails" }));
+    await userEvent.click(canvas.getByRole("checkbox", { name: "Tick all Laser sails" }));
     const bar = canvas.getByRole("toolbar", { name: "Ticked rows" });
     await expect(bar).toHaveTextContent("2 ticked");
     await userEvent.click(within(bar).getByRole("button", { name: "Send to Ullman" }));

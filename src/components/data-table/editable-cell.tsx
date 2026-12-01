@@ -79,7 +79,8 @@ export function EditableCell({
         "relative outline-none",
         editor && "cursor-text",
         editing && "py-1",
-        held && "bg-changed",
+        // Over the row's hover and a pinned column's background.
+        held && "bg-changed!",
         active && !editing && "shadow-[inset_0_0_0_2px_var(--color-primary)]",
         error && "shadow-[inset_0_0_0_2px_var(--color-destructive)]",
         className,

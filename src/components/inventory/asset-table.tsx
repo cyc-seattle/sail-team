@@ -9,7 +9,6 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -229,7 +228,6 @@ export function AssetTable({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
             <DropdownMenuGroup>
-              <DropdownMenuLabel>Move to</DropdownMenuLabel>
               {areas.map((a) => (
                 <DropdownMenuItem key={a.id} onClick={() => ids.forEach((id) => set(id, "location_id", a.id))}>
                   {a.name}

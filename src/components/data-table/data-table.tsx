@@ -256,10 +256,10 @@ export function DataTable<T extends { id: string }>({
   const spanned = (editable ? 1 : 0) + firstTotal;
   const pinnedClass = (id: string) => {
     if (id === SELECT) {
-      return "sticky left-0 z-10 w-10 min-w-10 bg-background";
+      return "sticky left-0 z-10 w-10 min-w-10 bg-background in-data-[state=selected]:bg-muted";
     }
     return columns.find((c) => c.id === id)?.pinned
-      ? cn("sticky z-10 bg-background", editable ? "left-10" : "left-0")
+      ? cn("sticky z-10 bg-background in-data-[state=selected]:bg-muted", editable ? "left-10" : "left-0")
       : "";
   };
   const totalCells = (rows: T[]) => (
@@ -278,10 +278,12 @@ export function DataTable<T extends { id: string }>({
       {editable && selected.length > 0 && bulkActions && (
         <div className="flex flex-wrap items-center gap-2 text-sm" role="toolbar" aria-label="Ticked rows">
           <span className="font-medium">{selected.length} ticked</span>
-          {bulkActions(selected, drafts.set)}
-          <Button variant="ghost" size="sm" onClick={() => table.resetRowSelection()}>
-            Clear
-          </Button>
+          <div className="ml-auto flex flex-wrap gap-2">
+            {bulkActions(selected, drafts.set)}
+            <Button variant="ghost" size="sm" onClick={() => table.resetRowSelection()}>
+              Untick all
+            </Button>
+          </div>
         </div>
       )}
       {data.length === 0 ? (
@@ -303,7 +305,7 @@ export function DataTable<T extends { id: string }>({
                     >
                       {c.id === SELECT ? (
                         <Checkbox
-                          aria-label="Tick every row"
+                          aria-label="Tick all"
                           checked={table.getIsAllRowsSelected()}
                           indeterminate={table.getIsSomeRowsSelected()}
                           onCheckedChange={(v) => table.toggleAllRowsSelected(!!v)}
@@ -345,7 +347,7 @@ export function DataTable<T extends { id: string }>({
                   {editable && (
                     <TableCell className={pinnedClass(SELECT)}>
                       <Checkbox
-                        aria-label={`Tick every one of ${name}`}
+                        aria-label={`Tick all ${name}`}
                         checked={ticked === g.rows.length}
                         indeterminate={ticked > 0 && ticked < g.rows.length}
                         onCheckedChange={(v) => g.rows.forEach((r) => r.toggleSelected(!!v))}
