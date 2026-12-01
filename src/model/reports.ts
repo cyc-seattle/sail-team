@@ -1,5 +1,5 @@
 // The shapes the Planning reports show, and how they're made from a Financial Plan's results and inputs.
-import type { OfferingInPlan, PlanActivity } from "@cyc-seattle/platform/planning";
+import { offeringNames, type OfferingInPlan, type PlanActivity } from "@cyc-seattle/platform/planning";
 import type { Plan, PlanLine, PnlRow, ResultWarning, Results } from "./financial-plans.ts";
 
 /** Lines that are worked out the same way, added up, such as every offering's coach wages. */
@@ -113,7 +113,7 @@ export interface ReportOffering {
   session: string;
   /** The key of the term it's in, or null for one in none. */
   term_id?: string | null;
-  /** The term's name, such as Summer 2027, or null. */
+  /** The term's name without its year, such as Spring, or null for the term that covers the whole year, or none. */
   term?: string | null;
   /** Its own name, such as "Adult Learn to Sail Weekday Jul 2026". */
   name?: string;
@@ -147,8 +147,8 @@ export interface ReportOffering {
 }
 
 /**
- * An offering with its name apart from its program, such as "Week 3", for where its program is already shown, and with
- * it, such as "Guppies Week 3".
+ * An offering with its name apart from its program, such as "Fall · Tuesdays & Wednesdays", for where its program is
+ * already shown, and its label with it, such as "K Pod · Fall · Tuesdays & Wednesdays".
  */
 export type NumberedOffering = ReportOffering & { own: string; label: string };
 
@@ -169,60 +169,67 @@ function programsOf(offerings: ReportOffering[]): string[] {
 const shortDay = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const formatShort = (date: string) => shortDay.format(new Date(`${date}T00:00:00Z`));
 
-/** What an offering's own name says beyond its program and year: "Adult Learn to Sail Weekday Jul 2026" → "Weekday Jul". */
-function ownPart(o: ReportOffering): string | null {
-  const rest = (o.name ?? "")
-    .split(o.program)
-    .join("")
-    .replace(/\d{4}-\d{2}-\d{2}/g, (d) => formatShort(d))
-    .replace(/\b\d{4}\b/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-  return rest || null;
-}
-
 /**
- * Offerings grouped by program, each program's by start date and named the way that tells them apart: by session, as the
- * Overview names them ("J-Pod Spring"), or where a program has several in one session, by what their own names add
- * ("Adult Learn to Sail Weekday Jul", "Guppies week of Jul 13"), or else by the day they start. Programs come in the
- * catalog's sort order, then A to Z.
+ * Offerings grouped by program, each program's by start date and named by their labels (cyc-seattle/platform#457): the
+ * program, then the term's name unless it has none or holds all of the program's offerings, then the session where
+ * the program has more than one offering in that term, such as "J Pod · Spring" or "Guppies Sailing · Week 3". Two
+ * that would still share a label add the day they start. Programs come in the catalog's sort order, then A to Z.
  */
 export function numberedOfferings(offerings: ReportOffering[]): { program: string; offerings: NumberedOffering[] }[] {
   const sorted = byStart(offerings);
+  const terms = new Map(sorted.flatMap((o) => (o.term_id ? [[o.term_id, o.term ?? null] as const] : [])));
+  const names = offeringNames(
+    0,
+    sorted.map((o) => ({
+      id: o.key,
+      product_id: o.program,
+      program: o.program,
+      session: o.session,
+      term_id: o.term_id ?? null,
+    })),
+    [...terms].map(([id, name]) => ({ id, name })),
+  );
   return programsOf(sorted).map((program) => {
     const own = sorted.filter((o) => o.program === program);
-    const unique = (name: (o: ReportOffering) => string | null) => {
-      const names = own.map(name);
-      return names.every((n) => n !== null) && new Set(names).size === names.length;
+    const labelOf = (o: ReportOffering) => names.get(o.key)?.label ?? program;
+    const labels = own.map(labelOf);
+    const shared = (label: string) => labels.filter((l) => l === label).length > 1;
+    return {
+      program,
+      offerings: own.map((o) => {
+        const label = shared(labelOf(o)) ? `${labelOf(o)} · ${formatShort(o.starts_on)}` : labelOf(o);
+        const rest = label.startsWith(`${program} · `) ? label.slice(program.length + 3) : "";
+        return { ...o, own: rest || o.session || program, label };
+      }),
     };
-    const nameOf = unique((o) => o.session)
-      ? (o: ReportOffering) => o.session
-      : unique(ownPart)
-        ? (o: ReportOffering) => ownPart(o)!
-        : unique((o) => o.starts_on)
-          ? (o: ReportOffering) => formatShort(o.starts_on)
-          : (o: ReportOffering) => ownPart(o) ?? `${o.session} ${formatShort(o.starts_on)}`;
-    return { program, offerings: own.map((o) => ({ ...o, own: nameOf(o), label: `${program} ${nameOf(o)}` })) };
   });
 }
 
-/** A term's offerings, by program, each program's in the order they start. A null term holds the offerings in none. */
+/**
+ * A term's offerings, by program, each program's in the order they start. `term` is the term's name, or null for the
+ * term that covers the whole year, which also holds any offering in no term.
+ */
 export interface TermGroup {
+  key: string;
   term: string | null;
   programs: { program: string; offerings: NumberedOffering[] }[];
 }
 
 /**
- * Offerings by term, in the order the terms start, with the offerings in no term last, then by program, in the
- * catalog's order, then by start date. Each keeps its name with its program, such as Guppies Week 3.
+ * Offerings by term, the term that covers the whole year first, then in the order their offerings start, then by
+ * program, in the catalog's order, then by start date. A term is told by its key, since the whole year's has no name.
  */
 export function byTermAndProgram(offerings: ReportOffering[]): TermGroup[] {
   const sorted = byStart(numberedOfferings(offerings).flatMap((g) => g.offerings));
-  const terms = [...new Set(sorted.map((o) => o.term ?? null))].sort((a, b) => Number(a === null) - Number(b === null));
-  return terms.map((term) => {
-    const own = sorted.filter((o) => (o.term ?? null) === term);
+  const yearTerm = sorted.find((o) => o.term_id && !o.term)?.term_id ?? "";
+  // An offering in no term is shown with the whole year's, so no group says "No term".
+  const keyOf = (o: ReportOffering) => (o.term_id && o.term ? o.term_id : yearTerm);
+  const keys = [...new Set(sorted.map(keyOf))].sort((a, b) => Number(a !== yearTerm) - Number(b !== yearTerm));
+  return keys.map((key) => {
+    const own = sorted.filter((o) => keyOf(o) === key);
     return {
-      term,
+      key,
+      term: key === yearTerm ? null : (own[0]!.term ?? null),
       programs: programsOf(own).map((program) => ({
         program,
         offerings: own.filter((o) => o.program === program),

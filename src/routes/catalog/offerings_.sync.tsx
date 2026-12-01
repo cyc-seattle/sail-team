@@ -55,6 +55,7 @@ function Loaded({ missing }: { missing: string[] }) {
       now: new Date().toISOString(),
       camps,
       made: new Map<string, string>(),
+      madeTerms: new Map<string, string>(),
       yearPlanIds: data.state === "ready" ? data.yearPlanIds : [],
     };
     for (const row of applyOrder(rows)) {

@@ -11,7 +11,9 @@ function offeringsSearch(search: Record<string, unknown>): { year?: number; grou
   const year = Number(search["year"]);
   return {
     ...(Number.isInteger(year) && year > 2000 && { year }),
-    ...((search["group"] === "program" || search["group"] === "session") && { group: search["group"] }),
+    ...((search["group"] === "program" || search["group"] === "session" || search["group"] === "term") && {
+      group: search["group"],
+    }),
   };
 }
 
@@ -32,6 +34,7 @@ function OfferingsPage() {
             offerings={catalog.offerings}
             products={catalog.products}
             sessions={data.sessions}
+            terms={data.terms ?? []}
             camps={data.camps}
             clubspot={clubspot}
             registrations={registrations}

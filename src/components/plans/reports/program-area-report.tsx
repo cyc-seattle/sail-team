@@ -28,6 +28,9 @@ import { WarningsSection } from "./warnings-section";
 import { PlanCalendar } from "./plan-calendar";
 import { StatementTable } from "./statement-table";
 
+/** How a report heads the term that covers the whole year, which has no name. */
+export const WHOLE_YEAR = "Whole year";
+
 const pinned = "sticky left-0 z-10 bg-background";
 const count = (n: number) => n.toLocaleString("en-US");
 const none = <span className="text-muted-foreground">—</span>;
@@ -184,7 +187,7 @@ function GroupedTable({
   footer?: ReactNode;
 }) {
   const terms = byTermAndProgram(offerings);
-  const showTerms = terms.some((t) => t.term !== null);
+  const showTerms = terms.length > 1 || terms.some((t) => t.term !== null);
   const subtotals = (own: ReportOffering[]) => (sums ? sums(own) : <TableCell colSpan={head.length} />);
   return (
     <Table aria-label={label}>
@@ -202,11 +205,11 @@ function GroupedTable({
         </TableRow>
       </TableHeader>
       <TableBody>
-        {terms.map(({ term, programs: own }) => (
-          <Fragment key={term ?? ""}>
+        {terms.map(({ key, term, programs: own }) => (
+          <Fragment key={key}>
             {showTerms && (
               <TableRow highlight={false} className="font-semibold">
-                <TableCell className={cn(pinned, "pt-4")}>{term ?? "No term"}</TableCell>
+                <TableCell className={cn(pinned, "pt-4")}>{term ?? WHOLE_YEAR}</TableCell>
                 {subtotals(own.flatMap((p) => p.offerings))}
               </TableRow>
             )}

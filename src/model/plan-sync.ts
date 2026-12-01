@@ -1,10 +1,18 @@
-import type { CatalogDifference, ScheduleDay, SyncOffering, SyncSession } from "@cyc-seattle/platform/planning";
+import {
+  termName,
+  type CatalogDifference,
+  type ScheduleDay,
+  type SyncOffering,
+  type SyncSession,
+  type SyncTerm,
+  type TermRef,
+} from "@cyc-seattle/platform/planning";
 import { formatCents } from "./money.ts";
 
 // The plan-to-catalog sync's review (cyc-seattle/platform#395): what the frozen plan in force lacks in the catalog,
-// as rows a Catalog Writer ticks and applies: the plan's sessions first, then its offerings, grouped by program area,
-// then Clubspot camp, then offering. It makes the catalog sessions and offerings the plan has none of yet, and
-// writes each one's id back to the plan (cyc-seattle/platform#430).
+// as rows a Catalog Writer ticks and applies: the plan's terms first, then its sessions, then its offerings, grouped by
+// program area, then Clubspot camp, then offering. It makes the catalog terms, sessions and offerings the plan has none
+// of yet, and writes each one's id back to the plan (cyc-seattle/platform#430, #457).
 
 type Planned = { plan_session_ids: string[]; name: string; starts_on: string; ends_on: string };
 
@@ -13,6 +21,18 @@ type Planned = { plan_session_ids: string[]; name: string; starts_on: string; en
  * offerings it can't make are listed, but can't be ticked.
  */
 export type SyncRow =
+  | {
+      kind: "make-term";
+      id: string;
+      plan_term_id: string;
+      year: number;
+      name: string | null;
+      starts_on: string;
+      ends_on: string;
+    }
+  | { kind: "link-term"; id: string; plan_term_id: string; year: number; name: string | null; term_id: string }
+  | { kind: "term-field"; id: string; term_id: string; field: "starts_on" | "ends_on"; plan: string; catalog: string }
+  | { kind: "offering-term"; id: string; offering_id: string; plan: TermRef; catalog: string | null; names: TermNames }
   | ({ kind: "make-session"; id: string; key: string } & Planned)
   | ({ kind: "link-session"; id: string; session: SyncSession } & Planned)
   | {
@@ -32,6 +52,10 @@ export type SyncRow =
       session: { session_id: string } | { make: string };
       capacity: number | null;
       price_cents: number | null;
+      /** Its catalog term, or the plan term whose make makes it. */
+      term: TermRef | null;
+      /** That term's name, such as "2026 Fall". */
+      term_name: string | null;
       schedule: ScheduleDay[];
       adds: { date: string; start_time: string; end_time: string }[];
     }
@@ -90,7 +114,14 @@ export interface SyncAreaGroup {
   camps: SyncCampGroup[];
 }
 
+/** A term's name, such as "2026 Fall", by its catalog id or, for one the sync makes, its plan term's. */
+export type TermNames = Map<string, string>;
+
 export interface SyncNames {
+  /** The year's catalog terms, and the plan in force's terms, which name the terms the sync makes. */
+  terms?: SyncTerm[];
+  planTerms?: { id: string; name: string | null }[];
+  year?: number;
   products: { id: string; name: string; program_area_id: string | null }[];
   areas: { id: string; name: string }[];
   camps: { id: string; name: string }[];
@@ -111,6 +142,61 @@ export function offeringLabel(offering: Pick<SyncOffering, "name" | "product_id"
 }
 
 type Ready = Exclude<CatalogDifference, { refused: "draft" }>;
+
+/** Each term's name, such as "2026 Fall", by catalog id, and by plan term id for those the sync makes. */
+export function termNames(names: SyncNames): TermNames {
+  return new Map([
+    ...(names.terms ?? []).map((t) => [t.id, termName(t.year, t.name)] as const),
+    ...(names.year === undefined
+      ? []
+      : (names.planTerms ?? []).map((t) => [t.id, termName(names.year!, t.name)] as const)),
+  ]);
+}
+
+const refName = (ref: TermRef | null, names: TermNames) =>
+  ref === null ? null : (names.get("term_id" in ref ? ref.term_id : ref.make) ?? null);
+
+/** The plan's terms as rows, one group for each catalog term to make, link, or change, which apply first. */
+export function termGroups(difference: Ready): SyncSessionGroup[] {
+  return (difference.terms ?? []).map((d) => {
+    const label = `${termName(d.planned.year, d.planned.name)}, ${dates(d.planned)}`;
+    const fields = (term: SyncTerm) =>
+      d.kind === "make"
+        ? []
+        : d.fields.map((f): SyncRow => ({
+            kind: "term-field",
+            id: `term:${term.id}:${f.field}`,
+            term_id: term.id,
+            ...f,
+          }));
+    switch (d.kind) {
+      case "make":
+        return {
+          key: `make:${d.planned.plan_term_id}`,
+          label,
+          rows: [{ kind: "make-term", id: `term:make:${d.planned.plan_term_id}`, ...d.planned }],
+        };
+      case "link":
+        return {
+          key: `link:${d.term.id}`,
+          label,
+          rows: [
+            {
+              kind: "link-term",
+              id: `term:link:${d.term.id}`,
+              plan_term_id: d.planned.plan_term_id,
+              year: d.planned.year,
+              name: d.planned.name,
+              term_id: d.term.id,
+            },
+            ...fields(d.term),
+          ],
+        };
+      case "change":
+        return { key: d.term.id, label, rows: fields(d.term) };
+    }
+  });
+}
 
 const dates = (p: { starts_on: string | null; ends_on: string | null }) =>
   p.starts_on === null ? "no dates" : `${day(p.starts_on)} to ${p.ends_on === null ? "?" : day(p.ends_on)}`;
@@ -165,6 +251,7 @@ interface OfferingRows {
 /** The difference's offerings as rows, by offering. */
 function rowsOf(difference: Ready, names: SyncNames): OfferingRows[] {
   const out: OfferingRows[] = [];
+  const terms = termNames(names);
   const catalog = (o: SyncOffering, rows: SyncRow[]) =>
     out.push({
       key: o.id,
@@ -213,6 +300,8 @@ function rowsOf(difference: Ready, names: SyncNames): OfferingRows[] {
         session: m.session,
         capacity: m.capacity,
         price_cents: m.price_cents,
+        term: m.term ?? null,
+        term_name: refName(m.term ?? null, terms),
         schedule: m.schedule,
         adds: m.adds.map(({ date, start_time, end_time }) => ({ date, start_time, end_time })),
       },
@@ -225,6 +314,9 @@ function rowsOf(difference: Ready, names: SyncNames): OfferingRows[] {
   for (const d of difference.offerings) {
     const id = d.offering.id;
     catalog(d.offering, [
+      ...(d.term
+        ? [{ kind: "offering-term", id: `${id}:term`, offering_id: id, ...d.term, names: terms } as SyncRow]
+        : []),
       ...d.fields.map((f): SyncRow => ({ kind: "field", id: `${id}:${f.field}`, offering_id: id, ...f })),
       ...(d.schedule ? [{ kind: "schedule", id: `${id}:schedule`, offering_id: id, ...d.schedule } as SyncRow] : []),
       ...d.adds.map((a): SyncRow => ({
@@ -293,9 +385,11 @@ export function ticked(rows: SyncRow[]): Set<string> {
   );
 }
 
-/** The order rows apply in: sessions first, so the offerings made in them find them. */
-export const applyOrder = (rows: SyncRow[]) =>
-  [...rows].sort((a, b) => Number(!a.kind.includes("session")) - Number(!b.kind.includes("session")));
+const TERM_KINDS: SyncRow["kind"][] = ["make-term", "link-term", "term-field"];
+const rank = (row: SyncRow) => (TERM_KINDS.includes(row.kind) ? 0 : row.kind.includes("session") ? 1 : 2);
+
+/** The order rows apply in: terms, then sessions, so the offerings made in them find them. */
+export const applyOrder = (rows: SyncRow[]) => [...rows].sort((a, b) => rank(a) - rank(b));
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -367,6 +461,20 @@ const offeringNumbers = (capacity: number | null, price: number | null) =>
 /** What a row does, in words: what it does, and what to. */
 export function describeRow(row: SyncRow): { action: string; what: string } {
   switch (row.kind) {
+    case "make-term":
+      return { action: "Add", what: "New term" };
+    case "link-term":
+      return { action: "Link", what: "The catalog already has this term. Link the plan to it." };
+    case "term-field":
+      return {
+        action: "Change",
+        what: `${FIELD_NAMES[row.field]}: ${value(row.field, row.catalog)} to ${value(row.field, row.plan)}`,
+      };
+    case "offering-term":
+      return {
+        action: "Change",
+        what: `Term: ${(row.catalog && row.names.get(row.catalog)) ?? "none"} to ${refName(row.plan, row.names) ?? "a new term"}`,
+      };
     case "make-session":
       return { action: "Add", what: `New session for ${plural(row.plan_session_ids.length, "Program Plan")}` };
     case "link-session":
@@ -389,7 +497,8 @@ export function describeRow(row: SyncRow): { action: string; what: string } {
         .filter(Boolean)
         .join(", ");
       const activities = row.adds.length > 0 ? `, with ${plural(row.adds.length, "activity", "activities")}` : "";
-      return { action: "Add", what: `New offering${more ? `: ${more}` : ""}${activities}` };
+      const term = row.term_name ? ` in ${row.term_name}` : "";
+      return { action: "Add", what: `New offering${term}${more ? `: ${more}` : ""}${activities}` };
     }
     case "link-offering":
       return { action: "Link", what: "The catalog already has this offering. Link the plan to it." };

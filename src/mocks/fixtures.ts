@@ -94,6 +94,7 @@ export const plannerPermissions: Permissions = {
   offering_schedule: write(),
   activities: write(),
   sessions: write(),
+  terms: write(),
   registrations: read("full"),
   clubspot_camps: read("full"),
   clubspot_sessions: read("full"),

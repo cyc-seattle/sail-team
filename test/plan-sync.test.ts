@@ -6,6 +6,7 @@ import {
   scheduleText,
   sessionGroups,
   syncGroups,
+  termGroups,
   ticked,
   type SyncNames,
   type SyncRow,
@@ -41,13 +42,15 @@ const names: SyncNames = {
   camps: [{ id: "summer-camp", name: "2027 Summer Sailing Camps" }],
   planSessions: [{ id: "plan-week-9", name: "Week 9", starts_on: "2027-08-16" }],
   planOfferings: [{ id: "p9", product_id: "guppies", plan_session_id: "plan-week-9" }],
+  terms: [],
   sessions: [],
 };
 
-const empty = { fields: [], schedule: null, adds: [], changes: [], archives: [], skipped: [] };
+const empty = { fields: [], term: null, schedule: null, adds: [], changes: [], archives: [], skipped: [] };
 
 describe("the sync's review", () => {
   const difference = {
+    terms: [],
     sessions: [],
     makes: [],
     blocked: [],
@@ -116,6 +119,7 @@ describe("the sync's new sessions and offerings", () => {
     ends_on: "2027-08-20",
   };
   const difference = {
+    terms: [],
     sessions: [
       { kind: "make" as const, planned: week9 },
       {
@@ -142,6 +146,7 @@ describe("the sync's new sessions and offerings", () => {
         session: { make: week9.key },
         capacity: 12,
         price_cents: 39_500,
+        term: null,
         schedule: [1, 2, 3, 4, 5].map((weekday) => ({ weekday, start_time: "09:00:00", end_time: "15:00:00" })),
         adds: [],
         skipped: [],
@@ -173,6 +178,85 @@ describe("the sync's new sessions and offerings", () => {
       { kind: "make-session", id: "s" },
     ] as SyncRow[];
     expect(applyOrder(rows).map((r) => r.id)).toEqual(["s", "o"]);
+  });
+});
+
+// Terms come first (cyc-seattle/platform#457).
+describe("the sync's terms", () => {
+  const fall = {
+    id: "fall",
+    year: 2027,
+    name: "Fall",
+    starts_on: "2027-09-01",
+    ends_on: "2027-11-22",
+    archived_at: null,
+  };
+  const planned = (plan_term_id: string, name: string | null) => ({
+    plan_term_id,
+    year: 2027,
+    name,
+    starts_on: "2027-09-01",
+    ends_on: "2027-11-30",
+  });
+  const difference = {
+    terms: [
+      {
+        kind: "make" as const,
+        planned: { ...planned("plan-year", null), starts_on: "2027-01-01", ends_on: "2027-12-31" },
+      },
+      {
+        kind: "link" as const,
+        planned: planned("plan-fall", "Fall"),
+        term: fall,
+        fields: [{ field: "ends_on" as const, plan: "2027-11-30", catalog: "2027-11-22" }],
+      },
+    ],
+    sessions: [],
+    makes: [],
+    blocked: [],
+    offerings: [
+      {
+        ...empty,
+        offering: offering("week-2", { term_id: "summer" }),
+        plan_offering_id: "p2",
+        term: { plan: { term_id: "fall" }, catalog: "summer" },
+      },
+    ],
+    archives: [],
+  };
+  const withTerms: SyncNames = {
+    ...names,
+    year: 2027,
+    terms: [fall, { ...fall, id: "summer", name: "Summer" }],
+    planTerms: [{ id: "plan-year", name: null }],
+  };
+
+  it("names each term with its year, and shows a link's date changes beside it", () => {
+    const groups = termGroups(difference);
+    expect(groups.map((g) => [g.label, g.rows.map((r) => describeRow(r))])).toEqual([
+      ["2027, Fri, Jan 1 to Fri, Dec 31", [{ action: "Add", what: "New term" }]],
+      [
+        "2027 Fall, Wed, Sep 1 to Tue, Nov 30",
+        [
+          { action: "Link", what: "The catalog already has this term. Link the plan to it." },
+          { action: "Change", what: "Last day: Mon, Nov 22 to Tue, Nov 30" },
+        ],
+      ],
+    ]);
+  });
+
+  it("shows an offering whose term changes", () => {
+    const [area] = syncGroups(difference, withTerms);
+    const rows = area!.camps[0]!.offerings[0]!.rows;
+    expect(rows.map(describeRow)).toEqual([{ action: "Change", what: "Term: 2027 Summer to 2027 Fall" }]);
+  });
+
+  it("applies terms first, then sessions, so what's made in them finds them", () => {
+    const rows = [
+      ...syncGroups(difference, withTerms)[0]!.camps[0]!.offerings[0]!.rows,
+      ...termGroups(difference)[1]!.rows,
+    ];
+    expect(applyOrder(rows).map((r) => r.kind)).toEqual(["link-term", "term-field", "offering-term"]);
   });
 });
 

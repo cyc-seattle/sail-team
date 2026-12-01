@@ -15,23 +15,29 @@ import {
   sortCamps,
   registrationTotal,
   type CatalogSession,
+  type CatalogTerm,
   type ClubspotCamp,
   type Registrations,
 } from "@/model/sessions";
 import { WarningsMark } from "./warnings-mark";
 
-export type GroupBy = "camp" | "program" | "session";
+export type GroupBy = "camp" | "program" | "session" | "term";
 
 const groupings: { value: GroupBy; label: string }[] = [
   { value: "camp", label: "Camp" },
   { value: "program", label: "Program" },
   { value: "session", label: "Session" },
+  { value: "term", label: "Term" },
 ];
+
+/** How a term reads where its year is already shown: its name, or "Whole year" for the one with none. */
+const termLabel = (term: CatalogTerm | null) => (term === null ? "No term" : (term.name ?? "Whole year"));
 
 interface OfferingRow {
   offering: CatalogOffering;
   program: string;
   session: CatalogSession | null;
+  term: CatalogTerm | null;
   camp: ClubspotCamp | null;
   comparison: Comparison;
 }
@@ -45,6 +51,11 @@ function groupOf(row: OfferingRow, by: GroupBy, camps: ClubspotCamp[]): { key: s
   if (by === "program") {
     return { key: row.offering.product_id, label: row.program, order: row.program };
   }
+  if (by === "term") {
+    const t = row.term;
+    // The whole year's first, then by the day each starts.
+    return { key: t?.id ?? "", label: termLabel(t), order: t === null ? "~" : `${t.name ? "1" : "0"}|${t.starts_on}` };
+  }
   if (by === "session") {
     const s = row.session;
     const label = [s?.name ?? "No session", row.camp?.name].filter(Boolean).join(" · ");
@@ -54,8 +65,9 @@ function groupOf(row: OfferingRow, by: GroupBy, camps: ClubspotCamp[]): { key: s
   return { key: row.camp?.id ?? "", label: row.camp?.name ?? "No camp yet", order: String(rank + 1).padStart(4, "0") };
 }
 
-/** The year an offering runs in: its session's. One in no session runs in every year. */
-const yearOf = (row: OfferingRow) => (row.session ? Number(row.session.starts_on.slice(0, 4)) : null);
+/** The year an offering runs in: its term's, else its session's. One in neither runs in every year. */
+const yearOf = (row: OfferingRow) =>
+  row.term ? row.term.year : row.session ? Number(row.session.starts_on.slice(0, 4)) : null;
 
 /**
  * Every offering in a year, one to a row, grouped by camp, program or session, each group with its registrations
@@ -67,6 +79,7 @@ export function OfferingsTable({
   offerings,
   products,
   sessions,
+  terms = [],
   camps,
   clubspot,
   registrations,
@@ -80,6 +93,8 @@ export function OfferingsTable({
   offerings: CatalogOffering[];
   products: CatalogProduct[];
   sessions: CatalogSession[];
+  /** The catalog's terms, which name each offering's. */
+  terms?: CatalogTerm[];
   camps: ClubspotCamp[];
   /** What Clubspot has, to compare with, or none for someone who can't read it. */
   clubspot: ClubspotData | null;
@@ -107,6 +122,7 @@ export function OfferingsTable({
       offering,
       program: product?.programs[0]?.name ?? product?.name ?? "",
       session,
+      term: terms.find((t) => t.id === offering.term_id) ?? null,
       camp,
       // An archived offering has left the plan, and Clubspot, on purpose.
       comparison:
@@ -146,10 +162,15 @@ export function OfferingsTable({
     groups.set(g.key, group);
   }
   const ordered = [...groups.entries()].sort(([, a], [, b]) => byName.compare(a.order, b.order));
-  const show = { program: groupBy !== "program", session: groupBy !== "session", camp: groupBy !== "camp" };
-  // The columns up to and including Price, which the group row's label spans: the shown ones of Program, Session and
-  // Camp, Start, End, and Price.
-  const lead = Number(show.program) + Number(show.session) + Number(show.camp) + 3;
+  const show = {
+    program: groupBy !== "program",
+    session: groupBy !== "session",
+    term: groupBy !== "term",
+    camp: groupBy !== "camp",
+  };
+  // The columns up to and including Price, which the group row's label spans: the shown ones of Program, Session,
+  // Term and Camp, Start, End, and Price.
+  const lead = Number(show.program) + Number(show.session) + Number(show.term) + Number(show.camp) + 3;
   const counted = (r: OfferingRow) => ({
     registrations: registrations?.get(r.offering.id) ?? noRegistrations,
     capacity: r.offering.capacity,
@@ -179,6 +200,7 @@ export function OfferingsTable({
             <TableRow>
               {show.program && <TableHead>Program</TableHead>}
               {show.session && <TableHead>Session</TableHead>}
+              {show.term && <TableHead>Term</TableHead>}
               <TableHead>Start</TableHead>
               <TableHead>End</TableHead>
               {show.camp && <TableHead>Camp</TableHead>}
@@ -264,7 +286,7 @@ function OfferingLine({
   clubspot,
 }: {
   row: OfferingRow;
-  show: { program: boolean; session: boolean; camp: boolean };
+  show: { program: boolean; session: boolean; term: boolean; camp: boolean };
   registrations: Map<string, Registrations> | null;
   /** Whether the person reads Clubspot's camps, to link one. */
   clubspot: boolean;
@@ -274,6 +296,7 @@ function OfferingLine({
     <TableRow className={cn(offering.archived_at !== null && "text-muted-foreground")}>
       {show.program && <TableCell className="font-medium">{row.program}</TableCell>}
       {show.session && <TableCell>{session?.name ?? dash}</TableCell>}
+      {show.term && <TableCell>{row.term ? termLabel(row.term) : dash}</TableCell>}
       <TableCell className="whitespace-nowrap tabular-nums">{session ? formatDay(session.starts_on) : dash}</TableCell>
       <TableCell className="whitespace-nowrap tabular-nums">{session ? formatDay(session.ends_on) : dash}</TableCell>
       {show.camp && (

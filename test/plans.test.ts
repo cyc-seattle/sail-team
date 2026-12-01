@@ -125,7 +125,10 @@ describe("reading a Financial Plan's inputs from Directus", () => {
       days: 5,
       hours: 15,
     });
-    expect(offerings[ids.doublehanded]?.map((o) => o.session)).toEqual(["Spring", "Fall"]);
+    expect(offerings[ids.doublehanded]?.map((o) => [o.session, o.term])).toEqual([
+      ["Spring", "Spring"],
+      ["Fall", "Fall"],
+    ]);
   });
 
   it("reads each program's settings, with its staff level's name from the Operations Plan", async () => {

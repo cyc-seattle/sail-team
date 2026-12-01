@@ -5,6 +5,7 @@ import {
   type CatalogDifference,
   type SyncInput,
   type SyncOffering,
+  type TermRef,
 } from "@cyc-seattle/platform/planning";
 import { customEndpoint } from "@directus/sdk";
 import { queryOptions } from "@tanstack/react-query";
@@ -104,8 +105,26 @@ export const planSyncQuery = (year: number | undefined, today: string) =>
         "plan_offerings",
         "plan_id",
         plans.map((p) => p.id),
-        ["id", "plan_id", "offering_id", "product_id", "plan_session_id", "capacity", "price_cents"],
+        ["id", "plan_id", "offering_id", "product_id", "plan_session_id", "term_id", "capacity", "price_cents"],
       );
+      // Terms come first (cyc-seattle/platform#457): the plan in force's, and the catalog's for the year.
+      const [planTerms, terms] = await Promise.all([
+        readIn<NonNullable<SyncInput["planTerms"]>[number]>("plan_terms", "plan_id", inForce, [
+          "id",
+          "name",
+          "starts_on",
+          "ends_on",
+          "term_id",
+        ]),
+        readAll<NonNullable<SyncInput["terms"]>[number]>("terms", { year: { _eq: chosen } }, [
+          "id",
+          "year",
+          "name",
+          "starts_on",
+          "ends_on",
+          "archived_at",
+        ]),
+      ]);
       const planSessions = await readIn<SyncInput["planSessions"][number]>("plan_sessions", "plan_id", inForce, [
         "id",
         "name",
@@ -124,6 +143,7 @@ export const planSyncQuery = (year: number | undefined, today: string) =>
         "price_cents",
         "archived_at",
         "confirmed_count",
+        "term_id",
       ];
       const CATALOG_SESSION_FIELDS = ["id", "name", "starts_on", "ends_on", "clubspot_camp_id", "archived_at"];
       // The catalog sessions the plan links to, and those it could link to by name.
@@ -181,6 +201,8 @@ export const planSyncQuery = (year: number | undefined, today: string) =>
       const own = planOfferings.filter((o) => inForce.includes(o.plan_id));
       const difference = catalogDifference({
         financialPlan: plan,
+        planTerms,
+        terms,
         planSessions,
         planOfferings: own,
         planActivities,
@@ -198,6 +220,9 @@ export const planSyncQuery = (year: number | undefined, today: string) =>
         plan,
         difference,
         names: {
+          year: chosen,
+          terms,
+          planTerms,
           products,
           areas,
           camps,
@@ -219,8 +244,10 @@ interface PlannedRow {
   copied_from_id: string | null;
 }
 
-/** What one apply shares between its rows: the sessions it made, and each make's camp. */
+/** What one apply shares between its rows: the terms and sessions it made, and each session make's camp. */
 export interface ApplyContext {
+  /** The catalog term each term make made, by its plan term's id. */
+  madeTerms?: Map<string, string>;
   /** When it's applied, which stamps what it archives. */
   now: string;
   /** The camp each session make goes in, by its key; none for "No camp yet". */
@@ -256,10 +283,51 @@ async function writeBack(
   await write("PATCH", `/items/${collection}`, { keys, data: { [field]: actual } });
 }
 
+/** Writes a catalog term's id to the term with its name in each of the year's Financial Plans (cyc-seattle/platform#457). */
+async function writeBackTerm(name: string | null, term: string, yearPlanIds: string[]) {
+  const rows = await readIn<{ id: string; name: string | null; term_id: string | null }>(
+    "plan_terms",
+    "plan_id",
+    yearPlanIds,
+    ["id", "name", "term_id"],
+  );
+  const keys = rows.filter((r) => (r.name || null) === name && r.term_id !== term).map((r) => r.id);
+  if (keys.length > 0) await write("PATCH", "/items/plan_terms", { keys, data: { term_id: term } });
+}
+
+/** A made offering's catalog term: its own, or the one a term make in this apply made. */
+function termOf(ref: TermRef | null, context: ApplyContext): string | null {
+  if (ref === null) return null;
+  if ("term_id" in ref) return ref.term_id;
+  const made = context.madeTerms?.get(ref.make);
+  if (made === undefined) throw new Error("Add its term first.");
+  return made;
+}
+
 /** Applies one row to the catalog, as the signed-in person, in `applyOrder`. */
 export async function applyRow(row: SyncRow, context: ApplyContext): Promise<void> {
   const { now } = context;
   switch (row.kind) {
+    case "make-term": {
+      const made = (await write("POST", "/items/terms", {
+        year: row.year,
+        name: row.name,
+        starts_on: row.starts_on,
+        ends_on: row.ends_on,
+      })) as { id: string };
+      (context.madeTerms ??= new Map()).set(row.plan_term_id, made.id);
+      await writeBackTerm(row.name, made.id, context.yearPlanIds);
+      return;
+    }
+    case "link-term":
+      await writeBackTerm(row.name, row.term_id, context.yearPlanIds);
+      return;
+    case "term-field":
+      await write("PATCH", `/items/terms/${row.term_id}`, { [row.field]: row.plan });
+      return;
+    case "offering-term":
+      await write("PATCH", `/items/offerings/${row.offering_id}`, { term_id: termOf(row.plan, context) });
+      return;
     case "make-session": {
       const made = (await write("POST", "/items/sessions", {
         name: row.name,
@@ -283,6 +351,7 @@ export async function applyRow(row: SyncRow, context: ApplyContext): Promise<voi
       const offering = (await write("POST", "/items/offerings", {
         product_id: row.product_id,
         session_id: sessionId,
+        term_id: termOf(row.term, context),
         capacity: row.capacity,
         price_cents: row.price_cents,
       })) as { id: string };

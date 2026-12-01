@@ -244,7 +244,8 @@ export interface Results {
 export interface BonusResult {
   bonus_owner_id: string;
   role_name: string;
-  /** Null for its offerings in no term. */
+  /** Its term, null for its offerings in no term. A term that covers the whole year has an id and no name. */
+  term_id?: string | null;
   term_name: string | null;
   term_starts_on: string | null;
   /** Below zero when its products lose money, and then it pays nothing. */
