@@ -206,19 +206,24 @@ describe("reading a Financial Plan's inputs from Directus", () => {
     expect(operations?.closedDays.map((d) => d.date)).toEqual(["2027-07-05"]);
   });
 
-  it("reads each program area's blocks, with what each shares, and the names that say more than a date", async () => {
+  it("reads each program area's blocks, with what each activity is given, and the names that say more than a date", async () => {
     const { schedule } = await inputs(ids.budget);
     const dock = schedule[ids.summer]!.find((b) => b.date === "2027-06-21" && b.name === "Morning dock");
-    expect(dock?.parts).toEqual(["3 Instructors", "2 RIBs", "6 Sailqubes"]);
-    expect(dock?.activities.map((a) => [a.offering_id, a.setup_minutes, a.on_water_minutes])).toEqual([
-      [`${ids.summerBudget}:Guppies Week 1`, 30, 180],
-      [`${ids.summerBudget}:Sea Otters Week 1`, 30, 180],
+    expect(dock?.activities.map((a) => [a.offering_id, a.kind, a.on_water_minutes, a.parts])).toEqual([
+      [null, "setup", 0, ["3 Instructors"]],
+      [null, "practice", 180, ["2 RIBs"]],
+      [`${ids.summerBudget}:Guppies Week 1`, "practice", 180, ["2 Instructors", "6 Sailqubes"]],
+      [`${ids.summerBudget}:Sea Otters Week 1`, "practice", 180, ["1 Instructor"]],
+      [null, "clean_up", 0, ["3 Instructors"]],
     ]);
     // "J-Pod 2027-03-02" only repeats the program and the date.
-    expect(schedule[ids.doublehanded]?.[0]).toMatchObject({
-      name: null,
-      parts: ["2 Coaches", "2 RIBs", "3 420s", "3 sailor-owned 420s"],
-    });
+    expect(schedule[ids.doublehanded]?.[0]).toMatchObject({ name: null });
+    expect(schedule[ids.doublehanded]?.[0]?.activities[0]?.parts).toEqual([
+      "2 Coaches",
+      "2 RIBs",
+      "3 420s",
+      "3 sailor-owned 420s",
+    ]);
   });
 
   it("reads each program area's trips, and each offering's cost of goods and note", async () => {

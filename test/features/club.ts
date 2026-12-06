@@ -235,7 +235,7 @@ export class Club {
 
   /**
    * A practice of `offering` on each of `dates`, from `start` to `end`. Given a staff level's id, each is in a block of
-   * its own with one coach at that level; without one, it's in no block.
+   * its own and has one coach at that level; without one, it's in no block.
    */
   async practices(
     plan: string,
@@ -246,12 +246,10 @@ export class Club {
     coach: string | null = null,
   ): Promise<void> {
     for (const date of dates) {
-      let block: string | null = null;
-      if (coach) {
-        block = (await this.inPlan("plan_activity_blocks", plan, { date, name: `Practice ${date}` }))["id"] as string;
-        await this.inPlan("plan_block_staff", plan, { block_id: block, staff_level_id: coach, count: 1 });
-      }
-      await this.inPlan("plan_activities", plan, {
+      const block = coach
+        ? ((await this.inPlan("plan_activity_blocks", plan, { date, name: `Practice ${date}` }))["id"] as string)
+        : null;
+      const practice = await this.inPlan("plan_activities", plan, {
         offering_id: offering,
         date,
         start_time: start,
@@ -260,6 +258,13 @@ export class Club {
         uses_boats: false,
         block_id: block,
       });
+      if (coach) {
+        await this.inPlan("plan_activity_staff", plan, {
+          activity_id: practice["id"],
+          staff_level_id: coach,
+          count: 1,
+        });
+      }
     }
   }
 

@@ -207,7 +207,7 @@ Feature: Seeing the Financial Plans
       And I open its assumptions
       Then I see no way to change its notes or settings
 
-  Rule: A program area's calendar shows its offerings over the year, then a day's activity blocks at their times
+  Rule: A program area's calendar shows its offerings over the year, then a day's activities at their times, with their staff and boats
 
     Scenario: A day's practice with no coach yet
       Given I'm a planner who can read plans
@@ -218,8 +218,7 @@ Feature: Seeing the Financial Plans
       Then the calendar shows the offering's 10 sailors across both weeks
       When I choose Fri, Jul 16 on the calendar
       Then the page stays where it was
-      When I open that day's practice
-      Then it has no staff, coach boats or boats yet
+      And that day's practice shows no staff or boats
 
   Rule: The planning engine's warnings are listed on each program area's report and marked where they apply
 

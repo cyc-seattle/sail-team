@@ -411,11 +411,12 @@ const plannedSession = (c: Copy, name: string, starts_on: string, ends_on: strin
 const activity = (
   c: Copy,
   name: string,
-  offeringId: string,
+  offeringId: string | null,
   on: string,
   start: string,
   end: string,
   block: string | null,
+  kind = "practice",
 ) =>
   c.add("plan_activities", name, {
     offering_id: offeringId,
@@ -424,40 +425,43 @@ const activity = (
     start_time: start,
     end_time: end,
     on_water_minutes: null,
-    setup_minutes: 30,
-    putaway_minutes: 30,
-    kind: "practice",
-    uses_boats: true,
+    kind,
+    uses_boats: kind === "practice",
     block_id: block,
   });
 
-/** A block on a date, with its staff at one level, its RIBs, and its boats: the club's, and any sailors bring. */
-function block(
+/** What an activity is given: its staff at one level, if any, and its boats: the club's, and any sailors bring. */
+function given(
   c: Copy,
   name: string,
-  on: string,
-  staff: [level: string, count: number],
-  ribs: number,
+  activityId: string,
+  staff: [level: string, count: number] | null,
   boats: [boat: { id: string; name: string }, count: number, owned?: number][],
-): string {
-  const b = c.add("plan_activity_blocks", name, { date: on, name });
-  c.add("plan_block_staff", `${name} staff`, {
-    block_id: b,
-    staff_level_id: levelId(staff[0]),
-    position_id: null,
-    count: staff[1],
-    pay: null,
-  });
-  for (const [boat, count, owned] of [[boatClasses.rib, ribs] as const, ...boats]) {
-    c.add("plan_block_boats", `${name} ${boat.name}`, {
-      block_id: b,
+) {
+  if (staff) {
+    c.add("plan_activity_staff", `${name} staff`, {
+      activity_id: activityId,
+      staff_level_id: levelId(staff[0]),
+      position_id: null,
+      count: staff[1],
+      pay: null,
+    });
+  }
+  for (const [boat, count, owned] of boats) {
+    c.add("plan_activity_boats", `${name} ${boat.name}`, {
+      activity_id: activityId,
       boat_class_id: boat.id,
       count,
       sailor_owned: owned ?? null,
     });
   }
-  return b;
 }
+
+/** A quarter of an hour after `time`. */
+const quarterAfter = (time: string) => {
+  const m = Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)) + 15;
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}:00`;
+};
 
 /**
  * Summer: seven camps in four blocks each weekday for nine weeks. Week 3 starts on a closed day, week 2 has an
@@ -573,10 +577,42 @@ function summer(plan: string, operations: string, instructors: number): Copy {
         }
         const staff: [string, number] =
           shared.name === "Morning dock" && week === 2 ? [shared.staff[0], shared.staff[1] - 1] : shared.staff;
-        const b = block(c, `${shared.name} ${on}`, on, staff, shared.ribs, shared.boats(week));
-        for (const camp of own) {
-          activity(c, `${camp.p.name} ${on}`, camp.id, on, "09:00:00", camp.end, b);
+        // The block's camps set up and clean up together, and share its RIBs; each has its own staff and boats.
+        const name = `${shared.name} ${on}`;
+        const b = c.add("plan_activity_blocks", name, { date: on, name });
+        const end = own
+          .map((camp) => camp.end)
+          .sort()
+          .at(-1)!;
+        given(
+          c,
+          `${name} setup`,
+          activity(c, `${name} setup`, null, on, "08:30:00", "09:00:00", b, "setup"),
+          staff,
+          [],
+        );
+        const ribs: [{ id: string; name: string }, number][] = [[boatClasses.rib, shared.ribs]];
+        if (own.length > 1) {
+          given(c, `${name} shared`, activity(c, `${name} shared`, null, on, "09:00:00", end, b), null, ribs);
         }
+        const boats = shared.boats(week);
+        own.forEach((camp, i) => {
+          const count = Math.floor(staff[1] / own.length) + (i < staff[1] % own.length ? 1 : 0);
+          given(
+            c,
+            `${camp.p.name} ${on}`,
+            activity(c, `${camp.p.name} ${on}`, camp.id, on, "09:00:00", camp.end, b),
+            [staff[0], count],
+            [...(own.length === 1 ? ribs : []), ...boats.filter((_, j) => j % own.length === i)],
+          );
+        });
+        given(
+          c,
+          `${name} clean up`,
+          activity(c, `${name} clean up`, null, on, end, quarterAfter(end), b, "clean_up"),
+          staff,
+          [],
+        );
       }
     }
   }
@@ -624,8 +660,20 @@ function doublehanded(plan: string, operations: string): Copy {
     for (let week = 0; week < weeks; week++) {
       const on = date(first, 7 * week);
       const last = session === "Fall" && week === weeks - 1;
-      const b = last ? null : block(c, `J-Pod ${on}`, on, ["Coach", 2], 2, [[boatClasses.c420, 3, 3]]);
-      activity(c, `J-Pod ${on}`, o, on, "16:00:00", "19:00:00", b);
+      const b = last ? null : c.add("plan_activity_blocks", `J-Pod ${on}`, { date: on, name: `J-Pod ${on}` });
+      const practice = activity(c, `J-Pod ${on}`, o, on, "16:00:00", "19:00:00", b);
+      if (!last) {
+        given(
+          c,
+          `J-Pod ${on}`,
+          practice,
+          ["Coach", 2],
+          [
+            [boatClasses.rib, 2],
+            [boatClasses.c420, 3, 3],
+          ],
+        );
+      }
     }
   }
   return c;
@@ -703,8 +751,8 @@ const rowTables = [
   "plan_trips",
   "plan_activities",
   "plan_activity_blocks",
-  "plan_block_staff",
-  "plan_block_boats",
+  "plan_activity_staff",
+  "plan_activity_boats",
   "plan_labor_lines",
   "plan_budget_lines",
   "plan_rates",
@@ -903,7 +951,7 @@ export const tables: Record<string, Row[]> = {
     const level = staffLevels.find((l) => l.id === r["staff_level_id"])!;
     return { ...r, staff_level_id: { ...level, role_id: staffRoles.find((x) => x.id === level.role_id)! } };
   }),
-  plan_block_staff: rowsOf(planIds, "plan_block_staff").map((r) => ({ ...r, staff_level_id: staffLevel(r) })),
+  plan_activity_staff: rowsOf(planIds, "plan_activity_staff").map((r) => ({ ...r, staff_level_id: staffLevel(r) })),
   // A program's own row, with the color a Catalog Writer gave Guppies; the rest take one from the palette.
   plan_offerings: rowsOf(planIds, "plan_offerings").map((r) => {
     const planned = catalogOfferings.get(r["offering_id"] as string)!;
@@ -927,7 +975,7 @@ export const tables: Record<string, Row[]> = {
     ...r,
     boat_class_id: catalog.boat_classes.find((b) => b.id === r["boat_class_id"])!,
   })),
-  plan_block_boats: rowsOf(planIds, "plan_block_boats").map((r) => ({
+  plan_activity_boats: rowsOf(planIds, "plan_activity_boats").map((r) => ({
     ...r,
     boat_class_id: catalog.boat_classes.find((b) => b.id === r["boat_class_id"])!,
   })),
