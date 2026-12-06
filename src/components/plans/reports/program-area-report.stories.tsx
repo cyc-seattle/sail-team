@@ -19,6 +19,7 @@ import {
   summerStatement,
   warnings,
 } from "./fixtures";
+import { withPlanEditing } from "../../../../.storybook/with-plan-editing";
 import { withRouter } from "../../../../.storybook/with-router";
 import { ProgramAreaReport } from "./program-area-report";
 
@@ -167,5 +168,25 @@ export const WholeYear: Story = {
     const rows = rowsOf(canvas.getByRole("table", { name: "Fees" }));
     const terms = rows.filter((r) => r[0] === "Summer" || r[0] === "2027").map((r) => r[0]);
     await expect(terms).toEqual(["2027", "Summer"]);
+  },
+};
+
+/** A Plan Writer's view of a draft: settings, fixed costs, staff time and offerings change in place until Apply. */
+export const Editing: Story = {
+  decorators: [withPlanEditing()],
+  args: {
+    ...Summer.args,
+    programs: summerPrograms.map((p) => ({ ...p, id: p.name, staff_level_id: "instructor" })),
+  },
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByText("Assumptions", { selector: "h2" }));
+    const sailors = canvas.getByRole("textbox", { name: "Guppies sailors per coach" });
+    await userEvent.clear(sailors);
+    await userEvent.type(sailors, "8{Enter}");
+    await expect(canvas.getByRole("region", { name: "Changes" })).toHaveTextContent("1 change to apply.");
+    // A Plan Writer reads the indirect cost rate, which only a Plan Admin sets.
+    await expect(canvas.queryByRole("textbox", { name: "Guppies indirect cost rate" })).toBeNull();
+    await userEvent.click(canvas.getByRole("button", { name: "Discard" }));
+    await expect(sailors).toHaveValue("10");
   },
 };

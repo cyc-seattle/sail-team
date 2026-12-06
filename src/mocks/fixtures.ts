@@ -76,7 +76,11 @@ const write = () => ({
 /** A planner who is also a parent on a team, so `mise run dev` shows both Planning and Teams. */
 export const plannerPermissions: Permissions = {
   ...teamPermissions,
-  plans: read("full"),
+  // A Plan Writer and Plan Admin, who changes a draft's Program Plans on their reports.
+  plans: write(),
+  plan_programs: write(),
+  plan_budget_lines: write(),
+  plan_labor_lines: write(),
   financial_plans: write(),
   assets: write(),
   boats: write(),
@@ -102,7 +106,7 @@ export const plannerPermissions: Permissions = {
   clubspot_session_classes: read("full"),
   clubspot_entry_caps: read("full"),
   clubspot_registration_entries: read("full"),
-  plan_offerings: read("full"),
+  plan_offerings: write(),
   plan_activities: read("full"),
   organization_cost_accounts: read("full"),
   qualifications: read("full"),

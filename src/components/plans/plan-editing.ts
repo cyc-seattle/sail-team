@@ -1,0 +1,30 @@
+import { createContext, useContext } from "react";
+import type { FieldRef, HeldEdits, HeldValue } from "@/model/held-edits";
+
+/**
+ * What a Program Plan's report may change, and the changes held until Apply. Without it, the report is read only.
+ */
+export interface PlanEditing {
+  edits: HeldEdits;
+  hold: (ref: FieldRef, was: HeldValue, value: HeldValue, error?: string) => void;
+  /** The Operations Plan's staff levels, to choose from. */
+  staffLevels: { id: string; name: string }[];
+  /** Which values the person may change. */
+  can: {
+    settings: boolean;
+    indirectCostRate: boolean;
+    fixedCosts: boolean;
+    staffTime: boolean;
+    offerings: boolean;
+  };
+  /** Saves the area's notes, or a program's by its row's id, as soon as they're written; absent when they can't be. */
+  saveAreaNotes?: ((notes: string[]) => Promise<void>) | undefined;
+  saveProgramNotes?: ((id: string, notes: string[]) => Promise<void>) | undefined;
+}
+
+const EditingContext = createContext<PlanEditing | null>(null);
+
+export const PlanEditingProvider = EditingContext.Provider;
+
+/** What may be changed on this report, or null when it's read only. */
+export const usePlanEditing = () => useContext(EditingContext);

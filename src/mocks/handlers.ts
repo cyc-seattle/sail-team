@@ -7,7 +7,7 @@ import { crewTables, photo } from "./crew";
 import { homeTables } from "./home";
 import { inventoryTables } from "./inventory";
 import { planSyncTables } from "./plan-sync";
-import { engine, tables } from "./plans";
+import { applyPlanRows, engine, tables } from "./plans";
 import { logins, rosterTables } from "./roster";
 
 export interface MockSession {
@@ -179,6 +179,12 @@ export function handlers(directusUrl: string, session: MockSession = { me: plann
         return HttpResponse.json({ data: counted(rows, groupBy.split(",")) });
       }
       return HttpResponse.json({ data: rows.map((r) => shape(r, query.get("fields"))) });
+    }),
+    // A Plan Writer's changes to one table's rows of a draft, applied together.
+    http.patch(`${directusUrl}/items/:table`, async ({ params, request }) => {
+      const rows = (await request.json()) as Row[];
+      const table = params["table"] as string;
+      return applyPlanRows(table, rows, anyTable(table)) ? HttpResponse.json({ data: rows }) : forbidden();
     }),
     http.patch(`${directusUrl}/items/:table/:id`, async ({ params, request }) => {
       const table = params["table"] as string;

@@ -93,11 +93,14 @@ export function totalOf(rows: OverviewRow[]): OverviewRow {
 
 /** A program's settings, which hold for every one of its offerings. */
 export interface ProgramSettings {
+  /** Its row in the plan, which a Plan Writer changes. */
+  id?: string;
   name: string;
   /** Its product's id, which the engine's warnings about it name. */
   program_id?: string;
   /** The staff level that leads it, such as an instructor or a coach. */
   staff_level: string | null;
+  staff_level_id?: string | null;
   sailors_per_coach: number | null;
   /** The share of its program fees it pays toward the shared costs, fixed for the year. */
   indirect_cost_rate?: number | null;

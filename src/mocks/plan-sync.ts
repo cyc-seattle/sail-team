@@ -99,7 +99,16 @@ catalogRows.push({
 const cutPlanned: Row = {
   id: "plan-offering-guppies-week-10",
   plan_id: ids.summerTwo,
-  offering_id: { id: cut.id, session_id: { name: cut.name }, product_id: { id: cut.product_id } },
+  // Its product as the other Guppies weeks read it, with its program, which the reports group it by.
+  offering_id: {
+    id: cut.id,
+    session_id: { name: cut.name },
+    product_id: (
+      tables["plan_offerings"]!.find((o) => ((o["offering_id"] as Row)["product_id"] as Row)["id"] === cut.product_id)![
+        "offering_id"
+      ] as Row
+    )["product_id"],
+  },
   starts_on: "2027-08-23",
   ends_on: "2027-08-27",
   capacity: 12,

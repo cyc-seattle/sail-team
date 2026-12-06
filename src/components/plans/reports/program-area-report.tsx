@@ -17,6 +17,9 @@ import {
 import { about, placeOf } from "@/model/warnings";
 import { cn } from "@/lib/utils";
 import { BudgetLines, StaffTimeTable } from "../assumptions";
+import { HeldNumber, HeldSelect } from "../held-field";
+import { usePlanEditing } from "../plan-editing";
+import { EditableNotes } from "./editable-notes";
 import { Money } from "../money";
 import { NoteInfo } from "../note-info";
 import { CollapsibleSection } from "./collapsible-section";
@@ -72,6 +75,46 @@ function Breakeven({ offering: o, warnings }: { offering: ReportOffering; warnin
   );
 }
 
+/** An offering's own value, as the plan sets it. */
+const offeringFields = {
+  capacity: { name: "max", kind: "count" },
+  target_enrollment: { name: "target", kind: "count" },
+  price_cents: { name: "fee", kind: "dollars" },
+} as const;
+
+/**
+ * An offering's max, target or fee: changed in place, held until Apply, when the report can change it. A max left
+ * blank takes the target.
+ */
+function OfferingNumber({
+  offering: o,
+  field,
+  children,
+}: {
+  offering: ReportOffering;
+  field: keyof typeof offeringFields;
+  children: ReactNode;
+}) {
+  const editing = usePlanEditing();
+  if (!editing?.can.offerings) {
+    return <TableCell className="text-right tabular-nums">{children}</TableCell>;
+  }
+  const { name, kind } = offeringFields[field];
+  const was =
+    field === "capacity" ? (o.max_set ? o.max : null) : field === "target_enrollment" ? o.estimated : o.fee_cents;
+  return (
+    <TableCell className="py-1 text-right">
+      <HeldNumber
+        refTo={{ table: "plan_offerings", id: o.key, field }}
+        was={was}
+        kind={kind}
+        optional={field === "capacity"}
+        label={`${o.program} ${o.session} ${name}`}
+      />
+    </TableCell>
+  );
+}
+
 /** A fee divided by days or hours, or nothing to show when the offering has none. */
 const per = (cents: number, by: number) => (by > 0 ? Math.round(cents / by) : null);
 const hoursOf = (n: number) => count(Math.round(n * 10) / 10);
@@ -95,6 +138,7 @@ function AreaAssumptions({
   fixedCosts: FixedCost[];
   staffTime: StaffTime[];
 }) {
+  const editing = usePlanEditing();
   return (
     <CollapsibleSection title="Assumptions">
       <div className="grid max-w-3xl gap-6">
@@ -102,7 +146,11 @@ function AreaAssumptions({
           <h3 id="area-notes" className="text-sm font-medium">
             {area}
           </h3>
-          <NotesList notes={notes} label={`${area} notes`} />
+          {editing?.saveAreaNotes ? (
+            <EditableNotes notes={notes} label={`${area} notes`} onSave={editing.saveAreaNotes} />
+          ) : (
+            <NotesList notes={notes} label={`${area} notes`} />
+          )}
         </section>
         {programs.map((p) => (
           <section key={p.name} aria-label={p.name} className="grid gap-2 border-t pt-4">
@@ -110,17 +158,16 @@ function AreaAssumptions({
               {p.name}
               <WarningMark warnings={programWarnings(warnings, p.program_id)} />
             </h3>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-              <dt className="text-muted-foreground">Staff level</dt>
-              <dd>{p.staff_level ?? none}</dd>
-              <dt className="text-muted-foreground">Sailors per coach</dt>
-              <dd className="tabular-nums">{p.sailors_per_coach ?? none}</dd>
-              <dt className="text-muted-foreground">Indirect cost rate</dt>
-              <dd className="tabular-nums">
-                {p.indirect_cost_rate == null ? none : formatShare(p.indirect_cost_rate)}
-              </dd>
-            </dl>
-            <NotesList notes={p.notes} label={`${p.name} notes`} />
+            <ProgramSettingsList program={p} />
+            {editing?.saveProgramNotes && p.id ? (
+              <EditableNotes
+                notes={p.notes}
+                label={`${p.name} notes`}
+                onSave={(next) => editing.saveProgramNotes!(p.id!, next)}
+              />
+            ) : (
+              <NotesList notes={p.notes} label={`${p.name} notes`} />
+            )}
           </section>
         ))}
         {fixedCosts.length > 0 && (
@@ -137,6 +184,61 @@ function AreaAssumptions({
         )}
       </div>
     </CollapsibleSection>
+  );
+}
+
+/** A program's settings, each changed in place, held until Apply, when the report can change it. */
+function ProgramSettingsList({ program: p }: { program: ProgramSettings }) {
+  const editing = usePlanEditing();
+  const row = (field: string) => ({ table: "plan_programs" as const, id: p.id!, field });
+  const settings = !!editing?.can.settings && !!p.id;
+  const rate = !!editing?.can.indirectCostRate && !!p.id;
+  return (
+    <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1 text-sm">
+      <dt className="text-muted-foreground">Staff level</dt>
+      <dd>
+        {settings ? (
+          <HeldSelect
+            refTo={row("staff_level_id")}
+            was={p.staff_level_id ?? null}
+            options={editing!.staffLevels}
+            label={`${p.name} staff level`}
+          />
+        ) : (
+          (p.staff_level ?? none)
+        )}
+      </dd>
+      <dt className="text-muted-foreground">Sailors per coach</dt>
+      <dd className="tabular-nums">
+        {settings ? (
+          <HeldNumber
+            refTo={row("sailors_per_coach")}
+            was={p.sailors_per_coach}
+            kind="decimal"
+            optional
+            label={`${p.name} sailors per coach`}
+          />
+        ) : (
+          (p.sailors_per_coach ?? none)
+        )}
+      </dd>
+      <dt className="text-muted-foreground">Indirect cost rate</dt>
+      <dd className="tabular-nums">
+        {rate ? (
+          <HeldNumber
+            refTo={row("indirect_cost_rate")}
+            was={p.indirect_cost_rate ?? null}
+            kind="percent"
+            optional
+            label={`${p.name} indirect cost rate`}
+          />
+        ) : p.indirect_cost_rate == null ? (
+          none
+        ) : (
+          formatShare(p.indirect_cost_rate)
+        )}
+      </dd>
+    </dl>
   );
 }
 
@@ -398,9 +500,13 @@ export function ProgramAreaReport({
           cells={(o) => (
             <>
               <Breakeven offering={o} warnings={warnings} />
-              <Num>{count(o.max)}</Num>
+              <OfferingNumber offering={o} field="capacity">
+                {count(o.max)}
+              </OfferingNumber>
               <Room offering={o} warnings={warnings} />
-              <Num>{count(o.estimated)}</Num>
+              <OfferingNumber offering={o} field="target_enrollment">
+                {count(o.estimated)}
+              </OfferingNumber>
               <Num>{count(o.estimated * o.days)}</Num>
               <Num>{hoursOf(o.estimated * o.hours)}</Num>
             </>
@@ -423,7 +529,9 @@ export function ProgramAreaReport({
           offerings={offerings}
           cells={(o) => (
             <>
-              <Amount cents={o.fee_cents} whole />
+              <OfferingNumber offering={o} field="price_cents">
+                <Money cents={o.fee_cents} whole />
+              </OfferingNumber>
               <Amount cents={per(o.fee_cents, o.days)} />
               <Amount cents={per(o.fee_cents, o.hours)} />
               <Num>{o.cogs_rate === null ? none : formatShare(o.cogs_rate)}</Num>

@@ -20,8 +20,10 @@ Feature: Seeing the Financial Plans
   report includes its coaches' wages, its RIBs, and its share of the shared costs, such as the office: each program's
   indirect cost rate times its own direct costs. A Plan Writer can rename any Financial Plan, change its note,
   duplicate one, and delete a draft here. A Plan Admin can also freeze a draft, make one active from a date,
-  and archive one, from its report or right in Planning's list. Everything else about a plan is changed through their AI. Every plan and number here is made up for
-  the run.
+  and archive one, from its report or right in Planning's list. In a draft, a Plan Writer also changes a program area's
+  assumptions on its report: its notes and its programs' notes save as they're written, and its programs' settings,
+  fixed costs, staff time, and its offerings' max, target and fee wait for Apply, which works out the numbers again. Everything else about a plan is changed
+  through their AI. Every plan and number here is made up for the run.
 
   Rule: Planning lists every Financial Plan in one table, under its year, newest first
 
@@ -146,6 +148,63 @@ Feature: Seeing the Financial Plans
       And I see the note "No more than 4 RIBs on the water"
       When I open the draft's Assumptions
       Then I see the coach's pay of $30.00 an hour
+
+  Rule: A Plan Writer changes a draft program area's assumptions on its report
+
+    Scenario: Notes save as they're written
+      Given I'm a Plan Writer
+      And a draft Financial Plan whose Youth Racing plan has one offering of 10 sailors at $1,000 each
+      And its program is led by a Lead coach, at 5 sailors per coach, with the note "Sail in pairs"
+      And I've signed in
+      When I open Youth Racing's report in the draft
+      And I open its assumptions
+      And I add the note "No sailing in lightning" to Youth Racing
+      And I change the program's note "Sail in pairs" to "Sail in threes"
+      And I reload the page
+      Then Youth Racing's notes show "No sailing in lightning"
+      And the program's notes show "Sail in threes"
+      When I delete the program's note "Sail in threes"
+      And I reload the page
+      Then the program has no notes
+
+    Scenario: A change to a fee waits for Apply, then the numbers are worked out again
+      Given I'm a Plan Writer
+      And a draft Financial Plan whose Youth Racing plan has one offering of 10 sailors at $1,000 each
+      And I've signed in
+      When I open Youth Racing's report in the draft
+      And I change the offering's fee to $1,200
+      Then its fee is marked changed, with 1 change to apply
+      And it shows $10,000 of revenue
+      When I apply the changes
+      Then nothing is marked changed
+      And it shows $12,000 of revenue, without my reloading the page
+
+    Scenario: Discarding a change
+      Given I'm a Plan Writer
+      And a draft Financial Plan whose Youth Racing plan has one offering of 10 sailors at $1,000 each
+      And its program is led by a Lead coach, at 5 sailors per coach, with the note "Sail in pairs"
+      And I've signed in
+      When I open Youth Racing's report in the draft
+      And I open its assumptions
+      And I change the program's sailors per coach to 4
+      And I discard the changes
+      Then its assumptions show 5 sailors per coach
+
+    Scenario: A frozen Financial Plan's assumptions can't be changed
+      Given I'm a Plan Writer
+      And a frozen Financial Plan whose Youth Racing offering took in $10,000, paid $3,000 of coaches' wages, and pays 50% of them toward the office
+      And I've signed in
+      When I open Youth Racing's report in that Financial Plan
+      And I open its assumptions
+      Then I see no way to change its notes or settings
+
+    Scenario: A planner who can only read plans can't change a draft's assumptions
+      Given I'm a planner who can read plans
+      And a draft Financial Plan whose Youth Racing plan has one offering of 10 sailors at $1,000 each
+      And I've signed in
+      When I open Youth Racing's report in the draft
+      And I open its assumptions
+      Then I see no way to change its notes or settings
 
   Rule: A program area's calendar shows its offerings over the year, then a day's activity blocks at their times
 

@@ -1,0 +1,201 @@
+import { useId, useState } from "react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+import { formatShare } from "@/model/assumptions";
+import { heldKey, parseNumber, type FieldRef, type Held, type HeldValue } from "@/model/held-edits";
+import { formatCents } from "@/model/money";
+import { usePlanEditing } from "./plan-editing";
+
+/** How a number is typed and shown. */
+export type NumberKind = "count" | "decimal" | "dollars" | "percent";
+
+const shown = (kind: NumberKind, v: HeldValue): string => {
+  if (v === null || v === undefined) return "";
+  if (typeof v !== "number") return String(v);
+  switch (kind) {
+    case "dollars":
+      return formatCents(v, true).replace("$", "");
+    case "percent":
+      return formatShare(v).replace("%", "");
+    default:
+      return v.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  }
+};
+
+/** A value as people read it, for "Was …". */
+const readable = (kind: NumberKind, v: HeldValue) =>
+  v === null
+    ? "none"
+    : kind === "dollars"
+      ? `$${shown(kind, v)}`
+      : kind === "percent"
+        ? `${shown(kind, v)}%`
+        : shown(kind, v);
+
+/** The typed text as a stored value: cents for dollars, a share for a percentage. */
+function stored(kind: NumberKind, text: string, optional: boolean): { value: HeldValue; error?: string } {
+  const parsed = parseNumber(text, { optional, whole: kind === "count" });
+  if (parsed.error) return { value: text, error: parsed.error };
+  if (parsed.value === null) return { value: null };
+  if (kind === "dollars") return { value: Math.round(parsed.value * 100) };
+  if (kind === "percent") {
+    // The share as platform keeps it, to four places.
+    return parsed.value > 100
+      ? { value: text, error: "Can't be over 100%" }
+      : { value: Math.round(parsed.value * 100) / 10_000 };
+  }
+  return { value: parsed.value };
+}
+
+/** A held change's look: tinted, with what it was on hover, or outlined with what's wrong. */
+function heldLook(held: Held | undefined, kind: NumberKind | null) {
+  return {
+    className: cn(held && "bg-changed! dark:bg-changed!"),
+    title: held && !held.error ? `Was ${kind ? readable(kind, held.was) : String(held.was ?? "none")}` : undefined,
+  };
+}
+
+function Problem({ id, held }: { id: string; held: Held | undefined }) {
+  return held?.error ? (
+    <span id={id} className="block text-xs font-medium whitespace-normal text-destructive">
+      {held.error}
+    </span>
+  ) : null;
+}
+
+/**
+ * A number held until Apply when it's changed: typed, then kept on Enter or leaving the field. Escape puts back what
+ * was there.
+ */
+export function HeldNumber({
+  refTo,
+  was,
+  kind,
+  label,
+  optional = false,
+  className,
+}: {
+  refTo: FieldRef;
+  was: number | null;
+  kind: NumberKind;
+  label: string;
+  /** Whether it may be left blank, for none. */
+  optional?: boolean;
+  className?: string;
+}) {
+  const editing = usePlanEditing()!;
+  const held = editing.edits[heldKey(refTo)];
+  const value = held ? held.value : was;
+  const [text, setText] = useState<string | null>(null);
+  const problemId = useId();
+  const commit = () => {
+    if (text === null) return;
+    const next = stored(kind, text, optional);
+    editing.hold(refTo, held?.was ?? was, next.value, next.error);
+    setText(null);
+  };
+  const look = heldLook(held, kind);
+  const unit = kind === "dollars" ? "$" : null;
+  return (
+    <span className={cn("inline-grid justify-items-end", className)}>
+      <span className="relative inline-flex items-center">
+        {unit && <span className="pointer-events-none absolute left-2 text-muted-foreground">{unit}</span>}
+        <Input
+          aria-label={label}
+          inputMode="decimal"
+          value={text ?? shown(kind, value)}
+          onFocus={(e) => {
+            setText(shown(kind, value));
+            e.currentTarget.select();
+          }}
+          onChange={(e) => setText(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.currentTarget.blur();
+            } else if (e.key === "Escape") {
+              setText(null);
+              e.currentTarget.blur();
+            }
+          }}
+          aria-invalid={held?.error ? true : undefined}
+          aria-describedby={held?.error ? problemId : undefined}
+          title={look.title}
+          className={cn(
+            "h-7 w-24 text-right tabular-nums",
+            unit && "pl-5",
+            kind === "percent" && "pr-6",
+            look.className,
+          )}
+        />
+        {kind === "percent" && <span className="pointer-events-none absolute right-2 text-muted-foreground">%</span>}
+      </span>
+      <Problem id={problemId} held={held} />
+    </span>
+  );
+}
+
+const NONE = "__none";
+
+/** A choice held until Apply, such as a program's staff level. */
+export function HeldSelect({
+  refTo,
+  was,
+  options,
+  label,
+}: {
+  refTo: FieldRef;
+  was: string | null;
+  options: { id: string; name: string }[];
+  label: string;
+}) {
+  const editing = usePlanEditing()!;
+  const held = editing.edits[heldKey(refTo)];
+  const value = (held ? held.value : was) as string | null;
+  const items = [{ value: NONE, label: "None" }, ...options.map((o) => ({ value: o.id, label: o.name }))];
+  const nameOf = (id: HeldValue) => options.find((o) => o.id === id)?.name ?? "none";
+  return (
+    <Select
+      items={items}
+      value={value ?? NONE}
+      onValueChange={(v) => editing.hold(refTo, held?.was ?? was, v === NONE || v === null ? null : String(v))}
+    >
+      <SelectTrigger
+        size="sm"
+        aria-label={label}
+        title={held ? `Was ${nameOf(held.was)}` : undefined}
+        className={cn("min-w-40", held && "bg-changed! dark:bg-changed!")}
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent alignItemWithTrigger={false} align="start">
+        {items.map((o) => (
+          <SelectItem key={o.value} value={o.value}>
+            {o.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** A yes or no held until Apply, such as whether a cost counts toward MTDC. */
+export function HeldCheck({ refTo, was, label }: { refTo: FieldRef; was: boolean; label: string }) {
+  const editing = usePlanEditing()!;
+  const held = editing.edits[heldKey(refTo)];
+  const checked = (held ? held.value : was) as boolean;
+  return (
+    <span
+      className={cn("inline-flex rounded-sm p-1", held && "bg-changed")}
+      title={held ? `Was ${held.was ? "checked" : "not checked"}` : undefined}
+    >
+      <Checkbox
+        checked={checked}
+        aria-label={label}
+        onCheckedChange={(next) => editing.hold(refTo, held?.was ?? was, next)}
+      />
+    </span>
+  );
+}

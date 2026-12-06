@@ -83,6 +83,8 @@ export type FixedCost = Pick<PlanBudgetLine, "name" | "amount_cents" | "note"> &
 export type StaffTime = Pick<PlanLaborLine, "name" | "hours" | "note"> &
   Keyed & {
     staff_level: string | null;
+    /** Its staff level's id, which a Plan Writer changes. */
+    staff_level_id?: string | null;
     account: Account;
     charged_to: string;
   };
