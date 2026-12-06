@@ -176,8 +176,7 @@ export function PlanCalendar({ areas, closedDays, day, onDayChange, warnings = [
   // An activity with no offering has no program to take a color from.
   const colorOf = (blockKey: string, offeringKey: string | null) =>
     (offeringKey === null ? undefined : colors.get(`${areaOf.get(blockKey)} ${offerings.get(offeringKey)?.program}`)) ??
-    // A grey white words keep 4.5:1 on, light or dark.
-    ({ "--program": "oklch(0.48 0.01 265)" } as CSSProperties);
+    ({ "--program": "var(--program-none)" } as CSSProperties);
 
   if (!today || weeks.length === 0) {
     return <p className="text-sm text-muted-foreground">No activities yet</p>;
@@ -391,9 +390,13 @@ function ActivityBox({
         >
           {label} {times}
         </PopoverTrigger>
-        <PopoverContent side="bottom" className="w-auto max-w-xs text-xs" aria-label={`${name}, ${times}`}>
-          <p className="font-medium">
-            {name} · {times}
+        <PopoverContent
+          side="bottom"
+          className="w-auto max-w-xs text-xs"
+          aria-label={`${program !== null && around ? `${name} · ${kindLabel(a.kind)}` : name}, ${times}`}
+        >
+          <p>
+            {label} · {times}
           </p>
           {a.parts.length > 0 ? (
             <ul>
