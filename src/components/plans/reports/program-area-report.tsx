@@ -260,7 +260,8 @@ const enrollmentHead: Column[] = [
   { name: "Sailor-days" },
   { name: "Sailor-hours" },
 ];
-const feeHead: Column[] = [{ name: "Fee" }, { name: "Per day" }, { name: "Per hour" }, { name: "COGS" }];
+// COGS applies only to merchandise, which the Operations Plan sells, so a program area shows none.
+const feeHead: Column[] = [{ name: "Fee" }, { name: "Per day" }, { name: "Per hour" }];
 const budgetHead: Column[] = [{ name: "Revenue" }, { name: "Expenses" }, { name: "Net" }];
 
 /**
@@ -534,7 +535,6 @@ export function ProgramAreaReport({
               </OfferingNumber>
               <Amount cents={per(o.fee_cents, o.days)} />
               <Amount cents={per(o.fee_cents, o.hours)} />
-              <Num>{o.cogs_rate === null ? none : formatShare(o.cogs_rate)}</Num>
             </>
           )}
         />

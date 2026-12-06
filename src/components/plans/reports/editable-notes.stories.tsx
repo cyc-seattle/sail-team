@@ -22,7 +22,7 @@ export const NoNotes: Story = { args: { notes: null } };
 export const AddNote: Story = {
   args: { notes: null },
   play: async ({ canvas }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "Add a note" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Add note" }));
     await userEvent.type(canvas.getByRole("textbox", { name: "New note" }), "Two RIBs on windy days{Enter}");
     await expect(canvas.getByRole("list", { name: "Summer notes" })).toHaveTextContent("Two RIBs on windy days");
     await expect(canvas.getByRole("status")).toHaveTextContent("Saved");

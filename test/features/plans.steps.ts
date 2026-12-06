@@ -696,7 +696,7 @@ When("I open its assumptions", async ({ page }) => {
 
 When("I add the note {string} to Youth Racing", async ({ page, club }, note: string) => {
   const area = (await assumptions(page)).getByRole("region", { name: club.area, exact: true });
-  await area.getByRole("button", { name: "Add a note" }).click();
+  await area.getByRole("button", { name: "Add note" }).click();
   await area.getByRole("textbox", { name: "New note" }).fill(note);
   await area.getByRole("textbox", { name: "New note" }).press("Enter");
   await saved(area);
@@ -780,7 +780,7 @@ Then("its assumptions show {int} sailors per coach", async ({ page }, sailors: n
 
 Then("I see no way to change its notes or settings", async ({ page }) => {
   const section = await assumptions(page);
-  await expect(section.getByRole("button", { name: "Add a note" })).toHaveCount(0);
+  await expect(section.getByRole("button", { name: "Add note" })).toHaveCount(0);
   await expect(section.getByRole("textbox")).toHaveCount(0);
   await expect(page.getByRole("table", { name: "Fees", exact: true }).getByRole("textbox")).toHaveCount(0);
 });

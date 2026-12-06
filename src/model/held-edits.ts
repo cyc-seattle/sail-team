@@ -87,14 +87,14 @@ export function parseNumber(
 }
 
 /**
- * A list of notes with the one at `index` changed to `text`, or added at the end when `index` is past the last. Blank
+ * A list of notes with the one at `index` changed to `text`, or a new one added at the top when `index` is -1. Blank
  * text drops it: one note, one line.
  */
 export function withNote(notes: string[], index: number, text: string): string[] {
   const line = text.replace(/\s+/g, " ").trim();
   const next = [...notes];
-  if (index >= next.length) {
-    return line ? [...next, line] : next;
+  if (index < 0) {
+    return line ? [line, ...next] : next;
   }
   if (line) {
     next[index] = line;

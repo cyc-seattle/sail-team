@@ -35,13 +35,13 @@ export function ApplyBar({
     <div
       role="region"
       aria-label="Changes"
-      className="sticky bottom-4 z-20 flex flex-wrap items-center gap-3 rounded-lg border bg-card px-4 py-3 text-sm shadow-md"
+      className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 flex md:bottom-4 flex-wrap items-center gap-3 rounded-lg border bg-card px-4 py-3 text-sm shadow-md"
     >
       {count > 0 ? (
         <>
           <span>
             {count === 1 ? "1 change to apply." : `${count} changes to apply.`}{" "}
-            <span className="text-muted-foreground">The numbers don't include them yet.</span>
+            <span className="text-muted-foreground">The numbers don't include {count === 1 ? "it" : "them"} yet.</span>
           </span>
           {errors > 0 && (
             <span className="font-medium text-destructive">
@@ -67,7 +67,7 @@ export function ApplyBar({
       ) : (
         <span role="status" className="inline-flex items-center gap-2">
           <Loader2Icon className="size-4 animate-spin" aria-hidden />
-          Applied. Working out the numbers again…
+          Applied. Recalculating…
         </span>
       )}
     </div>

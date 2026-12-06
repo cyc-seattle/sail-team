@@ -8,13 +8,30 @@ import { financialPlanQuery, type FinancialPlan } from "@/directus/financial-pla
 import { applyRows, saveNotes } from "@/directus/plan-edits";
 import type { PlanInputs } from "@/directus/plan-inputs";
 import { stuckAfterMs } from "@/model/financial-plans";
-import { batchesOf, countHeld, hold, heldErrors, withoutTable, type HeldEdits } from "@/model/held-edits";
+import {
+  batchesOf,
+  countHeld,
+  hold,
+  heldErrors,
+  withoutTable,
+  type HeldEdits,
+  type HeldTable,
+} from "@/model/held-edits";
 import { reportKey } from "@/model/reports";
 
-/** What went wrong with a request, in words. Directus says why in its first error. */
-const reasonOf = (e: unknown) =>
-  (e as { errors?: { message?: string }[] })?.errors?.[0]?.message ??
-  (e instanceof Error ? e.message : "It couldn't be applied.");
+/** What each table's rows are, as people call them. */
+const tableWords: Record<HeldTable, string> = {
+  plan_programs: "programs",
+  plan_budget_lines: "fixed costs",
+  plan_labor_lines: "staff time",
+  plan_offerings: "offerings",
+};
+
+/** What went wrong applying a table's changes, in words. Directus says why in its first error. */
+const reasonOf = (table: HeldTable, e: unknown) =>
+  `The changes to ${tableWords[table]} couldn't be applied. ${
+    (e as { errors?: { message?: string }[] })?.errors?.[0]?.message ?? (e instanceof Error ? e.message : "")
+  }`.trim();
 
 /**
  * The changes a Plan Writer holds on a draft program area's report, until Apply writes them and platform works out the
@@ -113,7 +130,7 @@ export function usePlanEdits(
       } catch (e) {
         await refreshInputs();
         setHeld({ report, edits: left });
-        setStatus({ kind: "failed", reason: reasonOf(e) });
+        setStatus({ kind: "failed", reason: reasonOf(table, e) });
         return;
       }
     }

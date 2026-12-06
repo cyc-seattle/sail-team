@@ -64,14 +64,14 @@ describe("parseNumber", () => {
 describe("withNote", () => {
   const notes = ["Sail in pairs", "Two RIBs"];
 
-  it("changes a note, and adds one at the end", () => {
+  it("changes a note, and adds one at the top", () => {
     expect(withNote(notes, 0, "Sail in threes")).toEqual(["Sail in threes", "Two RIBs"]);
-    expect(withNote(notes, 2, "No lightning")).toEqual([...notes, "No lightning"]);
+    expect(withNote(notes, -1, "No lightning")).toEqual(["No lightning", ...notes]);
   });
 
   it("drops a blank note, and keeps one note to one line", () => {
     expect(withNote(notes, 0, "  ")).toEqual(["Two RIBs"]);
-    expect(withNote(notes, 2, "")).toEqual(notes);
-    expect(withNote([], 0, "Two\nlines")).toEqual(["Two lines"]);
+    expect(withNote(notes, -1, "")).toEqual(notes);
+    expect(withNote([], -1, "Two\nlines")).toEqual(["Two lines"]);
   });
 });
