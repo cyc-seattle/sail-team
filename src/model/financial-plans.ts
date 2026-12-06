@@ -271,9 +271,10 @@ export const fromOlderEngine = (
 export const stuckAfterMs = 30_000;
 
 /**
- * How often to read a Financial Plan again, in milliseconds, or false not to. Platform works out a draft's numbers
- * about a second after each change, wherever it's made, so a draft is read again every few seconds, and one whose
- * numbers are missing sooner, until they arrive. A frozen one's numbers never change once they're in.
+ * How often to check when a Financial Plan's numbers were last worked out, in milliseconds, or false not to. Platform
+ * works out a draft's numbers about a second after each change, wherever it's made, so a draft is checked every few
+ * seconds, and one whose numbers are missing sooner, until they arrive. A frozen one's numbers never change once
+ * they're in.
  */
 export function refreshEvery(
   plan: { set: Pick<FinancialPlanSummary, "status">; results: Results | null } | null | undefined,
@@ -286,4 +287,16 @@ export function refreshEvery(
     return stuck ? 5_000 : 2_000;
   }
   return isFrozen(plan.set) ? false : 5_000;
+}
+
+/**
+ * Whether a Financial Plan's numbers, and so its inputs, have changed since they were read: when platform last worked
+ * them out differs from when the ones read were. A stamp read before them says nothing new.
+ */
+export function changedSince(
+  plan: { results: Pick<Results, "calculated_at"> | null },
+  readAt: number,
+  stamp: { value: string | null | undefined; readAt: number },
+): boolean {
+  return stamp.value !== undefined && stamp.readAt >= readAt && stamp.value !== (plan.results?.calculated_at ?? null);
 }

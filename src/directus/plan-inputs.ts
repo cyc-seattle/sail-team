@@ -26,7 +26,7 @@ import {
   type OperationsAssumptions,
   type StaffTime,
 } from "@/model/assumptions";
-import { isFrozen, type FinancialPlanSummary, type Plan } from "@/model/financial-plans";
+import { type FinancialPlanSummary, type Plan } from "@/model/financial-plans";
 import { engineRows } from "@/model/plan-data";
 import {
   reportKey,
@@ -295,8 +295,11 @@ type PlannedProduct = {
 const productFields = (path: string) =>
   ["id", "name", "programs.id", "programs.color", "programs.sort"].map((f) => `${path}.${f}`);
 
-/** A Financial Plan's inputs, read from the plans it holds, which never change once it's frozen. */
-export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id" | "status">, plans: Plan[]) =>
+/**
+ * A Financial Plan's inputs, read from the plans it holds. They're read again only when its numbers are, since platform
+ * works those out again after every change to them (`useFinancialPlan`).
+ */
+export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id">, plans: Plan[]) =>
   queryOptions({
     queryKey: ["plan-inputs", set.id, plans.map((p) => p.id).join(",")],
     queryFn: async (): Promise<PlanInputs> => {
@@ -560,6 +563,4 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id" | "status">
         capital: Object.fromEntries(capitalItems.map((c) => [c.id, { note: c.note, link: c.link }])),
       };
     },
-    // A draft's inputs change wherever its plans are changed, as its numbers do.
-    refetchInterval: (query) => (isFrozen(set) || query.state.status === "error" ? false : 5_000),
   });

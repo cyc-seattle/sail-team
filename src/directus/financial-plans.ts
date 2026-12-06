@@ -285,6 +285,26 @@ export const financialPlanQuery = (setId: string) =>
   });
 
 /**
+ * When platform last worked out a Financial Plan's numbers, or null while it has none. Platform works a draft's out
+ * again after every change to it, wherever it's made, so this changes whenever its inputs or numbers do, and reading
+ * it is one small request in place of every table behind them (cyc-seattle/platform#426).
+ */
+export const planStampQuery = (setId: string) =>
+  queryOptions({
+    queryKey: ["financial-plans", setId, "stamp"],
+    queryFn: async (): Promise<string | null> => {
+      const [row] = await appDirectus().client.request(
+        customEndpoint<{ calculated_at: string | null }[]>({
+          path: "/items/plan_results",
+          method: "GET",
+          params: { limit: 1, fields: ["calculated_at"], filter: { financial_plan_id: { _eq: setId } } },
+        }),
+      );
+      return row?.calculated_at ?? null;
+    },
+  });
+
+/**
  * Renames a Financial Plan, changes its note, archives it or brings it back, freezes a draft, or sets the day it's
  * active from. Platform refuses unfreezing, archiving the plan in force, and two plans for a year active from one day.
  */

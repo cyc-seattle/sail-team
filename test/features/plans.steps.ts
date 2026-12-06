@@ -343,6 +343,17 @@ Then("it shows $12,000 of revenue, without my reloading the page", async ({ page
   await expect(statementRow(page, /Total revenue/)).toContainText("$12,000");
 });
 
+// The fee is what the planner entered, read again with the numbers platform works out from it.
+Then("its offering's fee shows $1,200", async ({ page, club }) => {
+  await expect(
+    page
+      .getByRole("table", { name: "Fees", exact: true })
+      .getByRole("row", { name: `Beginner camp ${club.run} ${OFFERING}` })
+      .getByRole("cell")
+      .nth(1),
+  ).toHaveText("$1,200");
+});
+
 // A program area's settings, notes and offerings.
 Given(
   "its program is led by a Lead coach, at {int} sailors per coach, with the note {string}",
