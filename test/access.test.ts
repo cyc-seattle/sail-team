@@ -21,7 +21,7 @@ describe("canWrite", () => {
   });
 
   it("is false for a collection the user only reads, or before permissions load", () => {
-    expect(canWrite(plannerPermissions, "plans", "update")).toBe(false);
+    expect(canWrite(plannerPermissions, "accounts", "update")).toBe(false);
     expect(canWrite(undefined, "financial_plans", "create")).toBe(false);
   });
 });

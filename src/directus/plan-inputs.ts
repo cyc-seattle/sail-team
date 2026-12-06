@@ -65,7 +65,9 @@ type CostRow<T> = T & {
 type BudgetRow = CostRow<Pick<PlanBudgetLine, "id" | "name" | "amount_cents" | "note" | "in_mtdc">> & {
   account_id: { type: string };
 };
-type LaborRow = CostRow<Pick<PlanLaborLine, "id" | "name" | "hours" | "note">> & { staff_level_id: Named | null };
+type LaborRow = CostRow<Pick<PlanLaborLine, "id" | "name" | "hours" | "note">> & {
+  staff_level_id: (Named & { id: string }) | null;
+};
 
 /** A row's staff level, read through its link to the catalog. */
 type Named = { name: string };
@@ -367,12 +369,14 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id">, plans: Pl
         rowsOf<
           Omit<PlanProgram, "staff_level_id"> & {
             product_id: { id: string; name: string };
-            staff_level_id: Named | null;
+            staff_level_id: (Named & { id: string }) | null;
           }
         >("plan_programs", planIds, [
+          "id",
           "plan_id",
           "product_id.id",
           "product_id.name",
+          "staff_level_id.id",
           "staff_level_id.name",
           "sailors_per_coach",
           "indirect_cost_rate",
@@ -397,6 +401,7 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id">, plans: Pl
           "name",
           "cost_center_type",
           "cost_center_id",
+          "staff_level_id.id",
           "staff_level_id.name",
           "hours",
           "note",
@@ -463,6 +468,7 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id">, plans: Pl
         hours: l.hours,
         note: l.note,
         staff_level: l.staff_level_id?.name ?? null,
+        staff_level_id: l.staff_level_id?.id ?? null,
         account: { number: l.account_id.number, name: l.account_id.name },
         charged_to: chargedTo(l),
       }));
@@ -521,9 +527,11 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id">, plans: Pl
           byName(
             programs.map((p) => ({
               plan_id: p.plan_id,
+              id: p.id,
               name: p.product_id.name,
               program_id: p.product_id.id,
               staff_level: p.staff_level_id?.name ?? null,
+              staff_level_id: p.staff_level_id?.id ?? null,
               sailors_per_coach: p.sailors_per_coach,
               indirect_cost_rate: p.indirect_cost_rate ?? null,
               notes: p.notes,

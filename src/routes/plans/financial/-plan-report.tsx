@@ -1,7 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { ApplyBar } from "@/components/plans/apply-bar";
 import { FinancialPlanActions } from "@/components/plans/financial-plan-actions";
+import { PlanEditingProvider } from "@/components/plans/plan-editing";
 import { OlderNumbers } from "@/components/plans/older-numbers";
 import { NonProgramReport } from "@/components/plans/reports/non-program-report";
 import { OverviewReport } from "@/components/plans/reports/overview-report";
@@ -23,6 +25,7 @@ import {
 import { planInputsQuery, type PlanInputs } from "@/directus/plan-inputs";
 import { useSession } from "@/directus/use-session";
 import { useFinancialPlan } from "@/hooks/use-financial-plan";
+import { usePlanEdits } from "@/hooks/use-plan-edits";
 import { fromOlderEngine } from "@/model/financial-plans";
 import {
   capitalList,
@@ -62,6 +65,13 @@ function Loaded({ setId, report }: { setId: string; report: string }) {
 
 function Found({ data, stuck, report }: { data: FinancialPlan; stuck: boolean; report: string }) {
   const { data: inputs } = useQuery(planInputsQuery(data.set, data.plans));
+  const session = useSession();
+  const { editing, bar } = usePlanEdits(
+    data,
+    report,
+    inputs,
+    session.kind === "signed-in" ? session.permissions : undefined,
+  );
   const setId = data.set.id;
   const reports = reportsOf(data.plans);
   if (!reports.some((r) => r.key === report)) {
@@ -86,8 +96,11 @@ function Found({ data, stuck, report }: { data: FinancialPlan; stuck: boolean; r
           Loading…
         </p>
       ) : (
-        <Report plan={data} inputs={inputs} report={report} />
+        <PlanEditingProvider value={editing}>
+          <Report plan={data} inputs={inputs} report={report} />
+        </PlanEditingProvider>
       )}
+      <ApplyBar {...bar} />
     </ReportPage>
   );
 }
@@ -201,7 +214,7 @@ function Report({ plan, inputs, report }: { plan: FinancialPlan; inputs: PlanInp
   return (
     <AreaReport
       area={reportName(area)}
-      notes={inputs.notes[report] ?? null}
+      notes={area.notes ?? null}
       warnings={warnings}
       statement={statementOf(results.lines.filter((l) => l.plan === area.id))}
       total={areaTotal(results.pnl, area.program_area_id)}

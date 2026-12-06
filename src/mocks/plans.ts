@@ -949,3 +949,32 @@ export const tables: Record<string, Row[]> = {
   })),
   ...resultTables,
 };
+
+/**
+ * Changes to a draft's plan rows, as a Plan Writer applies them: kept, read back with their staff level expanded, and
+ * the draft's numbers worked out again, as platform's hook does.
+ */
+export function applyPlanRows(table: string, changes: Row[], shownRows: Row[] = tables[table] ?? []): boolean {
+  const sets = new Set<Row>();
+  for (const change of changes) {
+    // The engine's own row, unless the row is one only Sync from plan's made-up data has.
+    const own = rowsOf(planIds, table).find((r) => r["id"] === change["id"]);
+    const shown = shownRows.find((r) => r["id"] === change["id"]);
+    const set = plans.find((p) => p.id === shown?.["plan_id"])?.set;
+    if (!shown || set?.["status"] !== "draft") {
+      return false;
+    }
+    Object.assign(own ?? {}, change);
+    Object.assign(shown, change, "staff_level_id" in change && { staff_level_id: staffLevel(change) });
+    sets.add(set);
+  }
+  for (const set of sets) {
+    const worked = results(set, new Date().toISOString(), engine);
+    for (const [table, rows] of Object.entries(worked)) {
+      const all = tables[table]!;
+      const kept = all.filter((r) => r["financial_plan_id"] !== set["id"]);
+      all.splice(0, all.length, ...kept, ...rows);
+    }
+  }
+  return true;
+}

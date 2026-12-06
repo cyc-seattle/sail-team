@@ -18,6 +18,8 @@ import type { PlanWarning } from "@/model/reports";
 import { about } from "@/model/warnings";
 import { cn } from "@/lib/utils";
 import { AccountTable, type AccountTableGroup } from "./account-table";
+import { HeldCheck, HeldNumber, HeldSelect } from "./held-field";
+import { usePlanEditing } from "./plan-editing";
 import { Money } from "./money";
 import { NoteInfo } from "./note-info";
 import { WarningMark } from "./warning-mark";
@@ -427,9 +429,12 @@ function BudgetTable({
   level: 2 | 3;
   warnings: PlanWarning[];
 }) {
+  // A Program Plan's lines are changed in place on its report; an Operations Plan's, not yet (cyc-seattle/sail-team#119).
+  const editable = !!usePlanEditing()?.can.fixedCosts;
   if (lines.length === 0) {
     return null;
   }
+  const line = (c: FixedCost, field: string) => ({ table: "plan_budget_lines" as const, id: c.key, field });
   const groups: AccountTableGroup[] = byChargedTo(lines).map((g) => ({
     title: g.title,
     rows: byAccount(g.rows).map((c) => ({
@@ -438,7 +443,20 @@ function BudgetTable({
       name: c.name,
       note: c.note,
       warnings: about(warnings, c.key),
-      values: [money(c.amount_cents, true), ...(cost ? [inMtdc(c.in_mtdc)] : [])],
+      values: editable
+        ? [
+            <HeldNumber
+              key="amount"
+              refTo={line(c, "amount_cents")}
+              was={c.amount_cents}
+              kind="dollars"
+              label={`${c.name} amount`}
+            />,
+            ...(cost
+              ? [<HeldCheck key="mtdc" refTo={line(c, "in_mtdc")} was={c.in_mtdc} label={`${c.name} in MTDC`} />]
+              : []),
+          ]
+        : [money(c.amount_cents, true), ...(cost ? [inMtdc(c.in_mtdc)] : [])],
     })),
   }));
   return (
@@ -464,6 +482,9 @@ export function StaffTimeTable({
   warnings?: PlanWarning[];
 }) {
   const title = "Staff time outside programs";
+  const editing = usePlanEditing();
+  const editable = !!editing?.can.staffTime;
+  const line = (l: StaffTime, field: string) => ({ table: "plan_labor_lines" as const, id: l.key, field });
   return (
     <TableSection title={title} level={level}>
       <AccountTable
@@ -478,7 +499,25 @@ export function StaffTimeTable({
               name: l.name,
               note: l.note,
               warnings: about(warnings, l.key),
-              values: [l.staff_level ?? none, count(l.hours), l.charged_to],
+              values: editable
+                ? [
+                    <HeldSelect
+                      key="level"
+                      refTo={line(l, "staff_level_id")}
+                      was={l.staff_level_id ?? null}
+                      options={editing!.staffLevels}
+                      label={`${l.name} staff level`}
+                    />,
+                    <HeldNumber
+                      key="hours"
+                      refTo={line(l, "hours")}
+                      was={l.hours}
+                      kind="decimal"
+                      label={`${l.name} hours`}
+                    />,
+                    l.charged_to,
+                  ]
+                : [l.staff_level ?? none, count(l.hours), l.charged_to],
             })),
           },
         ]}

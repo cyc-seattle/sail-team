@@ -684,3 +684,114 @@ Then("I see no way to freeze it or make it active", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Freeze" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Make active" })).toHaveCount(0);
 });
+
+// Changing a draft program area's assumptions.
+/** The report's assumptions, opened if they're closed. */
+async function assumptions(page: Page) {
+  const section = page.locator("details", { has: page.locator("summary", { hasText: "Assumptions" }) });
+  if (!(await section.evaluate((d) => (d as HTMLDetailsElement).open))) {
+    await section.locator("summary").click();
+  }
+  return section;
+}
+
+/** The camp's program in the assumptions, named for its product. */
+const program = async (page: Page) => (await assumptions(page)).getByRole("region", { name: /Beginner camp/ });
+
+/** Waits for notes to be saved. */
+const saved = (place: ReturnType<Page["locator"]>) => expect(place.getByRole("status")).toHaveText("Saved");
+
+When("I open its assumptions", async ({ page }) => {
+  await assumptions(page);
+});
+
+When("I add the note {string} to Youth Racing", async ({ page, club }, note: string) => {
+  const area = (await assumptions(page)).getByRole("region", { name: club.area, exact: true });
+  await area.getByRole("button", { name: "Add note" }).click();
+  await area.getByRole("textbox", { name: "New note" }).fill(note);
+  await area.getByRole("textbox", { name: "New note" }).press("Enter");
+  await saved(area);
+});
+
+When("I change the program's note {string} to {string}", async ({ page }, note: string, next: string) => {
+  const own = await program(page);
+  await own.getByRole("button", { name: note }).click();
+  await own.getByRole("textbox", { name: "Note 1" }).fill(next);
+  await own.getByRole("textbox", { name: "Note 1" }).press("Enter");
+  await saved(own);
+});
+
+When("I reload the page", async ({ page }) => {
+  await page.reload();
+});
+
+Then("Youth Racing's notes show {string}", async ({ page, club }, note: string) => {
+  const area = (await assumptions(page)).getByRole("region", { name: club.area, exact: true });
+  await expect(area.getByRole("listitem")).toHaveText([note]);
+});
+
+Then("the program's notes show {string}", async ({ page }, note: string) => {
+  await expect((await program(page)).getByRole("listitem")).toHaveText([note]);
+});
+
+When("I delete the program's note {string}", async ({ page }, note: string) => {
+  const own = await program(page);
+  await own
+    .getByRole("listitem")
+    .filter({ hasText: note })
+    .getByRole("button", { name: /^Delete note/ })
+    .click();
+  await expect(own.getByRole("status")).toContainText("Note deleted.");
+});
+
+Then("the program has no notes", async ({ page }) => {
+  await expect(await program(page)).toContainText("No notes.");
+});
+
+/** The offering's fee, in the Fees table. */
+const feeField = (page: Page) =>
+  page.getByRole("table", { name: "Fees", exact: true }).getByRole("textbox", { name: /fee$/ });
+
+When("I change the offering's fee to $1,200", async ({ page }) => {
+  await feeField(page).fill("1200");
+  await feeField(page).press("Enter");
+});
+
+Then("its fee is marked changed, with 1 change to apply", async ({ page }) => {
+  await expect(feeField(page)).toHaveAttribute("title", "Was $1,000");
+  await expect(page.getByRole("region", { name: "Changes" })).toContainText("1 change to apply.");
+});
+
+Then("it shows $10,000 of revenue", async ({ page }) => {
+  await expect(statementRow(page, /Total revenue/)).toContainText("$10,000");
+});
+
+When("I apply the changes", async ({ page }) => {
+  await page.getByRole("region", { name: "Changes" }).getByRole("button", { name: "Apply" }).click();
+});
+
+Then("nothing is marked changed", async ({ page }) => {
+  await expect(page.getByRole("region", { name: "Changes" })).not.toContainText("to apply");
+  await expect(feeField(page)).not.toHaveAttribute("title");
+});
+
+When("I change the program's sailors per coach to {int}", async ({ page }, sailors: number) => {
+  const field = (await program(page)).getByRole("textbox", { name: /sailors per coach$/ });
+  await field.fill(String(sailors));
+  await field.press("Enter");
+});
+
+When("I discard the changes", async ({ page }) => {
+  await page.getByRole("region", { name: "Changes" }).getByRole("button", { name: "Discard" }).click();
+});
+
+Then("its assumptions show {int} sailors per coach", async ({ page }, sailors: number) => {
+  await expect((await program(page)).getByRole("textbox", { name: /sailors per coach$/ })).toHaveValue(String(sailors));
+});
+
+Then("I see no way to change its notes or settings", async ({ page }) => {
+  const section = await assumptions(page);
+  await expect(section.getByRole("button", { name: "Add note" })).toHaveCount(0);
+  await expect(section.getByRole("textbox")).toHaveCount(0);
+  await expect(page.getByRole("table", { name: "Fees", exact: true }).getByRole("textbox")).toHaveCount(0);
+});

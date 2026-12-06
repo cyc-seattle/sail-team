@@ -113,7 +113,11 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   and the Overview those about no area, with each area's count beside it. The count beside a plan's status on every
   report links there. Each report's header is where a
   Plan Writer renames it, changes its note, or duplicates it, and a Plan Admin freezes a draft or makes it active
-  from a date. A club plan's
+  from a date. On a draft's program area report, a Plan Writer changes its assumptions in place
+  (`src/hooks/use-plan-edits.ts`, `src/directus/plan-edits.ts`): its notes and its programs' notes save as they're
+  written, and its programs' settings, fixed costs, staff time, and its offerings' max, target and fee are held until
+  Apply, which writes each table's rows in one request and waits for platform's new numbers. Only a Plan Admin changes
+  a program's indirect cost rate (platform's `ADMIN_ONLY_FIELDS`). A club plan's
   old address, `/plans/club/<set>`, sends people to its
   Financial Plan.
 - `src/directus/inventory.ts` reads and writes Inventory: `assets`, each with its `boats` row when it's a sailboat or
