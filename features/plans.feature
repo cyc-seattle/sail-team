@@ -120,6 +120,7 @@ Feature: Seeing the Financial Plans
       When I open Youth Racing's report in the draft
       And a planner's AI raises the offering's price to $1,200
       Then it shows $12,000 of revenue, without my reloading the page
+      And its offering's fee shows $1,200
 
   Rule: A program area's report shows its programs' settings and notes, and each offering's enrollment and fees
 

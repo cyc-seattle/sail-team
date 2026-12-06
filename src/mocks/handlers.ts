@@ -293,6 +293,7 @@ export function handlers(directusUrl: string, session: MockSession = { me: plann
       }
       for (const row of tables["plan_results"]!.filter((r) => r["financial_plan_id"] === set["id"])) {
         row["platform_version"] = engine;
+        row["calculated_at"] = new Date().toISOString();
       }
       return HttpResponse.json({ written: true });
     }),

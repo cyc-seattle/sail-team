@@ -109,6 +109,7 @@ function Older({ plan }: { plan: FinancialPlan }) {
           ? async () => {
               await workOutAgain(plan.set.id);
               await queryClient.invalidateQueries({ queryKey: ["financial-plans"] });
+              await queryClient.invalidateQueries({ queryKey: ["plan-inputs", plan.set.id] });
             }
           : undefined
       }
@@ -256,7 +257,11 @@ function Actions({ plan }: { plan: FinancialPlan }) {
   const navigate = useNavigate();
   const permissions = session.kind === "signed-in" ? session.permissions : undefined;
   const { set } = plan;
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["financial-plans"] });
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["financial-plans"] }),
+      queryClient.invalidateQueries({ queryKey: ["plan-inputs", set.id] }),
+    ]);
   return (
     <FinancialPlanActions
       set={set}

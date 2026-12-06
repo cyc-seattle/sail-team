@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  changedSince,
   fromOlderEngine,
   inForce,
   platformRelease,
@@ -13,19 +14,45 @@ describe("refreshEvery", () => {
   const frozen = { status: "frozen" as const };
   const results = { calculated_at: null } as unknown as Results;
 
-  it("reads a draft again every few seconds, since its numbers change wherever its plans are changed", () => {
+  it("checks a draft every few seconds, since its numbers change wherever its plans are changed", () => {
     expect(refreshEvery({ set: draft, results }, false)).toBe(5_000);
   });
 
-  it("reads a plan whose numbers are missing again sooner, then less often once they've been missing a while", () => {
+  it("checks a plan whose numbers are missing sooner, then less often once they've been missing a while", () => {
     expect(refreshEvery({ set: draft, results: null }, false)).toBe(2_000);
     expect(refreshEvery({ set: frozen, results: null }, false)).toBe(2_000);
     expect(refreshEvery({ set: draft, results: null }, true)).toBe(5_000);
   });
 
-  it("stops reading a frozen plan once its numbers are in, and a plan that isn't there", () => {
+  it("stops checking a frozen plan once its numbers are in, and a plan that isn't there", () => {
     expect(refreshEvery({ set: frozen, results }, false)).toBe(false);
     expect(refreshEvery(null, false)).toBe(false);
+  });
+});
+
+describe("changedSince", () => {
+  const plan = { results: { calculated_at: "2026-12-06T10:00:00Z" } };
+
+  it("tells when platform has worked out a plan's numbers again since they were read", () => {
+    expect(changedSince(plan, 1_000, { value: "2026-12-06T10:05:00Z", readAt: 2_000 })).toBe(true);
+  });
+
+  it("tells when numbers have arrived, or been taken away by a rerun that failed", () => {
+    expect(changedSince({ results: null }, 1_000, { value: "2026-12-06T10:05:00Z", readAt: 2_000 })).toBe(true);
+    expect(changedSince(plan, 1_000, { value: null, readAt: 2_000 })).toBe(true);
+  });
+
+  it("goes quiet once the plan read again agrees with the stamp, so it never reads it again on its own", () => {
+    expect(changedSince(plan, 1_000, { value: "2026-12-06T10:00:00Z", readAt: 2_000 })).toBe(false);
+    expect(changedSince({ results: null }, 1_000, { value: null, readAt: 2_000 })).toBe(false);
+  });
+
+  it("ignores a stamp read before the plan, which the plan read since may already be newer than", () => {
+    expect(changedSince(plan, 3_000, { value: "2026-12-06T09:55:00Z", readAt: 2_000 })).toBe(false);
+  });
+
+  it("waits for the stamp's first reading", () => {
+    expect(changedSince(plan, 1_000, { value: undefined, readAt: 0 })).toBe(false);
   });
 });
 
