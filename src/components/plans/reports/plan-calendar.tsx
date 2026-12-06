@@ -176,7 +176,8 @@ export function PlanCalendar({ areas, closedDays, day, onDayChange, warnings = [
   // An activity with no offering has no program to take a color from.
   const colorOf = (blockKey: string, offeringKey: string | null) =>
     (offeringKey === null ? undefined : colors.get(`${areaOf.get(blockKey)} ${offerings.get(offeringKey)?.program}`)) ??
-    ({ "--program": "var(--muted-foreground)" } as CSSProperties);
+    // A grey white words keep 4.5:1 on, light or dark.
+    ({ "--program": "oklch(0.48 0.01 265)" } as CSSProperties);
 
   if (!today || weeks.length === 0) {
     return <p className="text-sm text-muted-foreground">No activities yet</p>;
