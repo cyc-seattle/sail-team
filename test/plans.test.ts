@@ -6,16 +6,7 @@ import { planInputsQuery, type PlanInputs } from "../src/directus/plan-inputs.ts
 import { handlers } from "../src/mocks/handlers.ts";
 import { ids } from "../src/mocks/plans.ts";
 import type { ListedPlan, PlanLine } from "../src/model/financial-plans.ts";
-import {
-  numberedOfferings,
-  overviewRows,
-  planWarnings,
-  sharedCostsOf,
-  statementOf,
-  storageOf,
-  totalOf,
-} from "../src/model/reports.ts";
-import { patternsOf } from "../src/model/schedule.ts";
+import { overviewRows, planWarnings, sharedCostsOf, statementOf, storageOf, totalOf } from "../src/model/reports.ts";
 
 vi.stubGlobal("window", { location: { hostname: "example.org" } });
 const server = setupServer(...handlers("https://directus.example.org"));
@@ -134,7 +125,12 @@ describe("reading a Financial Plan's inputs from Directus", () => {
   it("reads each program's settings, with its staff level's name from the Operations Plan", async () => {
     const { programs } = await inputs(ids.budget);
     expect(programs[ids.summer]).toContainEqual(
-      expect.objectContaining({ name: "Guppies", staff_level: "Instructor", sailors_per_coach: 10 }),
+      expect.objectContaining({
+        name: "Guppies",
+        staff_level: "Instructor",
+        sailors_per_coach: 10,
+        sailboats_per_coach_boat: 3,
+      }),
     );
     expect(programs[ids.summer]).toContainEqual(
       expect.objectContaining({ name: "420 Camp", staff_level: "Coach", sailors_per_coach: 8 }),
@@ -211,9 +207,8 @@ describe("reading a Financial Plan's inputs from Directus", () => {
   });
 
   it("reads each program area's blocks, with what each shares, and the names that say more than a date", async () => {
-    const { schedule, offerings } = await inputs(ids.budget);
-    const summer = schedule[ids.summer]!;
-    const dock = summer.find((b) => b.date === "2027-06-21" && b.name === "Morning dock");
+    const { schedule } = await inputs(ids.budget);
+    const dock = schedule[ids.summer]!.find((b) => b.date === "2027-06-21" && b.name === "Morning dock");
     expect(dock?.parts).toEqual(["3 Instructors", "2 RIBs", "6 Sailqubes"]);
     expect(dock?.activities.map((a) => [a.offering_id, a.setup_minutes, a.on_water_minutes])).toEqual([
       [`${ids.summerBudget}:Guppies Week 1`, 30, 180],
@@ -224,13 +219,6 @@ describe("reading a Financial Plan's inputs from Directus", () => {
       name: null,
       parts: ["2 Coaches", "2 RIBs", "3 420s", "3 sailor-owned 420s"],
     });
-    const numbered = new Map(
-      numberedOfferings(offerings[ids.summer]!).flatMap((g) => g.offerings.map((o) => [o.key, o])),
-    );
-    expect(patternsOf(summer, numbered).find((p) => p.title === "Morning dock")?.exceptions).toEqual([
-      "Jun 28 to Jul 2: 2 Instructors",
-      "Jul 12 to 16: 9 Sailqubes",
-    ]);
   });
 
   it("reads each program area's trips, and each offering's cost of goods and note", async () => {

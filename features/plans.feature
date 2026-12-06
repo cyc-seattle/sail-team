@@ -209,7 +209,7 @@ Feature: Seeing the Financial Plans
 
   Rule: A program area's calendar shows its offerings over the year, then a day's activity blocks at their times
 
-    Scenario: A day's practice that differs from the others
+    Scenario: A day's practice with no coach yet
       Given I'm a planner who can read plans
       And a draft Financial Plan whose Youth Racing plan has one offering of 10 sailors at $1,000 each
       And it practices each weekday morning for two weeks with a Lead coach, but the last day has no coach yet
@@ -219,7 +219,7 @@ Feature: Seeing the Financial Plans
       When I choose Fri, Jul 16 on the calendar
       Then the page stays where it was
       When I open that day's practice
-      Then it has no staff, coach boats or boats yet, where the other days have 1 Lead coach
+      Then it has no staff, coach boats or boats yet
 
   Rule: The planning engine's warnings are listed on each program area's report and marked where they apply
 

@@ -1,14 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { NumberedOffering } from "../src/model/reports.ts";
 import {
   blockName,
   counted,
   lanes,
   runsOf,
   weekDays,
-  patternsOf,
   scheduleOf,
-  weekdaysOf,
   weeksOf,
   type ScheduleBlock,
 } from "../src/model/schedule.ts";
@@ -30,31 +27,9 @@ const block = (date: string, parts: string[], ...activities: ReturnType<typeof a
   activities,
   parts,
 });
-const offering = (program: string, n: number, estimated: number, max: number): NumberedOffering => ({
-  key: `${program} ${n}`,
-  program,
-  session: `Week ${n}`,
-  starts_on: "2027-06-21",
-  ends_on: "2027-06-25",
-  fee_cents: 0,
-  estimated,
-  max,
-  days: 5,
-  hours: 10,
-  cogs_rate: null,
-  note: null,
-  own: `Week ${n}`,
-  label: `${program} Week ${n}`,
-});
-const offerings = new Map(
-  [offering("Guppies", 1, 6, 10), offering("Guppies", 2, 9, 10), offering("Sea Otters", 1, 10, 12)].map((o) => [
-    o.key,
-    o,
-  ]),
-);
-const usual = ["3 Instructors", "2 RIBs", "6 Sailqubes"];
+const shared = ["3 Instructors", "2 RIBs", "6 Sailqubes"];
 const week1 = ["2027-06-21", "2027-06-22", "2027-06-23"].map((d) =>
-  block(d, usual, activity(`g ${d}`, "Guppies 1", "09:00:00"), activity(`o ${d}`, "Sea Otters 1", "09:00:00")),
+  block(d, shared, activity(`g ${d}`, "Guppies 1", "09:00:00"), activity(`o ${d}`, "Sea Otters 1", "09:00:00")),
 );
 const week2 = [
   block("2027-06-28", ["2 Instructors", "2 RIBs", "6 Sailqubes"], activity("g2a", "Guppies 2", "09:00:00")),
@@ -154,63 +129,6 @@ describe("scheduleOf's parts", () => {
       },
     );
     expect(block?.parts).toEqual(["2 Coaches", "2 RIBs", "6 Optis", "1 chartered RIB", "2 chartered 420s"]);
-  });
-});
-
-describe("weekdaysOf", () => {
-  it("names the days of the week", () => {
-    expect(weekdaysOf(["2027-06-21", "2027-06-22", "2027-06-23", "2027-06-24", "2027-06-25"])).toBe("Weekdays");
-    expect(weekdaysOf(["2027-03-02", "2027-03-09"])).toBe("Tuesdays");
-    expect(weekdaysOf(["2027-03-03", "2027-03-01", "2027-03-05"])).toBe("Mondays, Wednesdays, and Fridays");
-  });
-});
-
-describe("patternsOf", () => {
-  it("writes repeating blocks once, with what most days share and the days that differ", () => {
-    const [dock] = patternsOf([...week1, ...week2], offerings);
-    expect(dock).toMatchObject({
-      title: "Morning dock",
-      weekdays: "Mondays, Tuesdays, and Wednesdays",
-      days: 6,
-      programs: [
-        { program: "Guppies", offerings: "Guppies Weeks 1–2", time: "9:00 AM–12:00 PM" },
-        { program: "Sea Otters", offerings: "Sea Otters Week 1", time: "9:00 AM–12:00 PM" },
-      ],
-      parts: usual,
-      exceptions: ["Jun 28 to 29: 2 Instructors", "Jun 30: no staff, coach boats or boats yet"],
-    });
-  });
-
-  it("names blocks with no name by their programs, apart from blocks with other programs", () => {
-    const alone = week2.map((b) => ({ ...b, name: null }));
-    expect(patternsOf([...week1, ...alone], offerings).map((p) => p.title)).toEqual(["Morning dock", "Guppies"]);
-  });
-
-  it("keeps blocks with no name and the same programs together, whatever their times", () => {
-    const weekend = [
-      block("2027-07-16", [], activity("fri", "Guppies 1", "16:00:00", "19:00:00")),
-      block("2027-07-17", [], activity("sat", "Guppies 1", "09:00:00")),
-      block("2027-07-18", [], activity("sun", "Guppies 1", "10:00:00")),
-    ].map((b) => ({ ...b, name: null }));
-    const patterns = patternsOf(weekend, offerings);
-    expect(patterns.map((p) => [p.title, p.weekdays, p.programs[0]?.time])).toEqual([
-      ["Guppies", "Fridays, Saturdays, and Sundays", null],
-    ]);
-  });
-
-  it("counts an activity in no block as a day that differs, among named blocks at the same times", () => {
-    const named = week2.slice(0, 2);
-    const alone = { ...week2[2]!, name: null };
-    const [guppies] = patternsOf([...named, alone], offerings);
-    expect(guppies?.title).toBe("Morning dock");
-    expect(guppies?.exceptions).toEqual(["Jun 30: no staff, coach boats or boats yet"]);
-  });
-
-  it("joins consecutive days that differ the same way", () => {
-    const days = ["2027-07-12", "2027-07-13", "2027-07-14", "2027-07-15", "2027-07-19"].map((d, i) =>
-      block(d, i < 2 ? ["11 Sailqubes"] : ["6 Sailqubes"], activity(`g ${d}`, "Guppies 1", "09:00:00")),
-    );
-    expect(patternsOf(days, offerings)[0]?.exceptions).toEqual(["Jul 12 to 13: 11 Sailqubes"]);
   });
 });
 

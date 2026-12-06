@@ -395,14 +395,13 @@ Then("the page stays where it was", async ({ page }) => {
   expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
 });
 
-When("I open that day's practice", async ({ page }) => {
-  await page.getByRole("button", { name: /different from the usual$/ }).click();
+When("I open that day's practice", async ({ page, club }) => {
+  await page.getByRole("button", { name: new RegExp(`^Beginner camp ${club.run}.*9:00 AM–12:00 PM`) }).click();
 });
 
-Then("it has no staff, coach boats or boats yet, where the other days have 1 Lead coach", async ({ page }) => {
+Then("it has no staff, coach boats or boats yet", async ({ page }) => {
   const block = page.getByRole("complementary", { name: "Activity block" });
   await expect(block).toContainText("No staff, coach boats or boats yet");
-  await expect(block).toContainText("Usually 1 Lead coach");
 });
 
 Then("its offering's enrollment shows a target of 10 sailors, and its fees a fee of $1,000", async ({ page, club }) => {

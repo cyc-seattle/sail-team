@@ -4,12 +4,10 @@ import { numberedOfferings, type NumberedOffering, type PlanWarning, type Report
 import { distinct, placeOf, warningCount, worstOf } from "@/model/warnings";
 import {
   dayOf,
-  differences,
   formatShortDay,
   lanes,
   longDay,
   monthOf,
-  patternsOf,
   runsOf,
   timeSpan,
   weekDays,
@@ -68,16 +66,8 @@ export function PlanCalendar({ areas, closedDays, day, onDayChange, warnings = [
 
   const offerings = new Map<string, NumberedOffering>();
   const colors = new Map<string, CSSProperties>();
-  // Each block that differs from its usual: how, and what's usual.
-  const differing = new Map<string, { how: string; usual: string[] }>();
   const rows = shown.flatMap((a): SpanRow[] => {
     const groups = numberedOfferings(a.offerings);
-    const numbered = new Map(groups.flatMap((g) => g.offerings.map((o) => [o.key, o])));
-    for (const p of patternsOf(a.blocks, numbered)) {
-      for (const b of a.blocks.filter((b) => p.differing.includes(b.key))) {
-        differing.set(b.key, { how: differences(b.parts, p.parts), usual: p.parts });
-      }
-    }
     return [
       { key: a.key, name: a.name, heading: true, spans: [] },
       ...groups.flatMap(({ program, offerings: own }) => {
@@ -236,7 +226,6 @@ export function PlanCalendar({ areas, closedDays, day, onDayChange, warnings = [
                 const framed = p.block.activities.length > 1;
                 const title = p.block.name ?? programs.join(" and ");
                 const header = framed ? 20 : 0;
-                const odd = differing.has(p.block.key);
                 const own = dayWarnings.filter((w) => p.block.activities.some((a) => a.key === w.subject));
                 return (
                   <button
@@ -289,15 +278,6 @@ export function PlanCalendar({ areas, closedDays, day, onDayChange, warnings = [
                         </span>
                       </>
                     )}
-                    {odd && (
-                      <>
-                        <span className="sr-only">, different from the usual</span>
-                        <span
-                          aria-hidden
-                          className="absolute -top-1 -right-1 size-2.5 rounded-full bg-warning ring-2 ring-background"
-                        />
-                      </>
-                    )}
                   </button>
                 );
               })}
@@ -306,18 +286,11 @@ export function PlanCalendar({ areas, closedDays, day, onDayChange, warnings = [
 
           <BlockDetails
             block={open?.block}
-            differs={open ? differing.get(open.block.key) : undefined}
             offering={(key) => offerings.get(key)}
             programOf={programOf}
             color={(key) => (open ? colorOf(open.block.key, key) : {})}
           />
         </div>
-        {differing.size > 0 && (
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <span aria-hidden className="inline-block size-2.5 rounded-full bg-warning" />A block that differs from its
-            usual staff, coach boats or boats
-          </p>
-        )}
       </section>
     </div>
   );
@@ -326,13 +299,11 @@ export function PlanCalendar({ areas, closedDays, day, onDayChange, warnings = [
 /** One activity block in full: its activities with their times and sailors, then its staff and boats, one to a line. */
 function BlockDetails({
   block,
-  differs,
   offering,
   programOf,
   color,
 }: {
   block: ScheduleBlock | undefined;
-  differs: { how: string; usual: string[] } | undefined;
   offering: (offeringKey: string) => NumberedOffering | undefined;
   programOf: (offeringKey: string) => string;
   color: (offeringKey: string) => CSSProperties;
@@ -403,14 +374,6 @@ function BlockDetails({
         </ul>
       ) : (
         <p className="border-t pt-3 text-muted-foreground">No staff, coach boats or boats yet</p>
-      )}
-      {differs && (
-        <p className="text-warning">
-          Different from the usual: {differs.how}.
-          {differs.usual.length > 0 && (
-            <span className="text-muted-foreground"> Usually {differs.usual.join(", ")}.</span>
-          )}
-        </p>
       )}
     </aside>
   );
