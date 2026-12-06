@@ -1,10 +1,17 @@
 import { programColor } from "@cyc-seattle/platform/planning";
-import { useState, type CSSProperties } from "react";
-import { numberedOfferings, type NumberedOffering, type PlanWarning, type ReportOffering } from "@/model/reports";
+import type { CSSProperties } from "react";
+import {
+  AROUND,
+  numberedOfferings,
+  type NumberedOffering,
+  type PlanWarning,
+  type ReportOffering,
+} from "@/model/reports";
 import { distinct, placeOf, warningCount, worstOf } from "@/model/warnings";
 import {
   dayOf,
   formatShortDay,
+  kindLabel,
   lanes,
   longDay,
   monthOf,
@@ -15,7 +22,9 @@ import {
   weekOf,
   weeksOf,
   type ScheduleBlock,
+  type ScheduledActivity,
 } from "@/model/schedule";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { SeverityIcon, WarningList } from "../warning-mark";
 import { SpanGrid, type SpanRow } from "./span-grid";
@@ -51,12 +60,57 @@ interface Placed {
   column: number;
 }
 
+/** Shorter than this, an activity's staff and boats don't fit in it, so they open from it instead. */
+const SHORT = 45;
+/** Room above a block for its name. */
+const NAMED = 18;
+const startOf = (a: ScheduledActivity) => minutes(a.start_time, 9 * 60);
+const endOf = (a: ScheduledActivity) => minutes(a.end_time, 12 * 60);
+
+/**
+ * Each of a block's activities' place across it, as fractions of its width: side by side with those it overlaps, and
+ * across the free columns beside it, so a setup before the camps spans them all. A column of only activities with no
+ * offering, such as the coach boats the camps share, is half as wide.
+ */
+function columnsOf(list: ScheduledActivity[]): Map<string, { left: number; width: number }> {
+  const overlap = (x: ScheduledActivity, y: ScheduledActivity) => startOf(x) < endOf(y) && startOf(y) < endOf(x);
+  const column = new Map<string, number>();
+  for (const a of [...list].sort((x, y) => startOf(x) - startOf(y))) {
+    let c = 0;
+    while (list.some((b) => column.get(b.key) === c && overlap(a, b))) {
+      c++;
+    }
+    column.set(a.key, c);
+  }
+  const columns = Math.max(1, ...[...column.values()].map((c) => c + 1));
+  const spans = new Map(
+    list.map((a) => {
+      const c = column.get(a.key)!;
+      let span = 1;
+      while (c + span < columns && !list.some((b) => column.get(b.key) === c + span && overlap(a, b))) {
+        span++;
+      }
+      return [a.key, { column: c, span }];
+    }),
+  );
+  const weights = Array.from({ length: columns }, (_, c) =>
+    list.every((a) => spans.get(a.key)!.column !== c || spans.get(a.key)!.span > 1 || a.offering_id === null) ? 0.5 : 1,
+  );
+  const total = weights.reduce((x, y) => x + y, 0);
+  const sum = (from: number, to: number) => weights.slice(from, to).reduce((x, y) => x + y, 0) / total;
+  return new Map(
+    list.map((a) => {
+      const { column: c, span } = spans.get(a.key)!;
+      return [a.key, { left: sum(0, c), width: sum(c, c + span) }];
+    }),
+  );
+}
+
 /**
  * Every program area's calendar together: each offering over its weeks, its programs in shades of its area's color, then
- * a chosen day's activity blocks at their times, each opening to its staff, coach boats and boats.
+ * a chosen day's activities at their times, in their blocks, each with its staff and boats.
  */
 export function PlanCalendar({ areas, closedDays, day, onDayChange, warnings = [] }: PlanCalendarProps) {
-  const [chosen, setChosen] = useState<string | null>(null);
   const shown = [...areas].sort((a, b) => a.name.localeCompare(b.name));
   const all = shown.flatMap((a) => a.blocks).sort((a, b) => a.date.localeCompare(b.date));
   const weeks = weeksOf(all);
@@ -119,8 +173,10 @@ export function PlanCalendar({ areas, closedDays, day, onDayChange, warnings = [
     ];
   });
   const areaOf = new Map(shown.flatMap((a) => a.blocks.map((b) => [b.key, a.key])));
-  const colorOf = (blockKey: string, offeringKey: string) =>
-    colors.get(`${areaOf.get(blockKey)} ${offerings.get(offeringKey)?.program}`) ?? {};
+  // An activity with no offering has no program to take a color from.
+  const colorOf = (blockKey: string, offeringKey: string | null) =>
+    (offeringKey === null ? undefined : colors.get(`${areaOf.get(blockKey)} ${offerings.get(offeringKey)?.program}`)) ??
+    ({ "--program": "var(--muted-foreground)" } as CSSProperties);
 
   if (!today || weeks.length === 0) {
     return <p className="text-sm text-muted-foreground">No activities yet</p>;
@@ -145,16 +201,15 @@ export function PlanCalendar({ areas, closedDays, day, onDayChange, warnings = [
     placed.push({ ...p, column });
   }
   const columns = Math.max(1, ...placed.map((p) => p.column + 1));
-  const first = Math.floor(Math.min(8 * 60, ...placed.map((p) => p.start)) / 60);
+  // An hour more when a block's name, above it, would be cut off.
+  const first = Math.floor(
+    Math.min(8 * 60, ...placed.map((p) => p.start - (p.block.activities.length > 1 ? 20 : 0))) / 60,
+  );
   const last = Math.ceil(Math.max(17 * 60, ...placed.map((p) => p.end)) / 60);
   const hours = Array.from({ length: last - first }, (_, i) => first + i);
   const top = (m: number) => ((m - first * 60) / 60) * HOUR;
-  const open = placed.find((p) => p.block.key === chosen);
   const programOf = (key: string) => offerings.get(key)?.program ?? key;
-  const choose = (d: string) => {
-    setChosen(null);
-    onDayChange(d);
-  };
+  const choose = (d: string) => onDayChange(d);
   const closed = closedOn(today);
 
   return (
@@ -180,7 +235,7 @@ export function PlanCalendar({ areas, closedDays, day, onDayChange, warnings = [
           chosen={weekOf(today)}
           onChoose={(w) => choose(all.find((b) => weekOf(b.date) === w)?.date ?? w)}
         />
-        <p className="text-sm text-muted-foreground">Target of max sailors. Choose a week for its days.</p>
+        <p className="text-sm text-muted-foreground">Target of max participants. Choose a week for its days.</p>
       </div>
 
       <section aria-labelledby="calendar-day" className="grid gap-3">
@@ -207,175 +262,174 @@ export function PlanCalendar({ areas, closedDays, day, onDayChange, warnings = [
         </div>
         {warningsOn(today).length > 0 && <WarningList warnings={warningsOn(today)} className="max-w-3xl text-sm" />}
 
-        <div className="grid items-start gap-4 lg:grid-cols-[1fr_20rem]">
-          <div className="relative rounded-lg border bg-card" style={{ height: hours.length * HOUR }}>
-            {hours.map((h, i) => (
-              <div key={h} className="absolute inset-x-0 border-t first:border-t-0" style={{ top: i * HOUR }}>
-                <span className="absolute top-1 left-2 text-xs text-muted-foreground">{hourName(h)}</span>
-              </div>
-            ))}
-            {placed.length === 0 && (
-              <p className="absolute inset-0 grid place-items-center text-sm text-muted-foreground">
-                No activities this day
-              </p>
-            )}
-            <div className="absolute inset-y-0 right-2 left-16">
-              {placed.map((p) => {
-                const programs = [...new Set(p.block.activities.map((a) => programOf(a.offering_id)))];
-                // A block of one activity is drawn as just that activity, without its own name.
-                const framed = p.block.activities.length > 1;
-                const title = p.block.name ?? programs.join(" and ");
-                const header = framed ? 20 : 0;
-                const own = dayWarnings.filter((w) => p.block.activities.some((a) => a.key === w.subject));
-                return (
-                  <button
-                    key={p.block.key}
-                    type="button"
-                    aria-pressed={p.block.key === chosen}
-                    onClick={() => setChosen(p.block.key)}
-                    className={cn(
-                      "absolute flex cursor-pointer flex-col rounded-md text-left text-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-pressed:ring-2 aria-pressed:ring-foreground",
-                      framed && "border bg-background p-1 shadow-xs hover:border-foreground/40",
-                    )}
-                    style={{
-                      top: top(p.start),
-                      height: top(p.end) - top(p.start),
-                      left: `calc(${(p.column / columns) * 100}% + 2px)`,
-                      width: `calc(${100 / columns}% - 4px)`,
-                    }}
-                  >
-                    {framed && <span className="truncate font-medium">{title}</span>}
-                    <span className="relative flex-1">
-                      {p.block.activities.map((a, i, own) => {
-                        const start = minutes(a.start_time, 9 * 60);
-                        return (
-                          <span
-                            key={a.key}
-                            style={{
-                              ...colorOf(p.block.key, a.offering_id),
-                              top: top(start) - top(p.start),
-                              height: top(minutes(a.end_time, 12 * 60)) - top(start) - header,
-                              left: `${(i / own.length) * 100}%`,
-                              width: framed ? `calc(${100 / own.length}% - 2px)` : "100%",
-                            }}
-                            className="absolute overflow-hidden rounded-sm bg-(--program) px-1 py-0.5 text-(--program-foreground)"
-                          >
-                            <span className="block truncate font-medium">
-                              {framed && <span className="sr-only">, </span>}
-                              {programOf(a.offering_id)}
-                            </span>{" "}
-                            <span className="block truncate">{offerings.get(a.offering_id)?.own}</span>{" "}
-                            <span className="block truncate">{timeSpan(a.start_time, a.end_time)}</span>
-                          </span>
-                        );
-                      })}
-                    </span>
-                    {own.length > 0 && (
-                      <>
-                        <span className="sr-only">, {warningCount(own)}</span>
-                        <span aria-hidden className="absolute -top-1.5 -left-1.5 rounded-full bg-background p-px">
-                          <SeverityIcon severity={worstOf(own)!} className="size-3" />
-                        </span>
-                      </>
-                    )}
-                  </button>
-                );
-              })}
+        <div className="relative rounded-lg border bg-card" style={{ height: hours.length * HOUR }}>
+          {hours.map((h, i) => (
+            <div key={h} className="absolute inset-x-0 border-t first:border-t-0" style={{ top: i * HOUR }}>
+              <span className="absolute top-1 left-2 text-xs text-muted-foreground">{hourName(h)}</span>
             </div>
+          ))}
+          {placed.length === 0 && (
+            <p className="absolute inset-0 grid place-items-center text-sm text-muted-foreground">
+              No activities this day
+            </p>
+          )}
+          <div className="absolute inset-y-0 right-2 left-16">
+            {placed.map((p) => {
+              const programs = [
+                ...new Set(
+                  p.block.activities.flatMap((a) => (a.offering_id === null ? [] : [programOf(a.offering_id)])),
+                ),
+              ];
+              // A block of one activity is drawn as just that activity, without its own name.
+              const framed = p.block.activities.length > 1;
+              const title = p.block.name ?? programs.join(" and ");
+              const own = dayWarnings.filter((w) => p.block.activities.some((a) => a.key === w.subject));
+              const at = columnsOf(p.block.activities);
+              const inset = framed ? 4 : 0;
+              return (
+                <div
+                  key={p.block.key}
+                  role="group"
+                  aria-label={framed ? title : undefined}
+                  className={cn("absolute text-xs", framed && "rounded-md border bg-background shadow-xs")}
+                  style={{
+                    top: top(p.start) - inset,
+                    height: top(p.end) - top(p.start) + 2 * inset,
+                    left: `calc(${(p.column / columns) * 100}% + 2px)`,
+                    width: `calc(${100 / columns}% - 4px)`,
+                  }}
+                >
+                  {framed && (
+                    <span
+                      aria-hidden
+                      className="absolute left-0 truncate font-medium"
+                      style={{ top: -NAMED, height: NAMED, maxWidth: "100%" }}
+                    >
+                      {title}
+                    </span>
+                  )}
+                  {p.block.activities.map((a) => {
+                    const { left, width } = at.get(a.key)!;
+                    return (
+                      <ActivityBox
+                        key={a.key}
+                        activity={a}
+                        offering={a.offering_id === null ? undefined : offerings.get(a.offering_id)}
+                        program={a.offering_id === null ? null : programOf(a.offering_id)}
+                        style={{
+                          ...colorOf(p.block.key, a.offering_id),
+                          top: top(startOf(a)) - top(p.start) + inset,
+                          height: Math.max(18, top(endOf(a)) - top(startOf(a)) - 2),
+                          left: `calc(${left * 100}% + ${inset}px)`,
+                          width: `calc(${width * 100}% - ${2 * inset + 2}px)`,
+                        }}
+                      />
+                    );
+                  })}
+                  {own.length > 0 && (
+                    <>
+                      <span className="sr-only">, {warningCount(own)}</span>
+                      <span aria-hidden className="absolute -top-1.5 -left-1.5 rounded-full bg-background p-px">
+                        <SeverityIcon severity={worstOf(own)!} className="size-3" />
+                      </span>
+                    </>
+                  )}
+                </div>
+              );
+            })}
           </div>
-
-          <BlockDetails
-            block={open?.block}
-            offering={(key) => offerings.get(key)}
-            programOf={programOf}
-            color={(key) => (open ? colorOf(open.block.key, key) : {})}
-          />
         </div>
       </section>
     </div>
   );
 }
 
-/** One activity block in full: its activities with their times and sailors, then its staff and boats, one to a line. */
-function BlockDetails({
-  block,
+/**
+ * One activity on the day: its program and session, or for one with no offering its kind, or Shared; its times, its
+ * participants, and its staff and boats, one to a line. Setup, clean up and travel are hatched. One too short to show its
+ * staff and boats opens to them.
+ */
+function ActivityBox({
+  activity: a,
   offering,
-  programOf,
-  color,
+  program,
+  style,
 }: {
-  block: ScheduleBlock | undefined;
-  offering: (offeringKey: string) => NumberedOffering | undefined;
-  programOf: (offeringKey: string) => string;
-  color: (offeringKey: string) => CSSProperties;
+  activity: ScheduledActivity;
+  offering: NumberedOffering | undefined;
+  program: string | null;
+  style: CSSProperties;
 }) {
-  if (!block) {
+  const around = AROUND.has(a.kind);
+  const name = program ?? (around ? kindLabel(a.kind) : "Shared");
+  const times = timeSpan(a.start_time, a.end_time);
+  const short = endOf(a) - startOf(a) < SHORT;
+  const className = cn(
+    "absolute overflow-hidden rounded-sm px-1 py-0.5 text-left leading-snug",
+    around
+      ? "border border-dashed border-(--program)/60 bg-[repeating-linear-gradient(135deg,color-mix(in_oklab,var(--program)_14%,var(--background))_0_6px,color-mix(in_oklab,var(--program)_28%,var(--background))_6px_8px)] text-foreground"
+      : "bg-(--program) text-(--program-foreground)",
+  );
+  const label = (
+    <>
+      <span className="font-medium">{name}</span>
+      {program !== null && around && <> · {kindLabel(a.kind)}</>}
+    </>
+  );
+  if (short) {
     return (
-      <aside aria-label="Activity block" className="rounded-lg border bg-card p-card text-sm text-muted-foreground">
-        Choose a block for its staff, coach boats and boats
-      </aside>
+      <Popover>
+        <PopoverTrigger
+          openOnHover
+          delay={100}
+          className={cn(
+            className,
+            "cursor-pointer truncate outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+          )}
+          style={style}
+        >
+          {label} {times}
+        </PopoverTrigger>
+        <PopoverContent side="bottom" className="w-auto max-w-xs text-xs" aria-label={`${name}, ${times}`}>
+          <p className="font-medium">
+            {name} · {times}
+          </p>
+          {a.parts.length > 0 ? (
+            <ul>
+              {a.parts.map((part) => (
+                <li key={part}>{part}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-muted-foreground">No staff or boats</p>
+          )}
+        </PopoverContent>
+      </Popover>
     );
   }
-  const label = (key: string) => offering(key)?.label ?? key;
-  // A block of one activity goes by that activity's name, so it isn't said twice.
-  const alone = block.activities.length === 1 ? block.activities[0] : undefined;
-  const title = alone
-    ? label(alone.offering_id)
-    : (block.name ?? [...new Set(block.activities.map((a) => programOf(a.offering_id)))].join(" and "));
   return (
-    <aside aria-label="Activity block" className="grid gap-3 rounded-lg border bg-card p-card text-sm">
-      <h4 className="flex items-center gap-1.5 font-medium">
-        {alone && (
-          <span
-            aria-hidden
-            style={color(alone.offering_id)}
-            className="inline-block size-2.5 shrink-0 rounded-[3px] bg-(--program)"
-          />
-        )}
-        {title}
-      </h4>
-      <ul className="grid gap-2">
-        {block.activities.map((a) => {
-          const o = offering(a.offering_id);
-          return (
-            <li key={a.key} className="grid gap-0.5">
-              {!alone && (
-                <span className="flex items-center gap-1.5">
-                  <span
-                    aria-hidden
-                    style={color(a.offering_id)}
-                    className="inline-block size-2.5 shrink-0 rounded-[3px] bg-(--program)"
-                  />
-                  {label(a.offering_id)}
-                </span>
-              )}
-              <span className={cn("text-muted-foreground", !alone && "pl-4")}>
-                {timeSpan(a.start_time, a.end_time)}
-                {o && ` · ${o.estimated} of ${o.max} sailors`}
-              </span>
-              {a.setup_minutes || a.putaway_minutes ? (
-                <span className={cn("text-muted-foreground", !alone && "pl-4")}>
-                  {[
-                    a.setup_minutes ? `${a.setup_minutes} min setup` : null,
-                    a.putaway_minutes ? `${a.putaway_minutes} min put-away` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(", ")}
-                </span>
-              ) : null}
+    <div className={className} style={style}>
+      <span className="block truncate">{label}</span>
+      {offering && !around && <span className="block truncate">{offering.own}</span>}
+      <span className="block truncate">
+        {program !== null && !around && a.kind !== "practice" && <>{kindLabel(a.kind)} · </>}
+        {times}
+      </span>
+      {offering && !around && (
+        <span className="block truncate">
+          {offering.estimated} of {offering.max} participants
+        </span>
+      )}
+      {a.parts.length > 0 && (
+        <ul aria-label="Staff and boats" className="mt-1">
+          {a.parts.map((part) => (
+            <li key={part} className="truncate">
+              {part}
             </li>
-          );
-        })}
-      </ul>
-      {block.parts.length > 0 ? (
-        <ul aria-label="Staff, coach boats and boats" className="grid gap-0.5 border-t pt-3">
-          {block.parts.map((p) => (
-            <li key={p}>{p}</li>
           ))}
         </ul>
-      ) : (
-        <p className="border-t pt-3 text-muted-foreground">No staff, coach boats or boats yet</p>
       )}
-    </aside>
+    </div>
   );
 }
 

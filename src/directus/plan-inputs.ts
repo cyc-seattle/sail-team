@@ -1,8 +1,8 @@
 import type {
   PlanActivity,
   PlanBonusOwner,
-  PlanBlockBoats,
-  PlanBlockStaff,
+  PlanActivityBoats,
+  PlanActivityStaff,
   PlanBudgetLine,
   PlanClosedDate,
   PlanLaborLine,
@@ -227,7 +227,7 @@ async function operationsAssumptions(
   };
 }
 
-/** The program areas' blocks, and what each shares. */
+/** The program areas' blocks, and what each activity is given. */
 async function blockRows(planIds: string[]) {
   const [blocks, staff, boats] = await Promise.all([
     rowsOf<{ id: string; plan_id: string; date: string; name: string }>("plan_activity_blocks", planIds, [
@@ -236,16 +236,13 @@ async function blockRows(planIds: string[]) {
       "date",
       "name",
     ]),
-    rowsOf<Omit<PlanBlockStaff, "staff_level_id"> & { staff_level_id: Named | null }>("plan_block_staff", planIds, [
-      "block_id",
-      "staff_level_id.name",
-      "position_id",
-      "count",
-      "pay",
-    ]),
-    // Every field, since platform adds chartered (cyc-seattle/platform#126). Platform drops the blocks' equipment.
-    rowsOf<Omit<PlanBlockBoats, "boat_class_id"> & { boat_class_id: { name: string }; chartered?: number | null }>(
-      "plan_block_boats",
+    rowsOf<Omit<PlanActivityStaff, "staff_level_id"> & { staff_level_id: Named | null }>(
+      "plan_activity_staff",
+      planIds,
+      ["activity_id", "staff_level_id.name", "position_id", "count", "pay"],
+    ),
+    rowsOf<Omit<PlanActivityBoats, "boat_class_id"> & { boat_class_id: { name: string } }>(
+      "plan_activity_boats",
       planIds,
       ["*", "boat_class_id.name"],
     ),
@@ -356,8 +353,6 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id">, plans: Pl
           "id",
           "plan_id",
           "block_id",
-          "setup_minutes",
-          "putaway_minutes",
           "offering_id",
           "date",
           "kind",
@@ -477,14 +472,14 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id">, plans: Pl
       const positionName = new Map(operations?.positions.map((p) => [p.key, p.name]));
       const parts: BlockParts = {
         staff: blocks.staff.map((s) => ({
-          block_id: s.block_id,
+          activity_id: s.activity_id,
           staff_level: s.staff_level_id?.name ?? null,
           position: (s.position_id && positionName.get(s.position_id)) ?? null,
           count: s.count,
           pay: s.pay,
         })),
         boats: blocks.boats.map((b) => ({
-          block_id: b.block_id,
+          activity_id: b.activity_id,
           boat_class: b.boat_class_id.name,
           count: b.count,
           chartered: b.chartered ?? null,

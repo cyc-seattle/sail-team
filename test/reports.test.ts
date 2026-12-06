@@ -241,8 +241,7 @@ describe("onWaterMinutes", () => {
     expect(onWaterMinutes({ ...practice, start_time: "23:00:00", end_time: "01:00:00" })).toBe(120);
   });
 
-  it("is none for a travel day, one without boats, or one with no times", () => {
-    expect(onWaterMinutes({ ...practice, kind: "travel", start_time: "09:00:00", end_time: "12:00:00" })).toBe(0);
+  it("is none for one without boats, or one with no times", () => {
     expect(onWaterMinutes({ ...practice, uses_boats: false, start_time: "09:00:00", end_time: "12:00:00" })).toBe(0);
     expect(onWaterMinutes({ ...practice, start_time: null, end_time: null })).toBe(0);
   });
@@ -262,10 +261,10 @@ describe("reportOffering", () => {
     cogs_rate: null,
     note: null,
   };
-  const day = (date: string, kind: "practice" | "travel" = "practice") => ({
+  const day = (date: string, kind: "practice" | "travel" | "setup" | "clean_up" = "practice") => ({
     date,
     kind,
-    uses_boats: true,
+    uses_boats: kind === "practice",
     start_time: "09:00:00",
     end_time: "12:00:00",
     on_water_minutes: null,
@@ -278,9 +277,16 @@ describe("reportOffering", () => {
     expect(reportOffering(offering, [])).toMatchObject({ session: "Camp, week 1", term_id: null, term: null });
   });
 
-  it("counts the dates it has an activity other than travel, and one sailor's hours on the water", () => {
+  it("counts the dates it has an activity other than travel, setup or clean up, and one sailor's hours on the water", () => {
     expect(
-      reportOffering(offering, [day("2027-07-05"), day("2027-07-05"), day("2027-07-06"), day("2027-07-04", "travel")]),
+      reportOffering(offering, [
+        day("2027-07-05"),
+        day("2027-07-05"),
+        day("2027-07-06"),
+        day("2027-07-04", "travel"),
+        day("2027-07-07", "setup"),
+        day("2027-07-08", "clean_up"),
+      ]),
     ).toMatchObject({ days: 2, hours: 9 });
   });
 

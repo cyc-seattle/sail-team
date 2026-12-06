@@ -242,12 +242,41 @@ export const doublehandedSchedule: ScheduleBlock[] = doublehandedOfferings.flatM
           kind: "practice",
           start_time: "16:00:00",
           end_time: "19:00:00",
-          setup_minutes: 30,
-          putaway_minutes: 30,
           on_water_minutes: 150,
+          parts: ["2 Coaches", "2 RIBs", "6 420s", "4 sailor-owned 420s"],
         },
       ],
-      parts: ["2 Coaches", "2 RIBs", "6 420s", "4 sailor-owned 420s"],
+    });
+  }
+  // J-Pod drives to a regatta on a Saturday in its summer.
+  if (o.key === "J-Pod-Summer") {
+    const date = "2027-08-07";
+    const leg = (key: string, start_time: string, end_time: string) => ({
+      key: `${o.key} ${date} ${key}`,
+      offering_id: o.key,
+      kind: "travel" as const,
+      start_time,
+      end_time,
+      on_water_minutes: 0,
+      parts: ["2 Coaches"],
+    });
+    out.push({
+      key: `${o.key} ${date}`,
+      date,
+      name: "Islands Regatta",
+      activities: [
+        leg("there", "06:30:00", "08:30:00"),
+        {
+          key: `${o.key} ${date} regatta`,
+          offering_id: o.key,
+          kind: "regatta",
+          start_time: "09:00:00",
+          end_time: "16:00:00",
+          on_water_minutes: 294,
+          parts: ["2 Coaches", "2 RIBs"],
+        },
+        leg("back", "16:30:00", "18:30:00"),
+      ],
     });
   }
   return out;
@@ -931,20 +960,26 @@ export const planningPlans: ListedPlan[] = [
   }),
 ];
 
-const scheduled = (key: string, offering_id: string, start_time: string, end_time: string): ScheduledActivity => ({
+const scheduled = (
+  key: string,
+  offering_id: string | null,
+  start_time: string,
+  end_time: string,
+  parts: string[],
+  kind: ScheduledActivity["kind"] = "practice",
+): ScheduledActivity => ({
   key,
   offering_id,
-  kind: "practice",
+  kind,
   start_time,
   end_time,
-  setup_minutes: 30,
-  putaway_minutes: 30,
-  on_water_minutes: 150,
+  on_water_minutes: kind === "practice" ? 150 : 0,
+  parts,
 });
 
 /**
- * Summer's nine weeks: Guppies and Opti Camp share the dock each weekday morning, short an instructor in week 2 and
- * over on Sailqubes in week 4, and Race Camp has a Wednesday clinic in its weeks.
+ * Summer's nine weeks: Guppies and Opti Camp share the dock each weekday morning, its setup, clean up and RIBs, short
+ * an instructor in week 2 and over on Sailqubes in week 4, and Race Camp has a Wednesday clinic in its weeks.
  */
 export const summerSchedule: ScheduleBlock[] = summerOfferings
   .filter((o) => o.program === "Guppies")
@@ -961,14 +996,14 @@ export const summerSchedule: ScheduleBlock[] = summerOfferings
         date,
         name: "Morning dock",
         activities: [
-          scheduled(`guppies-${date}`, guppies.key, "09:00:00", "12:00:00"),
-          scheduled(`opti-${date}`, `Opti Camp-${n}`, "09:00:00", "15:00:00"),
-        ],
-        parts: [
-          n === 1 ? "2 Instructors" : "3 Instructors",
-          "2 RIBs",
-          n === 3 ? "11 Sailqubes" : "5 Sailqubes",
-          "14 Optis",
+          scheduled(`setup-${date}`, null, "08:30:00", "09:00:00", ["4 Instructors"], "setup"),
+          scheduled(`shared-${date}`, null, "09:00:00", "15:00:00", ["2 RIBs"]),
+          scheduled(`guppies-${date}`, guppies.key, "09:00:00", "12:00:00", [
+            n === 1 ? "1 Instructor" : "2 Instructors",
+            n === 3 ? "11 Sailqubes" : "5 Sailqubes",
+          ]),
+          scheduled(`opti-${date}`, `Opti Camp-${n}`, "09:00:00", "15:00:00", ["2 Instructors", "14 Optis"]),
+          scheduled(`clean-up-${date}`, null, "15:00:00", "15:15:00", ["4 Instructors"], "clean_up"),
         ],
       };
       const clinic: ScheduleBlock[] =
@@ -978,8 +1013,14 @@ export const summerSchedule: ScheduleBlock[] = summerOfferings
                 key: `clinic-${date}`,
                 date,
                 name: null,
-                activities: [scheduled(`race-${date}`, `Race Camp-${n}`, "13:00:00", "16:00:00")],
-                parts: ["1 Program Director, by the hour", "1 RIB", "6 420s", "4 sailor-owned 420s"],
+                activities: [
+                  scheduled(`race-${date}`, `Race Camp-${n}`, "13:00:00", "16:00:00", [
+                    "1 Program Director, by the hour",
+                    "1 RIB",
+                    "6 420s",
+                    "4 sailor-owned 420s",
+                  ]),
+                ],
               },
             ]
           : [];

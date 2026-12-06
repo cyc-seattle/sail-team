@@ -10,22 +10,20 @@ import {
   type ScheduleBlock,
 } from "../src/model/schedule.ts";
 
-const activity = (key: string, offering: string, start: string, end = "12:00:00") => ({
+const activity = (key: string, offering: string, start: string, end = "12:00:00", parts: string[] = []) => ({
   key,
   offering_id: offering,
   kind: "practice" as const,
   start_time: start,
   end_time: end,
-  setup_minutes: 30,
-  putaway_minutes: 30,
   on_water_minutes: 120,
+  parts,
 });
 const block = (date: string, parts: string[], ...activities: ReturnType<typeof activity>[]): ScheduleBlock => ({
   key: `b ${date} ${activities.map((a) => a.offering_id).join()}`,
   date,
   name: "Morning dock",
-  activities,
-  parts,
+  activities: activities.map((a, i) => (i === 0 ? { ...a, parts } : a)),
 });
 const shared = ["3 Instructors", "2 RIBs", "6 Sailqubes"];
 const week1 = ["2027-06-21", "2027-06-22", "2027-06-23"].map((d) =>
@@ -56,10 +54,10 @@ describe("blockName", () => {
 });
 
 describe("scheduleOf", () => {
-  it("lists each block by date, with what it shares, and an activity in no block on its own", () => {
-    const row = (key: string, start: string, block_id: string | null) => ({
+  it("lists each block by date, each activity with what it's given, and an activity in no block on its own", () => {
+    const row = (key: string, start: string, block_id: string | null, offering_id: string | null = "o") => ({
       id: key,
-      offering_id: "o",
+      offering_id,
       block_id,
       date: "2027-03-02",
       kind: "practice" as const,
@@ -67,68 +65,72 @@ describe("scheduleOf", () => {
       start_time: start,
       end_time: "18:00:00",
       on_water_minutes: null,
-      setup_minutes: 15,
-      putaway_minutes: null,
     });
     const schedule = scheduleOf(
       [{ id: "b", date: "2027-03-02", name: "Tuesday practice" }],
-      [row("late", "17:00:00", null), row("a", "16:00:00", "b")],
+      [row("late", "17:00:00", null), row("a", "16:00:00", "b"), row("lost", "16:00:00", null, null)],
       {
         staff: [
-          { block_id: "b", staff_level: null, position: "Head Coach", count: 1, pay: "hourly" },
-          { block_id: "b", staff_level: "Coach", position: null, count: 2, pay: null },
+          { activity_id: "a", staff_level: null, position: "Head Coach", count: 1, pay: "hourly" },
+          { activity_id: "a", staff_level: "Coach", position: null, count: 2, pay: null },
         ],
         boats: [
-          { block_id: "b", boat_class: "420", count: 3, chartered: null, sailor_owned: 3 },
-          { block_id: "b", boat_class: "RIB", count: 1, chartered: 1, sailor_owned: null },
+          { activity_id: "a", boat_class: "420", count: 3, chartered: null, sailor_owned: 3 },
+          { activity_id: "a", boat_class: "RIB", count: 1, chartered: 1, sailor_owned: null },
         ],
       },
     );
-    expect(schedule.map((b) => [b.name, b.activities.map((a) => a.key), b.parts])).toEqual([
+    // An activity with no offering and no block has no one to show it for.
+    expect(schedule.map((b) => [b.name, b.activities.map((a) => [a.key, a.parts])])).toEqual([
       [
         "Tuesday practice",
-        ["a"],
-        ["1 Head Coach, by the hour", "2 Coaches", "1 RIB", "3 420s", "3 sailor-owned 420s", "1 chartered RIB"],
+        [
+          [
+            "a",
+            ["1 Head Coach, by the hour", "2 Coaches", "1 RIB", "3 420s", "3 sailor-owned 420s", "1 chartered RIB"],
+          ],
+        ],
       ],
-      [null, ["late"], []],
+      [null, [["late", []]]],
     ]);
     expect(schedule[0]?.activities[0]?.on_water_minutes).toBe(120);
   });
 });
 
 describe("scheduleOf's parts", () => {
-  it("lists a block's parts the same way whatever order they come in", () => {
+  it("lists an activity's parts the same way whatever order they come in", () => {
     const row = { id: "a", offering_id: "o", date: "2027-07-05", kind: "practice" as const };
-    const at = { uses_boats: true, start_time: null, end_time: null, on_water_minutes: null, setup_minutes: null };
+    const at = { uses_boats: true, start_time: null, end_time: null, on_water_minutes: null };
     const boats = [
-      { block_id: "x", boat_class: "Qube", count: 1, chartered: null, sailor_owned: null },
-      { block_id: "x", boat_class: "Harpoon", count: 2, chartered: null, sailor_owned: null },
+      { activity_id: "a", boat_class: "Qube", count: 1, chartered: null, sailor_owned: null },
+      { activity_id: "a", boat_class: "Harpoon", count: 2, chartered: null, sailor_owned: null },
     ];
     const partsOf = (order: typeof boats) =>
-      scheduleOf(
-        [{ id: "x", date: "2027-07-05", name: null }],
-        [{ ...row, ...at, block_id: "x", putaway_minutes: null }],
-        { staff: [], boats: order },
-      )[0]?.parts;
+      scheduleOf([{ id: "x", date: "2027-07-05", name: null }], [{ ...row, ...at, block_id: "x" }], {
+        staff: [],
+        boats: order,
+      })[0]?.activities[0]?.parts;
     expect(partsOf(boats)).toEqual(partsOf([...boats].reverse()));
   });
 
-  it("lists a block's chartered boats after the club's own", () => {
+  it("lists an activity's chartered boats after the club's own", () => {
     const row = { id: "a", offering_id: "o", date: "2027-07-05", kind: "practice" as const };
-    const at = { uses_boats: true, start_time: null, end_time: null, on_water_minutes: null, setup_minutes: null };
-    const [block] = scheduleOf(
-      [{ id: "x", date: "2027-07-05", name: null }],
-      [{ ...row, ...at, block_id: "x", putaway_minutes: null }],
-      {
-        staff: [{ block_id: "x", staff_level: "Coach", position: null, count: 2, pay: null }],
-        boats: [
-          { block_id: "x", boat_class: "Opti", count: 6, chartered: null, sailor_owned: null },
-          { block_id: "x", boat_class: "RIB", count: 2, chartered: 1, sailor_owned: null },
-          { block_id: "x", boat_class: "420", count: 0, chartered: 2, sailor_owned: null },
-        ],
-      },
-    );
-    expect(block?.parts).toEqual(["2 Coaches", "2 RIBs", "6 Optis", "1 chartered RIB", "2 chartered 420s"]);
+    const at = { uses_boats: true, start_time: null, end_time: null, on_water_minutes: null };
+    const [block] = scheduleOf([{ id: "x", date: "2027-07-05", name: null }], [{ ...row, ...at, block_id: "x" }], {
+      staff: [{ activity_id: "a", staff_level: "Coach", position: null, count: 2, pay: null }],
+      boats: [
+        { activity_id: "a", boat_class: "Opti", count: 6, chartered: null, sailor_owned: null },
+        { activity_id: "a", boat_class: "RIB", count: 2, chartered: 1, sailor_owned: null },
+        { activity_id: "a", boat_class: "420", count: 0, chartered: 2, sailor_owned: null },
+      ],
+    });
+    expect(block?.activities[0]?.parts).toEqual([
+      "2 Coaches",
+      "2 RIBs",
+      "6 Optis",
+      "1 chartered RIB",
+      "2 chartered 420s",
+    ]);
   });
 });
 

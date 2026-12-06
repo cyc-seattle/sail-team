@@ -5,55 +5,63 @@ import { onWaterMinutes } from "./reports.ts";
 /** One activity on a program area's schedule. */
 export interface ScheduledActivity {
   key: string;
-  offering_id: string;
+  /** None for an activity its block's offerings share, such as their setup. */
+  offering_id: string | null;
   kind: PlanActivity["kind"];
   start_time: string | null;
   end_time: string | null;
-  setup_minutes: number | null;
-  putaway_minutes: number | null;
   on_water_minutes: number;
+  /** Its staff, then its boats: the club's own, sailor-owned, then chartered, each as people say it, such as "3 Instructors". */
+  parts: string[];
 }
 
 /**
- * A block on a date: activities that share their staff, coach boats and boats, each written as people say it, such as
- * "3 Instructors". An activity in no block has one of its own, with no name and nothing shared.
+ * A block on a date: activities whose offerings share the costs of the ones with no offering. An activity in no block
+ * has one of its own, with no name.
  */
 export interface ScheduleBlock {
   key: string;
   date: string;
   name: string | null;
   activities: ScheduledActivity[];
-  /** Its staff, then its boats: the club's own, sailor-owned, then chartered. */
-  parts: string[];
 }
 
 type BlockRow = { id: string; date: string; name: string | null };
 type ActivityRow = Pick<
   PlanActivity,
-  | "id"
-  | "offering_id"
-  | "block_id"
-  | "date"
-  | "kind"
-  | "uses_boats"
-  | "start_time"
-  | "end_time"
-  | "on_water_minutes"
-  | "setup_minutes"
-  | "putaway_minutes"
+  "id" | "offering_id" | "block_id" | "date" | "kind" | "uses_boats" | "start_time" | "end_time" | "on_water_minutes"
 >;
 
-/** What each block shares, with the names of the levels, positions, equipment and boat classes it uses. */
+/** What each activity is given, with the names of the levels, positions and boat classes it uses. */
 export interface BlockParts {
-  staff: { block_id: string; staff_level: string | null; position: string | null; count: number; pay: string | null }[];
+  staff: {
+    activity_id: string;
+    staff_level: string | null;
+    position: string | null;
+    count: number;
+    pay: string | null;
+  }[];
   boats: {
-    block_id: string;
+    activity_id: string;
     boat_class: string;
     count: number;
     chartered: number | null;
     sailor_owned: number | null;
   }[];
 }
+
+/** What each kind of activity is called. */
+const KINDS: Record<PlanActivity["kind"], string> = {
+  practice: "Practice",
+  regatta: "Regatta",
+  clinic: "Clinic",
+  travel: "Travel",
+  setup: "Setup",
+  clean_up: "Clean up",
+};
+
+/** A kind of activity in words: "Clean up". */
+export const kindLabel = (kind: PlanActivity["kind"]) => KINDS[kind] ?? kind;
 
 const amount = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 
@@ -81,22 +89,12 @@ export function blockName(name: string, date: string, known: string[]): string |
 
 /** A program area's activities by date and start time, each in its block, with the offerings they belong to. */
 export function scheduleOf(blocks: BlockRow[], activities: ActivityRow[], parts: BlockParts): ScheduleBlock[] {
-  const scheduled = (a: ActivityRow): ScheduledActivity => ({
-    key: a.id,
-    offering_id: a.offering_id,
-    kind: a.kind,
-    start_time: a.start_time,
-    end_time: a.end_time,
-    setup_minutes: a.setup_minutes,
-    putaway_minutes: a.putaway_minutes,
-    on_water_minutes: onWaterMinutes(a),
-  });
   const byStart = (a: ScheduledActivity, b: ScheduledActivity) =>
-    (a.start_time ?? "").localeCompare(b.start_time ?? "") || a.offering_id.localeCompare(b.offering_id);
+    (a.start_time ?? "").localeCompare(b.start_time ?? "") || (a.offering_id ?? "").localeCompare(b.offering_id ?? "");
   // Each kind sorted, so blocks with the same parts list them alike, whatever order Directus returns them in.
   const partsOf = (id: string) => [
     ...parts.staff
-      .filter((s) => s.block_id === id)
+      .filter((s) => s.activity_id === id)
       .map((s) =>
         s.position
           ? `${counted(s.count, s.position)}${s.pay === "hourly" ? ", by the hour" : ""}`
@@ -104,32 +102,39 @@ export function scheduleOf(blocks: BlockRow[], activities: ActivityRow[], parts:
       )
       .sort(),
     ...parts.boats
-      .filter((b) => b.block_id === id && (b.count > 0 || !b.chartered))
+      .filter((b) => b.activity_id === id && (b.count > 0 || !b.chartered))
       .map((b) => counted(b.count, b.boat_class))
       .sort(),
     ...parts.boats
-      .filter((b) => b.block_id === id && (b.sailor_owned ?? 0) > 0)
+      .filter((b) => b.activity_id === id && (b.sailor_owned ?? 0) > 0)
       .map((b) => counted(b.sailor_owned ?? 0, `sailor-owned ${b.boat_class}`))
       .sort(),
     ...parts.boats
-      .filter((b) => b.block_id === id && (b.chartered ?? 0) > 0)
+      .filter((b) => b.activity_id === id && (b.chartered ?? 0) > 0)
       .map((b) => counted(b.chartered ?? 0, `chartered ${b.boat_class}`))
       .sort(),
   ];
-  const shared: ScheduleBlock[] = blocks.map((b) => ({
-    key: b.id,
-    date: b.date,
-    name: b.name,
-    activities: activities
+  const scheduled = (a: ActivityRow): ScheduledActivity => ({
+    key: a.id,
+    offering_id: a.offering_id,
+    kind: a.kind,
+    start_time: a.start_time,
+    end_time: a.end_time,
+    on_water_minutes: onWaterMinutes(a),
+    parts: partsOf(a.id),
+  });
+  const shared: ScheduleBlock[] = blocks.map((b) => {
+    const own = activities
       .filter((a) => a.block_id === b.id)
       .map(scheduled)
-      .sort(byStart),
-    parts: partsOf(b.id),
-  }));
+      .sort(byStart);
+    return { key: b.id, date: b.date, name: b.name, activities: own };
+  });
   const blockIds = new Set(blocks.map((b) => b.id));
+  // An activity with no offering belongs to its block, so with none it has no one to show it for.
   const alone: ScheduleBlock[] = activities
-    .filter((a) => !a.block_id || !blockIds.has(a.block_id))
-    .map((a) => ({ key: a.id, date: a.date, name: null, activities: [scheduled(a)], parts: [] }));
+    .filter((a) => (!a.block_id || !blockIds.has(a.block_id)) && a.offering_id !== null)
+    .map((a) => ({ key: a.id, date: a.date, name: null, activities: [scheduled(a)] }));
   const first = (b: ScheduleBlock) => b.activities[0]?.start_time ?? "";
   return [...shared, ...alone]
     .filter((b) => b.activities.length > 0)

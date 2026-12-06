@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, userEvent } from "storybook/test";
+import { expect, userEvent, within } from "storybook/test";
 import { closedDays, doublehandedOfferings, doublehandedSchedule, summerOfferings, summerSchedule } from "./fixtures";
 import { PlanCalendar } from "./plan-calendar";
 
@@ -27,14 +27,35 @@ type Story = StoryObj<typeof meta>;
 /** Every area's offerings over the year, and a day's blocks at their times. */
 export const Calendar: Story = {};
 
-/** A block opens to its activities and what they share. */
+/** Each activity shows its staff and boats, one to a line, and a block's setup and clean up are its own. */
 export const ABlock: Story = {
   args: { day: "2027-06-29" },
   play: async ({ canvas }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /^Morning dock/ }));
-    const block = canvas.getByRole("complementary", { name: "Activity block" });
-    await expect(block).toHaveTextContent("Guppies · Week 2");
-    await expect(canvas.getByRole("list", { name: "Staff, coach boats and boats" })).toHaveTextContent("2 Instructors");
+    const dock = canvas.getByRole("group", { name: "Morning dock" });
+    await expect(dock).toHaveTextContent("Guppies");
+    await expect(dock).toHaveTextContent("Shared");
+    await expect(dock).toHaveTextContent("2 RIBs");
+    await expect(dock).toHaveTextContent("of 10 participants");
+  },
+};
+
+/** An activity too short to show its staff and boats opens to them. */
+export const AShortActivity: Story = {
+  args: { day: "2027-06-29" },
+  play: async ({ canvas, canvasElement }) => {
+    await userEvent.click(canvas.getAllByRole("button", { name: /^Setup/ })[0]!);
+    const body = within(canvasElement.ownerDocument.body);
+    await expect(await body.findByRole("dialog", { name: /^Setup/ })).toHaveTextContent("4 Instructors");
+  },
+};
+
+/** A regatta day: the drive there and back are the team's own travel, hatched. */
+export const ARegattaDay: Story = {
+  args: { day: "2027-08-07" },
+  play: async ({ canvas }) => {
+    const day = canvas.getByRole("group", { name: "Islands Regatta" });
+    await expect(day).toHaveTextContent("Travel");
+    await expect(day).toHaveTextContent("2 RIBs");
   },
 };
 
@@ -47,16 +68,11 @@ export const AClosedDay: Story = {
   },
 };
 
-/** A block of one activity is just that activity, with its sailors, and its staff and boats one to a line. */
+/** A block of one activity is just that activity, with its participants, and its staff and boats one to a line. */
 export const ABlockOfOne: Story = {
   args: { day: "2027-06-29" },
   play: async ({ canvas }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /^J-Pod Summer/ }));
-    const block = canvas.getByRole("complementary", { name: "Activity block" });
-    await expect(canvas.getByRole("heading", { name: "J-Pod · Summer" })).toBeVisible();
-    await expect(block).toHaveTextContent("9 of 16 sailors");
-    await expect(canvas.getByRole("list", { name: "Staff, coach boats and boats" })).toHaveTextContent(
-      "4 sailor-owned 420s",
-    );
+    await expect(canvas.getByText("9 of 16 participants")).toBeVisible();
+    await expect(canvas.getAllByText("4 sailor-owned 420s")[0]).toBeVisible();
   },
 };

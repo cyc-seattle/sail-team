@@ -691,11 +691,14 @@ export function planWarnings(warnings: ResultWarning[], plans: Plan[]): PlanWarn
   });
 }
 
-/** An activity's minutes on the water, as the engine counts them: none for a travel day or one without boats. */
+/** The kinds that are the time around an activity, which make no day of an offering's. */
+export const AROUND: ReadonlySet<PlanActivity["kind"]> = new Set(["travel", "setup", "clean_up"]);
+
+/** An activity's minutes on the water, as the engine counts them: none for one without boats. */
 export function onWaterMinutes(
-  activity: Pick<PlanActivity, "kind" | "uses_boats" | "start_time" | "end_time" | "on_water_minutes">,
+  activity: Pick<PlanActivity, "uses_boats" | "start_time" | "end_time" | "on_water_minutes">,
 ): number {
-  if (activity.kind === "travel" || !activity.uses_boats) {
+  if (!activity.uses_boats) {
     return 0;
   }
   if (activity.on_water_minutes !== null) {
@@ -712,7 +715,7 @@ export function onWaterMinutes(
 
 /**
  * An offering as its program area's report shows it: its session, or its name when it has none, its sailors, its days,
- * which are the dates it has an activity other than travel, and one sailor's hours on the water.
+ * which are the dates it has an activity other than travel, setup or clean up, and one sailor's hours on the water.
  */
 /**
  * When an offering runs, as staff name it: the offering's name without its program's, such as Week 3 from "Guppies
@@ -753,7 +756,7 @@ export function reportOffering(
     estimated: offering.estimated,
     max: offering.capacity ?? offering.estimated,
     max_set: offering.capacity !== null,
-    days: new Set(activities.filter((a) => a.kind !== "travel").map((a) => a.date)).size,
+    days: new Set(activities.filter((a) => !AROUND.has(a.kind)).map((a) => a.date)).size,
     hours: activities.reduce((total, a) => total + onWaterMinutes(a), 0) / 60,
     cogs_rate: offering.cogs_rate,
     note: offering.note,
