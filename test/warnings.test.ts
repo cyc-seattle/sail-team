@@ -22,6 +22,9 @@ describe("placeOf", () => {
 
   it("puts a warning about a program's product on the program, and one about break even on the offering", () => {
     expect(placeOf(warning({ code: "no_indirect_cost_rate", category: "data", subject: "p" }))).toBe("program");
+    expect(
+      placeOf(warning({ code: "no_sailboats_per_coach_boat", category: "data", subject: "p", date: "2027-07-12" })),
+    ).toBe("program");
     expect(placeOf(warning({ code: "breakeven_above_target", category: "data", subject: "o" }))).toBe("offering");
   });
 
@@ -59,6 +62,7 @@ describe("warningCount", () => {
 describe("kindName", () => {
   it("names a known kind, and puts an unknown code in words", () => {
     expect(kindName("short_of_boats")).toBe("Too few boats");
+    expect(kindName("short_of_coach_boats")).toBe("Too few coach boats");
     expect(kindName("some_new_code")).toBe("Some new code");
   });
 });

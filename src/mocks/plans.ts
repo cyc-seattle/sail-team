@@ -466,24 +466,31 @@ function block(
  */
 function summer(plan: string, operations: string, instructors: number): Copy {
   const c = new Copy(plan, operations);
-  const settings = (p: { id: string; name: string }, level: string, perCoach: number, notes: string[] | null) =>
+  const settings = (
+    p: { id: string; name: string },
+    level: string,
+    perCoach: number,
+    perCoachBoat: number | null,
+    notes: string[] | null,
+  ) =>
     c.add("plan_programs", `${p.name} settings`, {
       product_id: p.id,
       staff_level_id: levelId(level),
       sailors_per_coach: perCoach,
+      sailboats_per_coach_boat: perCoachBoat,
       indirect_cost_rate: 0.15,
       notes,
     });
-  settings(products.guppies, "Instructor", 10, [
+  settings(products.guppies, "Instructor", 10, 3, [
     "If there are more than 12 Guppies, add a **Junior Instructor**.",
     "Guppies sail Sailqubes.",
   ]);
-  settings(products.otters, "Instructor", 10, null);
-  settings(products.opti, "Instructor", 8, ["Never fewer than 2 instructors on the water."]);
-  settings(products.sailqube, "Instructor", 8, null);
-  settings(products.c420, "Coach", 8, null);
-  settings(products.keelboat, "Coach", 6, null);
-  settings(products.adventure, "Instructor", 8, null);
+  settings(products.otters, "Instructor", 10, 3, null);
+  settings(products.opti, "Instructor", 8, 6, ["Never fewer than 2 instructors on the water."]);
+  settings(products.sailqube, "Instructor", 8, 6, null);
+  settings(products.c420, "Coach", 8, 8, null);
+  settings(products.keelboat, "Coach", 6, null, null);
+  settings(products.adventure, "Instructor", 8, 3, null);
   budgetLine(c, "Tent rental", accounts.boats, 180_000, "program_area", ids.summer, { in_mtdc: false });
   laborLine(c, "Camp setup", "Instructor", 40, "program_area", ids.summer, accounts.wages);
   // Each camp: its product, the weeks it runs, its sailors, its fee, and its time of day.
@@ -583,6 +590,7 @@ function doublehanded(plan: string, operations: string): Copy {
     product_id: products.jpod.id,
     staff_level_id: levelId("Coach"),
     sailors_per_coach: 8,
+    sailboats_per_coach_boat: 8,
     indirect_cost_rate: 0.2,
     notes: ["Most sailors bring their own 420s."],
   });

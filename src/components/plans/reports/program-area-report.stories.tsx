@@ -183,10 +183,14 @@ export const Editing: Story = {
     const sailors = canvas.getByRole("textbox", { name: "Guppies sailors per coach" });
     await userEvent.clear(sailors);
     await userEvent.type(sailors, "8{Enter}");
-    await expect(canvas.getByRole("region", { name: "Changes" })).toHaveTextContent("1 change to apply.");
+    const sailboats = canvas.getByRole("textbox", { name: "Guppies sailboats per coach boat" });
+    await userEvent.clear(sailboats);
+    await userEvent.type(sailboats, "4{Enter}");
+    await expect(canvas.getByRole("region", { name: "Changes" })).toHaveTextContent("2 changes to apply.");
     // A Plan Writer reads the indirect cost rate, which only a Plan Admin sets.
     await expect(canvas.queryByRole("textbox", { name: "Guppies indirect cost rate" })).toBeNull();
     await userEvent.click(canvas.getByRole("button", { name: "Discard" }));
     await expect(sailors).toHaveValue("10");
+    await expect(sailboats).toHaveValue("3");
   },
 };

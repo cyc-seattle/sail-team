@@ -222,6 +222,20 @@ function ProgramSettingsList({ program: p }: { program: ProgramSettings }) {
           (p.sailors_per_coach ?? none)
         )}
       </dd>
+      <dt className="text-muted-foreground">Sailboats per coach boat</dt>
+      <dd className="tabular-nums">
+        {settings ? (
+          <HeldNumber
+            refTo={row("sailboats_per_coach_boat")}
+            was={p.sailboats_per_coach_boat}
+            kind="decimal"
+            optional
+            label={`${p.name} sailboats per coach boat`}
+          />
+        ) : (
+          (p.sailboats_per_coach_boat ?? none)
+        )}
+      </dd>
       <dt className="text-muted-foreground">Indirect cost rate</dt>
       <dd className="tabular-nums">
         {rate ? (

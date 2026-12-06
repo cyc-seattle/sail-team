@@ -31,6 +31,7 @@ const kinds: Record<string, string> = {
   no_paid_hours_for_tax: "No paid hours for a tax",
   no_program_settings: "No staff level or sailors per coach",
   no_rate: "No trip rate",
+  no_sailboats_per_coach_boat: "No sailboats per coach boat",
   no_revenue_account: "No revenue account",
   no_shared_costs: "No shared costs",
   // Saved before platform renamed it no_max_capacity.
@@ -49,6 +50,8 @@ const kinds: Record<string, string> = {
   program_without_area: "Program with no program area",
   revenue_account_differs: "Revenue account ignored",
   short_of_boats: "Too few boats",
+  short_of_coach_boats: "Too few coach boats",
+  short_of_staff: "Too few staff",
   trip_without_staff: "Trip with no staff",
   unallocated_activity: "Activity with no staff",
   unknown_block: "Missing block",
@@ -76,6 +79,7 @@ const programCodes = new Set([
   "revenue_account_differs",
   "no_revenue_account",
   "product_without_offerings",
+  "no_sailboats_per_coach_boat",
 ]);
 // About an offering's break even or capacity, named by the offering's key.
 const offeringCodes = new Set(["breakeven_above_target", "never_breaks_even", "capacity_below_max"]);

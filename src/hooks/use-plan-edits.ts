@@ -94,7 +94,7 @@ export function usePlanEdits(
         })),
       staffLevels: (inputs?.operations?.staffLevels ?? []).map(({ id, name }) => ({ id, name })),
       can: {
-        settings: can("plan_programs", ["staff_level_id", "sailors_per_coach"]),
+        settings: can("plan_programs", ["staff_level_id", "sailors_per_coach", "sailboats_per_coach_boat"]),
         indirectCostRate: can("plan_programs", ["indirect_cost_rate"]),
         fixedCosts: can("plan_budget_lines", ["amount_cents", "in_mtdc"]),
         staffTime: can("plan_labor_lines", ["staff_level_id", "hours"]),

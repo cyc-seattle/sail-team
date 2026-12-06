@@ -102,6 +102,8 @@ export interface ProgramSettings {
   staff_level: string | null;
   staff_level_id?: string | null;
   sailors_per_coach: number | null;
+  /** How many of its sailboats on the water one coach boat can watch, or none when it needs no coach boats. */
+  sailboats_per_coach_boat: number | null;
   /** The share of its program fees it pays toward the shared costs, fixed for the year. */
   indirect_cost_rate?: number | null;
   /** Short notes the planning agent reads, each in inline markdown. */

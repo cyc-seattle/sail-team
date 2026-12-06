@@ -27,14 +27,14 @@ type Story = StoryObj<typeof meta>;
 /** Every area's offerings over the year, and a day's blocks at their times. */
 export const Calendar: Story = {};
 
-/** A block opens to what it shares, and says how a day differs from its usual. */
-export const ABlockThatDiffers: Story = {
+/** A block opens to its activities and what they share. */
+export const ABlock: Story = {
   args: { day: "2027-06-29" },
   play: async ({ canvas }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /^Morning dock.*different from the usual$/ }));
+    await userEvent.click(canvas.getByRole("button", { name: /^Morning dock/ }));
     const block = canvas.getByRole("complementary", { name: "Activity block" });
     await expect(block).toHaveTextContent("Guppies · Week 2");
-    await expect(block).toHaveTextContent("Different from the usual: 2 Instructors.");
+    await expect(canvas.getByRole("list", { name: "Staff, coach boats and boats" })).toHaveTextContent("2 Instructors");
   },
 };
 
