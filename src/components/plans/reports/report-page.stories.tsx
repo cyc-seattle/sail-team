@@ -22,7 +22,6 @@ import {
   summerOfferings,
   summerPrograms,
   summerNotes,
-  doublehandedTrips,
   summerFixedCosts,
   summerStaffTime,
   summerTotal,
@@ -100,7 +99,6 @@ export const Summer: Story = {
         areaKey="summer"
         schedule={summerSchedule}
         closedDays={closedDays}
-        trips={[]}
         fixedCosts={summerFixedCosts}
         staffTime={summerStaffTime}
       />
@@ -134,7 +132,6 @@ export const Doublehanded: Story = {
         areaKey="doublehanded"
         schedule={doublehandedSchedule}
         closedDays={closedDays}
-        trips={doublehandedTrips}
         fixedCosts={[]}
         staffTime={[]}
       />

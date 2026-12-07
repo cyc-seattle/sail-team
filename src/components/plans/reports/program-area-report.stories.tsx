@@ -13,7 +13,6 @@ import {
   summerOfferings,
   summerPrograms,
   summerNotes,
-  doublehandedTrips,
   summerFixedCosts,
   summerStaffTime,
   summerStatement,
@@ -37,7 +36,6 @@ const meta = {
     total: doublehandedTotal,
     programs: doublehandedPrograms,
     offerings: doublehandedOfferings,
-    trips: doublehandedTrips,
     fixedCosts: [],
     staffTime: [],
     year: 2027,
@@ -100,7 +98,6 @@ export const Summer: Story = {
     offerings: summerOfferings,
     areaKey: "summer",
     schedule: summerSchedule,
-    trips: [],
     fixedCosts: summerFixedCosts,
     staffTime: summerStaffTime,
     year: 2027,
@@ -113,14 +110,6 @@ export const Calendar: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByRole("group", { name: "Year" })).toHaveTextContent("Guppies");
     await expect(canvas.getByRole("group", { name: "Year" })).not.toHaveTextContent("J-Pod");
-  },
-};
-
-/** A trip names its program and offering, and what each coach's travel takes. */
-export const DoublehandedTrips: Story = {
-  play: async ({ canvas }) => {
-    await userEvent.click(canvas.getByText("Trips", { selector: "h2" }));
-    await expect(canvas.getByRole("row", { name: /Nationals/ })).toHaveTextContent("NationalsK-PodSummer5$450—");
   },
 };
 

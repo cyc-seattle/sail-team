@@ -79,6 +79,10 @@ describe("scheduleOf", () => {
           { activity_id: "a", boat_class: "420", count: 3, chartered: null, sailor_owned: 3 },
           { activity_id: "a", boat_class: "RIB", count: 1, chartered: 1, sailor_owned: null },
         ],
+        costs: [
+          { activity_id: "a", name: "Van rental", amount_cents: 40_000 },
+          { activity_id: "a", name: "Food", amount_cents: 45_050 },
+        ],
       },
     );
     // An activity with no offering and no block has no one to show it for.
@@ -88,7 +92,16 @@ describe("scheduleOf", () => {
         [
           [
             "a",
-            ["1 Head Coach, by the hour", "2 Coaches", "1 RIB", "3 420s", "3 sailor-owned 420s", "1 chartered RIB"],
+            [
+              "1 Head Coach, by the hour",
+              "2 Coaches",
+              "1 RIB",
+              "3 420s",
+              "3 sailor-owned 420s",
+              "1 chartered RIB",
+              "Food $450.50",
+              "Van rental $400",
+            ],
           ],
         ],
       ],
@@ -110,6 +123,7 @@ describe("scheduleOf's parts", () => {
       scheduleOf([{ id: "x", date: "2027-07-05", name: null }], [{ ...row, ...at, block_id: "x" }], {
         staff: [],
         boats: order,
+        costs: [],
       })[0]?.activities[0]?.parts;
     expect(partsOf(boats)).toEqual(partsOf([...boats].reverse()));
   });
@@ -124,6 +138,7 @@ describe("scheduleOf's parts", () => {
         { activity_id: "a", boat_class: "RIB", count: 2, chartered: 1, sailor_owned: null },
         { activity_id: "a", boat_class: "420", count: 0, chartered: 2, sailor_owned: null },
       ],
+      costs: [],
     });
     expect(block?.activities[0]?.parts).toEqual([
       "2 Coaches",

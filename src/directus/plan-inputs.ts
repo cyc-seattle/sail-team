@@ -9,11 +9,9 @@ import type {
   PlanOffering,
   PlanProgram,
   PlanPayrollTax,
-  PlanRates,
   PlanRevenueCharge,
   PlanSalariedPosition,
   PlanStaffLevel,
-  PlanTrip,
   StaffLevel,
 } from "@cyc-seattle/platform/planning";
 import { sortStaffLevels } from "@cyc-seattle/platform/planning";
@@ -28,14 +26,7 @@ import {
 } from "@/model/assumptions";
 import { type FinancialPlanSummary, type Plan } from "@/model/financial-plans";
 import { engineRows } from "@/model/plan-data";
-import {
-  reportKey,
-  reportName,
-  reportOffering,
-  type ProgramSettings,
-  type ReportOffering,
-  type Trip,
-} from "@/model/reports";
+import { reportKey, reportName, reportOffering, type ProgramSettings, type ReportOffering } from "@/model/reports";
 import { blockName, scheduleOf, type BlockParts, type ScheduleBlock } from "@/model/schedule";
 import { readAll } from "./plans.ts";
 
@@ -99,11 +90,8 @@ async function operationsAssumptions(
   operations: string,
   planIds: string[],
 ): Promise<Omit<OperationsAssumptions, "fixedCosts" | "staffTime">> {
-  const [rates, payrollTaxes, staffLevels, positions, charges, boatRates, bonuses, bonusProducts, bookings, closed] =
+  const [payrollTaxes, staffLevels, positions, charges, boatRates, bonuses, bonusProducts, bookings, closed] =
     await Promise.all([
-      // Every field, since platform drops rib_resource_kind_id (cyc-seattle/platform#126), and Directus refuses a
-      // field it doesn't have.
-      rowsOf<PlanRates>("plan_rates", [operations]),
       rowsOf<PlanPayrollTax>("plan_payroll_taxes", [operations], ["id", "name", "wage_share", "hourly_cents", "sort"]),
       rowsOf<StaffLevelRow>(
         "plan_staff_levels",
@@ -178,14 +166,7 @@ async function operationsAssumptions(
     }))
     .sort((a, b) => a.role_name.localeCompare(b.role_name));
   const paying = (name: string) => all.filter((b) => b.position === name);
-  const rate = rates[0];
   return {
-    rates: rate
-      ? {
-          lodging_per_night_cents: rate.lodging_per_night_cents,
-          mileage_rate_cents: rate.mileage_rate_cents,
-        }
-      : null,
     payrollTaxes: [...payrollTaxes]
       .sort((a, b) => (a.sort ?? Infinity) - (b.sort ?? Infinity) || a.name.localeCompare(b.name))
       .map(({ id, name, wage_share, hourly_cents }) => ({ key: id, name, wage_share, hourly_cents })),
@@ -229,7 +210,7 @@ async function operationsAssumptions(
 
 /** The program areas' blocks, and what each activity is given. */
 async function blockRows(planIds: string[]) {
-  const [blocks, staff, boats] = await Promise.all([
+  const [blocks, staff, boats, costs] = await Promise.all([
     rowsOf<{ id: string; plan_id: string; date: string; name: string }>("plan_activity_blocks", planIds, [
       "id",
       "plan_id",
@@ -246,8 +227,13 @@ async function blockRows(planIds: string[]) {
       planIds,
       ["*", "boat_class_id.name"],
     ),
+    rowsOf<{ activity_id: string; name: string; amount_cents: number }>("plan_activity_costs", planIds, [
+      "activity_id",
+      "name",
+      "amount_cents",
+    ]),
   ]);
-  return { blocks, staff, boats };
+  return { blocks, staff, boats, costs };
 }
 
 /** The names of what a cost can be charged to besides a pool or an offering, from the catalog. */
@@ -276,8 +262,6 @@ export interface PlanInputs {
   operations: OperationsAssumptions | null;
   /** Each program area's blocks by date, by its report's key. */
   schedule: Record<string, ScheduleBlock[]>;
-  /** Each program area's regatta trips, by its report's key. */
-  trips: Record<string, Trip[]>;
   /** Each program area's own fixed costs and staff time, by its report's key. */
   fixedCosts: Record<string, FixedCost[]>;
   staffTime: Record<string, StaffTime[]>;
@@ -313,7 +297,6 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id">, plans: Pl
         labor,
         pools,
         catalog,
-        trips,
         blocks,
         capitalItems,
         termRows,
@@ -405,15 +388,6 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id">, plans: Pl
         ]),
         rowsOf<{ id: string; name: string }>("plan_pools", planIds, ["id", "name"]),
         costCenterNames(),
-        rowsOf<PlanTrip>("plan_trips", planIds, [
-          "id",
-          "plan_id",
-          "offering_id",
-          "name",
-          "nights",
-          "airfare_cents",
-          "miles",
-        ]),
         blockRows(planIds),
         rowsOf<{ id: string; note: string | null; link: string | null }>("plan_capital_items", ops ? [ops.id] : [], [
           "id",
@@ -485,6 +459,7 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id">, plans: Pl
           chartered: b.chartered ?? null,
           sailor_owned: b.sailor_owned,
         })),
+        costs: blocks.costs,
       };
       const ofPlan = <T extends { plan_id: string }>(rows: T[], m: Plan) => rows.filter((r) => r.plan_id === m.id);
       const knownNames = (m: Plan) => [
@@ -551,17 +526,6 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id">, plans: Pl
                 parts,
               ),
             ]),
-        ),
-        trips: byReport(
-          trips.map((t) => ({
-            plan_id: t.plan_id,
-            key: t.id,
-            offering_id: t.offering_id,
-            name: t.name,
-            nights: t.nights,
-            airfare_cents: t.airfare_cents,
-            miles: t.miles,
-          })),
         ),
         fixedCosts: byReport(fixedCosts.filter((l) => !ofOperations(l))),
         staffTime: byReport(staffTime.filter((l) => !ofOperations(l))),

@@ -84,7 +84,7 @@ describe("reading Financial Plans from Directus", () => {
       expect.objectContaining({ code: "closed_date", plan: ids.summerBudget, date: "2027-07-05" }),
     );
     expect(results?.warnings).toContainEqual(
-      expect.objectContaining({ code: "trip_without_staff", plan: ids.doublehandedBudget }),
+      expect.objectContaining({ code: "short_of_staff", plan: ids.doublehandedBudget }),
     );
   });
 
@@ -139,7 +139,6 @@ describe("reading a Financial Plan's inputs from Directus", () => {
 
   it("reads the Operations Plan's rates, with each bonus on the position it pays, and each boat class's rates", async () => {
     const { operations, products } = await inputs(ids.budget);
-    expect(operations?.rates?.mileage_rate_cents).toBe(70);
     expect(operations?.payrollTaxes.map((t) => [t.name, t.wage_share ?? t.hourly_cents])).toEqual([
       ["Social Security", 0.062],
       ["Medicare", 0.0145],
@@ -226,18 +225,10 @@ describe("reading a Financial Plan's inputs from Directus", () => {
     ]);
   });
 
-  it("reads each program area's trips, and each offering's cost of goods and note", async () => {
-    const { trips, offerings } = await inputs(ids.budget);
-    expect(trips[ids.doublehanded]).toEqual([
-      expect.objectContaining({
-        key: `${ids.doublehandedBudget}:Fall regatta`,
-        offering_id: `${ids.doublehandedBudget}:J-Pod Fall`,
-        name: "Fall regatta",
-        nights: 2,
-        airfare_cents: null,
-        miles: 240,
-      }),
-    ]);
+  it("reads each activity's costs with its staff and boats, and each offering's cost of goods and note", async () => {
+    const { schedule, offerings } = await inputs(ids.budget);
+    const parts = (schedule[ids.doublehanded] ?? []).flatMap((b) => b.activities.map((a) => a.parts));
+    expect(parts).toContainEqual(["Regatta entry $170"]);
     const opti = offerings[ids.summer]?.find((o) => o.key === `${ids.summerBudget}:Opti Camp Week 1`);
     expect(opti).toMatchObject({ cogs_rate: 0.04, note: "Lunch is included." });
   });

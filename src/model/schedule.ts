@@ -1,5 +1,6 @@
 // A program area's schedule: its blocks, and its weeks and days.
 import type { PlanActivity } from "@cyc-seattle/platform/planning";
+import { formatCents } from "./money.ts";
 import { onWaterMinutes } from "./reports.ts";
 
 /** One activity on a program area's schedule. */
@@ -48,6 +49,8 @@ export interface BlockParts {
     chartered: number | null;
     sailor_owned: number | null;
   }[];
+  /** Its other costs, such as food or a van, each the whole amount the planner entered. */
+  costs: { activity_id: string; name: string; amount_cents: number }[];
 }
 
 /** What each kind of activity is called. */
@@ -112,6 +115,10 @@ export function scheduleOf(blocks: BlockRow[], activities: ActivityRow[], parts:
     ...parts.boats
       .filter((b) => b.activity_id === id && (b.chartered ?? 0) > 0)
       .map((b) => counted(b.chartered ?? 0, `chartered ${b.boat_class}`))
+      .sort(),
+    ...parts.costs
+      .filter((c) => c.activity_id === id)
+      .map((c) => `${c.name} ${formatCents(c.amount_cents, c.amount_cents % 100 === 0)}`)
       .sort(),
   ];
   const scheduled = (a: ActivityRow): ScheduledActivity => ({

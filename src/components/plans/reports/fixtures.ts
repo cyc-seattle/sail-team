@@ -14,7 +14,6 @@ import type {
   Product,
   ProgramSettings,
   ReportOffering,
-  Trip,
   SharedCost,
 } from "@/model/reports";
 
@@ -550,10 +549,6 @@ export const summerStaffTime: StaffTime[] = [
 
 /** The Operations Plan's rates for the year, with each bonus on the salaried position it pays. */
 export const reportAssumptions: OperationsAssumptions = {
-  rates: {
-    lodging_per_night_cents: 15_000,
-    mileage_rate_cents: 70,
-  },
   payrollTaxes: [
     { key: "ss", name: "Social Security", wage_share: 0.062, hourly_cents: null },
     { key: "medicare", name: "Medicare", wage_share: 0.0145, hourly_cents: null },
@@ -1024,7 +1019,11 @@ export const summerSchedule: ScheduleBlock[] = summerOfferings
                 date,
                 name: null,
                 activities: [
-                  scheduled(`overnight-${date}`, `Race Camp-${n}`, "16:00:00", "09:00:00", ["2 Coaches", "1 RIB"]),
+                  scheduled(`overnight-${date}`, `Race Camp-${n}`, "16:00:00", "09:00:00", [
+                    "2 Coaches",
+                    "1 RIB",
+                    "Food $450",
+                  ]),
                 ],
               },
             ]
@@ -1034,24 +1033,6 @@ export const summerSchedule: ScheduleBlock[] = summerOfferings
   });
 
 export const closedDays = [{ date: "2027-07-05", name: "Independence Day, observed" }];
-export const doublehandedTrips: Trip[] = [
-  {
-    key: "fall-regatta",
-    offering_id: "J-Pod-Fall",
-    name: "Fall regatta",
-    nights: 2,
-    airfare_cents: null,
-    miles: 240,
-  },
-  {
-    key: "nationals",
-    offering_id: "K-Pod-Summer",
-    name: "Nationals",
-    nights: 5,
-    airfare_cents: 45_000,
-    miles: null,
-  },
-];
 
 const rowWarning = (
   key: string,
