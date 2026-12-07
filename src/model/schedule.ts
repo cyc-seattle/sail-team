@@ -49,8 +49,13 @@ export interface BlockParts {
     chartered: number | null;
     sailor_owned: number | null;
   }[];
-  /** Its other costs, such as food or a van, each the whole amount the planner entered. */
-  costs: { activity_id: string; name: string; amount_cents: number }[];
+  /** Its other costs, such as food or a van: a quantity at one of the year's rates, or the whole amount entered. */
+  costs: {
+    activity_id: string;
+    name: string;
+    amount_cents: number;
+    at: { quantity: number; rate_cents: number } | null;
+  }[];
 }
 
 /** What each kind of activity is called. */
@@ -67,6 +72,8 @@ const KINDS: Record<PlanActivity["kind"], string> = {
 export const kindLabel = (kind: PlanActivity["kind"]) => KINDS[kind] ?? kind;
 
 const amount = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+/** Cents as dollars, without cents when they're whole: "$900", "$0.70". */
+const dollars = (cents: number) => formatCents(cents, cents % 100 === 0);
 
 /** A name as many: "Opti" → "Optis", "Coach" → "Coaches"; one already plural stays. */
 const plural = (name: string) => (/s$/.test(name) ? name : /(ch|sh|x)$/.test(name) ? `${name}es` : `${name}s`);
@@ -118,7 +125,10 @@ export function scheduleOf(blocks: BlockRow[], activities: ActivityRow[], parts:
       .sort(),
     ...parts.costs
       .filter((c) => c.activity_id === id)
-      .map((c) => `${c.name} ${formatCents(c.amount_cents, c.amount_cents % 100 === 0)}`)
+      .map(
+        (c) =>
+          `${c.name} ${dollars(c.amount_cents)}${c.at ? ` (${amount(c.at.quantity)} × ${dollars(c.at.rate_cents)})` : ""}`,
+      )
       .sort(),
   ];
   const scheduled = (a: ActivityRow): ScheduledActivity => ({

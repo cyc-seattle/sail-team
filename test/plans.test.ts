@@ -156,7 +156,10 @@ describe("reading a Financial Plan's inputs from Directus", () => {
 
   it("reads the Operations Plan's rates, with each bonus on the position it pays, and each boat class's rates", async () => {
     const { operations, products } = await inputs(ids.budget);
-    expect(operations?.rates).toEqual({ lodging_per_night_cents: 15_000, mileage_rate_cents: 70 });
+    expect(operations?.rates.map((r) => [r.name, r.amount_cents])).toEqual([
+      ["Lodging, a night", 15_000],
+      ["Mileage, a mile", 70],
+    ]);
     expect(operations?.payrollTaxes.map((t) => [t.name, t.wage_share ?? t.hourly_cents])).toEqual([
       ["Social Security", 0.062],
       ["Medicare", 0.0145],
@@ -247,7 +250,7 @@ describe("reading a Financial Plan's inputs from Directus", () => {
   it("reads each activity's costs with its staff and boats, and each offering's cost of goods and note", async () => {
     const { schedule, offerings } = await inputs(ids.budget);
     const parts = (schedule[ids.doublehanded] ?? []).flatMap((b) => b.activities.map((a) => a.parts));
-    expect(parts).toContainEqual(["Regatta entry $170"]);
+    expect(parts).toContainEqual(["Hotel $600 (4 × $150)", "Regatta entry $170"]);
     const opti = offerings[ids.summer]?.find((o) => o.key === `${ids.summerBudget}:Opti Camp Week 1`);
     expect(opti).toMatchObject({ cogs_rate: 0.04, note: "Lunch is included." });
   });

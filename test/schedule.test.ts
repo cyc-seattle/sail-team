@@ -80,8 +80,9 @@ describe("scheduleOf", () => {
           { activity_id: "a", boat_class: "RIB", count: 1, chartered: 1, sailor_owned: null },
         ],
         costs: [
-          { activity_id: "a", name: "Van rental", amount_cents: 40_000 },
-          { activity_id: "a", name: "Food", amount_cents: 45_050 },
+          { activity_id: "a", name: "Van rental", amount_cents: 40_000, at: null },
+          { activity_id: "a", name: "Food", amount_cents: 45_050, at: null },
+          { activity_id: "a", name: "Hotel", amount_cents: 90_000, at: { quantity: 6, rate_cents: 15_000 } },
         ],
       },
     );
@@ -100,6 +101,7 @@ describe("scheduleOf", () => {
               "3 sailor-owned 420s",
               "1 chartered RIB",
               "Food $450.50",
+              "Hotel $900 (6 × $150)",
               "Van rental $400",
             ],
           ],

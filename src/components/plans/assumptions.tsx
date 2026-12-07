@@ -243,17 +243,15 @@ export function OperationsAssumptionsView({
   return (
     <div className={reportSections}>
       <SectionPair>
-        {a.rates && (
+        {a.rates.length > 0 && (
           <TableSection title="Rates" level={2}>
             <RateTable label="Rates" head={["Rate", "Amount"]}>
-              <TableRow>
-                <NameCell warnings={about(warnings, "lodging_per_night_cents")}>Lodging, per night</NameCell>
-                <Num>{money(a.rates.lodging_per_night_cents, true)}</Num>
-              </TableRow>
-              <TableRow>
-                <NameCell warnings={about(warnings, "mileage_rate_cents")}>Mileage, per mile</NameCell>
-                <Num>{money(a.rates.mileage_rate_cents)}</Num>
-              </TableRow>
+              {a.rates.map((r) => (
+                <TableRow key={r.key}>
+                  <NameCell warnings={about(warnings, r.key)}>{r.name}</NameCell>
+                  <Num>{money(r.amount_cents, r.amount_cents % 100 === 0)}</Num>
+                </TableRow>
+              ))}
             </RateTable>
           </TableSection>
         )}

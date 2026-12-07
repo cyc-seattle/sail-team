@@ -267,7 +267,7 @@ export const doublehandedSchedule: ScheduleBlock[] = doublehandedOfferings.flatM
           start_time: "09:00:00",
           end_time: "16:00:00",
           on_water_minutes: 294,
-          parts: ["2 Coaches", "2 RIBs"],
+          parts: ["2 Coaches", "2 RIBs", "Hotel $600 (4 × $150)", "Regatta entry $170"],
         },
         leg("back", "16:30:00", "18:30:00"),
       ],
@@ -580,7 +580,10 @@ export const summerStaffTime: StaffTime[] = [
 
 /** The Operations Plan's rates for the year, with each bonus on the salaried position it pays. */
 export const reportAssumptions: OperationsAssumptions = {
-  rates: { lodging_per_night_cents: 15_000, mileage_rate_cents: 70 },
+  rates: [
+    { key: "lodging", name: "Lodging, a night", amount_cents: 15_000 },
+    { key: "mileage", name: "Mileage, a mile", amount_cents: 70 },
+  ],
   payrollTaxes: [
     { key: "ss", name: "Social Security", wage_share: 0.062, hourly_cents: null },
     { key: "medicare", name: "Medicare", wage_share: 0.0145, hourly_cents: null },
