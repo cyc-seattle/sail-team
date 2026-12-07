@@ -341,19 +341,19 @@ export function budget(offerings: ReportOffering[]): (InAndOut & { name: string 
   return groupsOf(offerings).map(({ name, offerings: own }) => ({ name, ...moneyOf(own) }));
 }
 
-/** An account's Form 990 line, from the catalog's `form_990_lines`, or none. */
+/** An account's Form 990 line, from the catalog's `form_990_lines`, with the line it's under, or none. */
 export interface Form990 {
-  form_990_line_id: { part: string; line: string } | null;
+  form_990_line_id: { part: string; line: string; parent_id: { line: string } | null } | null;
 }
 
 /**
- * A revenue account's source, by its Form 990 Part VIII line: line 1, such as 1f, is contributions and grants, line 2
- * program service revenue, and any other line other revenue. Null when it has no Part VIII line.
+ * A revenue account's source, by the top line of its Form 990 Part VIII line, such as 1 for 1f: 1 is contributions and
+ * grants, 2 program service revenue, and any other other revenue. Null when it has no Part VIII line.
  */
 export function sourceOf({ form_990_line_id: line }: Form990): RevenueSource | null {
   if (line?.part !== "VIII") return null;
-  const number = Number.parseInt(line.line, 10);
-  return number === 1 ? "contributions" : number === 2 ? "program_service" : "other";
+  const top = line.parent_id?.line ?? line.line;
+  return top === "1" ? "contributions" : top === "2" ? "program_service" : "other";
 }
 
 /** The year's revenue by source, net of cost of goods sold, and its expenses by function, as Form 990 groups them. */

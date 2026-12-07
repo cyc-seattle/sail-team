@@ -166,12 +166,17 @@ describe("fees", () => {
 });
 
 describe("sourceOf", () => {
-  const account = (part: string, line: string) => ({ form_990_line_id: { part, line } });
+  const account = (part: string, line: string, parent: string | null = null) => ({
+    form_990_line_id: { part, line, parent_id: parent === null ? null : { line: parent } },
+  });
 
-  it("tells revenue's source by its Form 990 Part VIII line", () => {
-    expect(sourceOf(account("VIII", "1f"))).toBe("contributions");
-    expect(sourceOf(account("VIII", "2a"))).toBe("program_service");
-    expect(sourceOf(account("VIII", "10a"))).toBe("other");
+  it("tells revenue's source by the top line of its Form 990 Part VIII line", () => {
+    expect(sourceOf(account("VIII", "1f", "1"))).toBe("contributions");
+    expect(sourceOf(account("VIII", "2a", "2"))).toBe("program_service");
+    expect(sourceOf(account("VIII", "2"))).toBe("program_service");
+    expect(sourceOf(account("VIII", "10a", "10"))).toBe("other");
+    // Never by a prefix: line 11's sub-lines aren't line 1's.
+    expect(sourceOf(account("VIII", "11a", "11"))).toBe("other");
     expect(sourceOf(account("IX", "2"))).toBeNull();
     expect(sourceOf({ form_990_line_id: null })).toBeNull();
   });

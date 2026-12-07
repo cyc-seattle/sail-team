@@ -29,15 +29,26 @@ export const ids = {
 
 /** The Form 990 lines the made-up accounts are reported on, as platform's `form_990_lines` holds them. */
 const form990Lines = [
-  ["VIII", "1f", "All other contributions, gifts, grants"],
-  ["VIII", "2a", "Program service revenue"],
-  ["VIII", "6a", "Rents"],
-  ["VIII", "10b", "Cost of goods sold"],
+  ["VIII", "1", "Contributions, gifts, grants, and other similar amounts"],
+  ["VIII", "1f", "All other contributions, gifts, grants", "1"],
+  ["VIII", "2", "Program service revenue"],
+  ["VIII", "2a", "Program service revenue", "2"],
+  ["VIII", "6", "Rents"],
+  ["VIII", "6a", "Gross rents", "6"],
+  ["VIII", "10", "Sales of inventory"],
+  ["VIII", "10b", "Cost of goods sold", "10"],
   ["IX", "7", "Other salaries and wages"],
   ["IX", "10", "Payroll taxes"],
   ["IX", "16", "Occupancy"],
   ["IX", "23", "Insurance"],
-].map(([part, line, name], i) => ({ id: id(70 + i), part: part!, line: line!, name: name! }));
+].map(([part, line, name, parent], i) => ({
+  id: id(70 + i),
+  part: part!,
+  line: line!,
+  name: name!,
+  // A sub-line, such as 1f, links to its line.
+  parent_id: parent ? id(70 + i - 1) : null,
+}));
 const lineId = (part: string, line: string) => form990Lines.find((l) => l.part === part && l.line === line)!.id;
 
 const account = (
@@ -851,8 +862,15 @@ function results(setRow: Row, calculatedAt: string, platformVersion: string | nu
   };
   const accountOf = (accountId: string) => {
     const a = catalog.accounts.find((x) => x.id === accountId)!;
-    const line = form990Lines.find((l) => l.id === a.form_990_line_id) ?? null;
-    return { id: a.id, type: a.type, number: a.number, name: a.name, form_990_line_id: line };
+    const line = form990Lines.find((l) => l.id === a.form_990_line_id);
+    const parent = form990Lines.find((l) => l.id === line?.parent_id);
+    return {
+      id: a.id,
+      type: a.type,
+      number: a.number,
+      name: a.name,
+      form_990_line_id: line ? { ...line, parent_id: parent ?? null } : null,
+    };
   };
   const setId = setRow["id"];
   return {
