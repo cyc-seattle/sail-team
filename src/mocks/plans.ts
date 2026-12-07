@@ -831,9 +831,6 @@ function results(setRow: Row, calculatedAt: string, platformVersion: string | nu
     fiscal_year: 2027,
     plans: own.map(({ id, kind, program_area_id }) => ({ id, kind, program_area_id })),
     ...Object.fromEntries(rowTables.map((table) => [table, rowsOf(planIds, table)])),
-    // Platform 21's engine still reads trips and rates, which cyc-seattle/platform#486 stops.
-    plan_trips: [],
-    plan_rates: [],
   } as unknown as PlanData;
   const out = computePlan(data);
   const operations = own.find((p) => p.kind === "operations")?.id;
