@@ -31,11 +31,11 @@ export const Calendar: Story = {};
 export const ABlock: Story = {
   args: { day: "2027-06-29" },
   play: async ({ canvas }) => {
-    const dock = canvas.getByRole("group", { name: "Morning dock" });
-    await expect(dock).toHaveTextContent("Guppies");
-    await expect(dock).toHaveTextContent("Shared");
-    await expect(dock).toHaveTextContent("2 RIBs");
-    await expect(dock).toHaveTextContent("of 10 participants");
+    const camp = canvas.getByRole("group", { name: "Summer Camp" });
+    await expect(camp).toHaveTextContent("Guppies");
+    await expect(camp).toHaveTextContent("Shared");
+    await expect(camp).toHaveTextContent("6 RIBs");
+    await expect(camp).toHaveTextContent("of 10 participants");
   },
 };
 
@@ -46,6 +46,17 @@ export const AShortActivity: Story = {
     await userEvent.click(canvas.getAllByRole("button", { name: /^Setup/ })[0]!);
     const body = within(canvasElement.ownerDocument.body);
     await expect(await body.findByRole("dialog", { name: /^Setup/ })).toHaveTextContent("4 Instructors");
+  },
+};
+
+/** An overnight runs to the end of its day, and goes on the next morning. */
+export const AnOvernight: Story = {
+  args: { day: "2027-06-30" },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText("4:30 PM–9:00 AM")).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: /^Thu 1/ }));
+    await expect(canvas.getByText("· Continued", { exact: false })).toBeVisible();
+    await expect(canvas.getByText("4:30 PM–9:00 AM")).toBeVisible();
   },
 };
 

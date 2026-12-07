@@ -7,8 +7,6 @@ export interface LineAmount {
   name: string;
   /** How the engine worked them out, such as "0.1 × wages". */
   explanation: string | null;
-  /** How many offerings they're on. */
-  offerings: number;
   cents: number;
 }
 
@@ -446,7 +444,6 @@ export function lineAmounts(lines: Line[]): LineAmount[] {
     .map((own) => ({
       name: own[0]!.name,
       explanation: own[0]!.explanation ?? null,
-      offerings: new Set(own.filter((l) => l.cost_center_type === "offering").map((l) => l.cost_center_id)).size,
       cents: sum(own),
     }))
     .sort((a, b) => b.cents - a.cents || a.name.localeCompare(b.name));

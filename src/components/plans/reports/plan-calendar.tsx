@@ -9,6 +9,7 @@ import {
 } from "@/model/reports";
 import { distinct, placeOf, warningCount, worstOf } from "@/model/warnings";
 import {
+  blocksOn,
   dayOf,
   formatShortDay,
   kindLabel,
@@ -21,8 +22,9 @@ import {
   weekdayOf,
   weekOf,
   weeksOf,
+  type DayActivity,
+  type DayBlock,
   type ScheduleBlock,
-  type ScheduledActivity,
 } from "@/model/schedule";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
@@ -49,12 +51,11 @@ export interface PlanCalendarProps {
 }
 
 const HOUR = 56;
-const minutes = (t: string | null, or: number) => (t ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) : or);
-const hourName = (h: number) => (h === 12 ? "12 PM" : h > 12 ? `${h - 12} PM` : `${h} AM`);
+const hourName = (h: number) => (h === 0 ? "12 AM" : h === 12 ? "12 PM" : h > 12 ? `${h - 12} PM` : `${h} AM`);
 
 /** A block on the chosen day: its times, and the column it takes beside the blocks it overlaps. */
 interface Placed {
-  block: ScheduleBlock;
+  block: DayBlock;
   start: number;
   end: number;
   column: number;
@@ -64,18 +65,16 @@ interface Placed {
 const SHORT = 45;
 /** Room above a block for its name. */
 const NAMED = 18;
-const startOf = (a: ScheduledActivity) => minutes(a.start_time, 9 * 60);
-const endOf = (a: ScheduledActivity) => minutes(a.end_time, 12 * 60);
 
 /**
  * Each of a block's activities' place across it, as fractions of its width: side by side with those it overlaps, and
  * across the free columns beside it, so a setup before the camps spans them all. A column of only activities with no
  * offering, such as the coach boats the camps share, is half as wide.
  */
-function columnsOf(list: ScheduledActivity[]): Map<string, { left: number; width: number }> {
-  const overlap = (x: ScheduledActivity, y: ScheduledActivity) => startOf(x) < endOf(y) && startOf(y) < endOf(x);
+function columnsOf(list: DayActivity[]): Map<string, { left: number; width: number }> {
+  const overlap = (x: DayActivity, y: DayActivity) => x.from < y.to && y.from < x.to;
   const column = new Map<string, number>();
-  for (const a of [...list].sort((x, y) => startOf(x) - startOf(y))) {
+  for (const a of [...list].sort((x, y) => x.from - y.from)) {
     let c = 0;
     while (list.some((b) => column.get(b.key) === c && overlap(a, b))) {
       c++;
@@ -185,12 +184,11 @@ export function PlanCalendar({ areas, closedDays, day, onDayChange, warnings = [
   const days = weekDays(weekOf(today));
   const closedOn = (d: string) => closedDays.find((c) => c.date === d);
   const placed: Placed[] = [];
-  for (const p of all
-    .filter((b) => b.date === today)
+  for (const p of blocksOn(all, today)
     .map((block) => ({
       block,
-      start: Math.min(...block.activities.map((a) => minutes(a.start_time, 9 * 60))),
-      end: Math.max(...block.activities.map((a) => minutes(a.end_time, 12 * 60))),
+      start: Math.min(...block.activities.map((a) => a.from)),
+      end: Math.max(...block.activities.map((a) => a.to)),
       column: 0,
     }))
     .sort((a, b) => a.start - b.start || a.block.key.localeCompare(b.block.key))) {
@@ -202,8 +200,9 @@ export function PlanCalendar({ areas, closedDays, day, onDayChange, warnings = [
   }
   const columns = Math.max(1, ...placed.map((p) => p.column + 1));
   // An hour more when a block's name, above it, would be cut off.
-  const first = Math.floor(
-    Math.min(8 * 60, ...placed.map((p) => p.start - (p.block.activities.length > 1 ? 20 : 0))) / 60,
+  const first = Math.max(
+    0,
+    Math.floor(Math.min(8 * 60, ...placed.map((p) => p.start - (p.block.activities.length > 1 ? 20 : 0))) / 60),
   );
   const last = Math.ceil(Math.max(17 * 60, ...placed.map((p) => p.end)) / 60);
   const hours = Array.from({ length: last - first }, (_, i) => first + i);
@@ -318,8 +317,9 @@ export function PlanCalendar({ areas, closedDays, day, onDayChange, warnings = [
                         program={a.offering_id === null ? null : programOf(a.offering_id)}
                         style={{
                           ...colorOf(p.block.key, a.offering_id),
-                          top: top(startOf(a)) - top(p.start) + inset,
-                          height: Math.max(18, top(endOf(a)) - top(startOf(a)) - 2),
+                          top: top(a.from) - top(p.start) + inset,
+                          // Only its own time, so a short setup never runs under the activities after it.
+                          height: Math.max(4, top(a.to) - top(a.from) - 2),
                           left: `calc(${left * 100}% + ${inset}px)`,
                           width: `calc(${width * 100}% - ${2 * inset + 2}px)`,
                         }}
@@ -346,8 +346,8 @@ export function PlanCalendar({ areas, closedDays, day, onDayChange, warnings = [
 
 /**
  * One activity on the day: its program and session, or for one with no offering its kind, or Shared; its times, its
- * participants, and its staff and boats, one to a line. Setup, clean up and travel are hatched. One too short to show its
- * staff and boats opens to them.
+ * participants, and its staff and boats, one to a line. Setup, clean up and travel are hatched, and Shared, in a column
+ * too narrow to read across, is pale and turned on its side. One too short to show its staff and boats opens to them.
  */
 function ActivityBox({
   activity: a,
@@ -355,7 +355,7 @@ function ActivityBox({
   program,
   style,
 }: {
-  activity: ScheduledActivity;
+  activity: DayActivity;
   offering: NumberedOffering | undefined;
   program: string | null;
   style: CSSProperties;
@@ -363,17 +363,22 @@ function ActivityBox({
   const around = AROUND.has(a.kind);
   const name = program ?? (around ? kindLabel(a.kind) : "Shared");
   const times = timeSpan(a.start_time, a.end_time);
-  const short = endOf(a) - startOf(a) < SHORT;
+  const length = a.to - a.from;
+  const short = length < SHORT;
+  const shared = program === null && !around;
   const className = cn(
     "absolute overflow-hidden rounded-sm px-1 py-0.5 text-left leading-snug",
     around
       ? "border border-dashed border-(--program)/60 bg-[repeating-linear-gradient(135deg,color-mix(in_oklab,var(--program)_14%,var(--background))_0_6px,color-mix(in_oklab,var(--program)_28%,var(--background))_6px_8px)] text-foreground"
-      : "bg-(--program) text-(--program-foreground)",
+      : shared
+        ? "border border-(--program)/60 bg-[color-mix(in_oklab,var(--program)_18%,var(--background))] text-foreground"
+        : "bg-(--program) text-(--program-foreground)",
   );
   const label = (
     <>
       <span className="font-medium">{name}</span>
       {program !== null && around && <> · {kindLabel(a.kind)}</>}
+      {a.continued && <> · Continued</>}
     </>
   );
   if (short) {
@@ -384,16 +389,19 @@ function ActivityBox({
           delay={100}
           className={cn(
             className,
-            "cursor-pointer truncate outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+            "flex cursor-pointer items-center truncate py-0 leading-none outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+            length < 20 && "text-[0.625rem]",
           )}
           style={style}
         >
-          {label} {times}
+          <span className="truncate">
+            {label} {times}
+          </span>
         </PopoverTrigger>
         <PopoverContent
           side="bottom"
           className="w-auto max-w-xs text-xs"
-          aria-label={`${program !== null && around ? `${name} · ${kindLabel(a.kind)}` : name}, ${times}`}
+          aria-label={`${program !== null && around ? `${name} · ${kindLabel(a.kind)}` : name}${a.continued ? " · Continued" : ""}, ${times}`}
         >
           <p>
             {label} · {times}
@@ -409,6 +417,24 @@ function ActivityBox({
           )}
         </PopoverContent>
       </Popover>
+    );
+  }
+  if (shared) {
+    return (
+      // On the box itself, so a column too narrow for it all keeps its name and cuts its staff and boats.
+      <div className={cn(className, "py-1 pr-0 pl-0.5 leading-tight [writing-mode:vertical-lr]")} style={style}>
+        <span className="block truncate">{label}</span>
+        <span className="block truncate">{times}</span>
+        {a.parts.length > 0 && (
+          <ul aria-label="Staff and boats" className="ml-1">
+            {a.parts.map((part) => (
+              <li key={part} className="truncate">
+                {part}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     );
   }
   return (
