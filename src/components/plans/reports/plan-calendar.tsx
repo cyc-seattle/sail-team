@@ -346,8 +346,9 @@ export function PlanCalendar({ areas, closedDays, day, onDayChange, warnings = [
 
 /**
  * One activity on the day: its program and session, or for one with no offering its kind, or Shared; its times, its
- * participants, and its staff and boats, one to a line. Setup, clean up and travel are hatched, and Shared, in a column
- * too narrow to read across, is pale and turned on its side. One too short to show its staff and boats opens to them.
+ * participants, and its staff and boats, one to a line. An offering's is a pale wash of its program's color with a bar
+ * of it; setup, clean up and travel are hatched; and Shared, in a column too narrow to read across, is grey and turned
+ * on its side, without its times. One too short to show its staff and boats opens to them.
  */
 function ActivityBox({
   activity: a,
@@ -372,11 +373,11 @@ function ActivityBox({
       ? "border border-dashed border-(--program)/60 bg-[repeating-linear-gradient(135deg,color-mix(in_oklab,var(--program)_14%,var(--background))_0_6px,color-mix(in_oklab,var(--program)_28%,var(--background))_6px_8px)] text-foreground"
       : shared
         ? "border border-(--program)/60 bg-[color-mix(in_oklab,var(--program)_18%,var(--background))] text-foreground"
-        : "bg-(--program) text-(--program-foreground)",
+        : "border-l-4 border-(--program) bg-[color-mix(in_oklab,var(--program)_8%,var(--background))] text-foreground",
   );
   const label = (
     <>
-      <span className="font-medium">{name}</span>
+      <span className={program !== null && !around ? "font-semibold" : "font-medium"}>{name}</span>
       {program !== null && around && <> · {kindLabel(a.kind)}</>}
       {a.continued && <> · Continued</>}
     </>
@@ -421,27 +422,29 @@ function ActivityBox({
   }
   if (shared) {
     return (
-      // On the box itself, so a column too narrow for it all keeps its name and cuts its staff and boats.
-      <div className={cn(className, "py-1 pr-0 pl-0.5 leading-tight [writing-mode:vertical-lr]")} style={style}>
-        <span className="block truncate">{label}</span>
-        <span className="block truncate">{times}</span>
-        {a.parts.length > 0 && (
-          <ul aria-label="Staff and boats" className="ml-1">
-            {a.parts.map((part) => (
-              <li key={part} className="truncate">
-                {part}
-              </li>
-            ))}
-          </ul>
-        )}
+      <div className={cn(className, "p-0")} style={style}>
+        {/* Read from the bottom up, its name first, on the left. Clipping inside the turn keeps the name when the
+            column is too narrow for its staff and boats. */}
+        <div className="size-full rotate-180 overflow-hidden px-0.5 py-1 leading-tight [writing-mode:vertical-rl]">
+          <span className="block truncate">{label}</span>
+          {a.parts.length > 0 && (
+            <ul aria-label="Staff and boats" className="mr-1">
+              {a.parts.map((part) => (
+                <li key={part} className="truncate">
+                  {part}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
     );
   }
   return (
     <div className={className} style={style}>
-      <span className="block truncate">{label}</span>
-      {offering && !around && <span className="block truncate">{offering.own}</span>}
-      <span className="block truncate">
+      <span className={cn("block truncate", !around && "text-sm")}>{label}</span>
+      <span className={cn("block truncate", !around && "text-muted-foreground")}>
+        {offering && !around && <>{offering.own} · </>}
         {program !== null && !around && a.kind !== "practice" && <>{kindLabel(a.kind)} · </>}
         {times}
       </span>
@@ -451,7 +454,10 @@ function ActivityBox({
         </span>
       )}
       {a.parts.length > 0 && (
-        <ul aria-label="Staff and boats" className="mt-1">
+        <ul
+          aria-label="Staff and boats"
+          className={cn("mt-1", !around && "border-t border-(--program)/30 pt-1 text-muted-foreground")}
+        >
           {a.parts.map((part) => (
             <li key={part} className="truncate">
               {part}
