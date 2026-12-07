@@ -1022,7 +1022,7 @@ export const summerSchedule: ScheduleBlock[] = summerOfferings
                 date,
                 name: null,
                 activities: [
-                  scheduled(`overnight-${date}`, `Race Camp-${n}`, "16:30:00", "09:00:00", ["2 Coaches", "1 RIB"]),
+                  scheduled(`overnight-${date}`, `Race Camp-${n}`, "16:00:00", "09:00:00", ["2 Coaches", "1 RIB"]),
                 ],
               },
             ]
