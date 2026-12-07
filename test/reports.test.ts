@@ -12,8 +12,9 @@ import {
   productsOf,
   reportOffering,
   fees,
-  functionalExpenses,
   notesOf,
+  sourceOf,
+  yearOf,
   sortRows,
   type OverviewRow,
   type ReportOffering,
@@ -35,17 +36,17 @@ const row = (name: string, revenue: number, offerings = 1): OverviewRow => ({
 });
 
 describe("sortRows", () => {
-  const rows = [row("Non-program", 900, 0), row("Adventure", 100), row("Summer", 500)];
+  const rows = [row("Other revenue", 900, 0), row("Adventure", 100), row("Summer", 500)];
 
-  it("puts the largest revenue first, and Non-program last", () => {
-    expect(sortRows(rows, defaultSort).map((r) => r.name)).toEqual(["Summer", "Adventure", "Non-program"]);
+  it("puts the largest revenue first, and Other revenue last", () => {
+    expect(sortRows(rows, defaultSort).map((r) => r.name)).toEqual(["Summer", "Adventure", "Other revenue"]);
   });
 
-  it("sorts by name from A, and keeps Non-program last", () => {
+  it("sorts by name from A, and keeps Other revenue last", () => {
     expect(sortRows(rows, nextSort(defaultSort, "name")).map((r) => r.name)).toEqual([
       "Adventure",
       "Summer",
-      "Non-program",
+      "Other revenue",
     ]);
   });
 });
@@ -71,7 +72,7 @@ const offering = (program: string, session: string, starts_on: string): ReportOf
   ends_on: starts_on,
   fee_cents: 0,
   estimated: 0,
-  max: 0,
+  capacity: 0,
   days: 0,
   hours: 0,
   cogs_rate: null,
@@ -164,8 +165,20 @@ describe("fees", () => {
   });
 });
 
-describe("functionalExpenses", () => {
-  const line = (fields: Partial<Parameters<typeof functionalExpenses>[0][number]>) => ({
+describe("sourceOf", () => {
+  const account = (form_990_part: string | null, form_990_line: string | null) => ({ form_990_part, form_990_line });
+
+  it("tells revenue's source by its Form 990 Part VIII line", () => {
+    expect(sourceOf(account("VIII", "1f"))).toBe("contributions");
+    expect(sourceOf(account("Part VIII", "line 2a"))).toBe("program_service");
+    expect(sourceOf(account("VIII", "10a"))).toBe("other");
+    expect(sourceOf(account("IX", "2"))).toBeNull();
+    expect(sourceOf(account(null, null))).toBeNull();
+  });
+});
+
+describe("yearOf", () => {
+  const line = (fields: Partial<Parameters<typeof yearOf>[0][number]>) => ({
     key: "line",
     name: "Line",
     account_number: null,
@@ -174,34 +187,52 @@ describe("functionalExpenses", () => {
     revenue: false,
     capital: false,
     function: "program" as const,
+    source: null,
     ...fields,
   });
 
-  it("adds up expenses by function, leaving out revenue and capital, and counts none as management", () => {
+  it("adds up revenue by source, net of cost of goods sold, expenses by function, and capital purchases", () => {
     expect(
-      functionalExpenses([
+      yearOf([
         line({ amount_cents: 500 }),
-        line({ key: "pool:ga:insurance", amount_cents: 200, function: "management" }),
-        line({ amount_cents: 50, function: null }),
+        line({ key: "pool:mg:insurance", amount_cents: 200, function: "management" }),
         line({ amount_cents: 70, function: "fundraising" }),
-        line({ amount_cents: 1_000, revenue: true }),
-        line({ amount_cents: 9_000, capital: true }),
+        line({ amount_cents: 1_000, revenue: true, function: null, source: "program_service" }),
+        line({ amount_cents: 300, revenue: true, function: null, source: "contributions" }),
+        line({ amount_cents: 400, revenue: true, function: null, source: "other" }),
+        // Cost of goods sold, which the engine gives no function.
+        line({ amount_cents: 150, function: null }),
+        line({ amount_cents: 9_000, capital: true, function: null }),
       ]),
-    ).toEqual({ program_cents: 500, management_cents: 250, fundraising_cents: 70 });
+    ).toEqual({
+      program_service_cents: 1_000,
+      contributions_cents: 300,
+      other_cents: 250,
+      unclassified_cents: 0,
+      program_cents: 500,
+      management_cents: 200,
+      fundraising_cents: 70,
+      capital_purchases_cents: 9_000,
+    });
+  });
+
+  it("keeps revenue on an account with no Form 990 line apart, as not classified", () => {
+    const year = yearOf([line({ amount_cents: 1_000, revenue: true, function: null })]);
+    expect([year.program_service_cents, year.other_cents, year.unclassified_cents]).toEqual([0, 0, 1_000]);
   });
 });
 
 describe("enrollment", () => {
   const offerings = [
-    { ...offering("J-Pod", "Fall", "2027-09-07"), estimated: 10, max: 16, days: 20 },
-    { ...offering("K-Pod", "Spring", "2027-03-02"), estimated: 12, max: 16, days: 20 },
-    { ...offering("J-Pod", "Spring", "2027-03-01"), estimated: 8, max: 16, days: 20 },
+    { ...offering("J-Pod", "Fall", "2027-09-07"), estimated: 10, capacity: 16, days: 20 },
+    { ...offering("K-Pod", "Spring", "2027-03-02"), estimated: 12, capacity: 16, days: 20 },
+    { ...offering("J-Pod", "Spring", "2027-03-01"), estimated: 8, capacity: 16, days: 20 },
   ];
 
   it("adds up each program, A to Z", () => {
     expect(enrollment(offerings)).toEqual([
-      { name: "J-Pod", offerings: 2, sailors: 18, max: 32, sailor_days: 360 },
-      { name: "K-Pod", offerings: 1, sailors: 12, max: 16, sailor_days: 240 },
+      { name: "J-Pod", offerings: 2, sailors: 18, capacity: 32, sailor_days: 360 },
+      { name: "K-Pod", offerings: 1, sailors: 12, capacity: 16, sailor_days: 240 },
     ]);
   });
 });
@@ -290,11 +321,11 @@ describe("reportOffering", () => {
     ).toMatchObject({ days: 2, hours: 9 });
   });
 
-  it("names its session by its name when it has none, and takes its sailors as its max when it has no capacity", () => {
+  it("names its session by its name when it has none, and takes its target enrollment as its capacity when it has none", () => {
     expect(reportOffering(offering, [])).toMatchObject({
       session: "Camp, week 1",
-      max: 8,
-      max_set: false,
+      capacity: 8,
+      capacity_set: false,
       fee_cents: 50_000,
     });
   });
@@ -309,19 +340,19 @@ describe("withResults", () => {
     ends_on: "2027-07-09",
     fee_cents: 0,
     estimated: 8,
-    max: 10,
+    capacity: 10,
     days: 5,
     hours: 15,
     cogs_rate: null,
     note: null,
   });
 
-  it("gives each offering its room, breakeven and money from its own P&L row, and none without one", () => {
+  it("gives each offering its allocated capacity, breakeven and money from its own P&L row, and none without one", () => {
     const pnl = [
       {
         level: "offering" as const,
         subject_id: "w1",
-        allocation_holds: 12,
+        allocated_capacity: 12,
         breakeven_enrollment: 6,
         revenue_cents: 500,
         expense_cents: 300,
@@ -331,7 +362,7 @@ describe("withResults", () => {
       {
         level: "product" as const,
         subject_id: "w2",
-        allocation_holds: 99,
+        allocated_capacity: 99,
         breakeven_enrollment: 99,
         revenue_cents: 99,
         expense_cents: 99,
@@ -340,8 +371,8 @@ describe("withResults", () => {
       },
     ];
     expect(withResults([offering("w1"), offering("w2")], pnl)).toMatchObject([
-      { key: "w1", room: 12, breakeven: 6, revenue_cents: 500, expense_cents: 300 },
-      { key: "w2", room: null, breakeven: null, revenue_cents: 0, expense_cents: 0 },
+      { key: "w1", allocated_capacity: 12, breakeven: 6, revenue_cents: 500, expense_cents: 300 },
+      { key: "w2", allocated_capacity: null, breakeven: null, revenue_cents: 0, expense_cents: 0 },
     ]);
   });
 });
@@ -384,11 +415,11 @@ describe("productsOf", () => {
       ]);
     expect(products(700)).toEqual([
       ["Organization", 500],
-      ["Unallocated indirect costs", 700],
+      ["Under-recovered indirect costs", 700],
     ]);
     expect(products(-200)).toEqual([
       ["Organization", 500],
-      ["Over-allocated indirect costs", -200],
+      ["Over-recovered indirect costs", -200],
     ]);
   });
 });
@@ -434,27 +465,26 @@ describe("capitalList", () => {
     revenue: false,
     capital: true,
     function: null,
+    source: null,
+    pool: null,
     explanation: null,
     plan: null,
   });
   const totals = {
-    operating_revenue_cents: 0,
-    operating_expense_cents: 0,
-    operating_net_cents: 4_000,
-    fundraising_revenue_cents: 0,
-    fundraising_expense_cents: 0,
-    fundraising_net_cents: 2_000,
-    capital_cents: 0,
-    total_cents: 0,
+    revenue_cents: 10_000,
+    expenses_cents: 4_000,
+    change_in_net_assets_cents: 6_000,
+    capital_purchases_cents: 8_000,
+    net_change_in_cash_cents: -2_000,
   };
 
   it("lists the ranked items, then capital entered as a budget line with no rank, and what the money covers", () => {
     const { items, available_cents } = capitalList(
       {
         totals,
-        lines: [line("capital:boat", "Coach boat", 5_000), line("budget:trailer", "Trailer", 3_000)],
+        lines: [line("capital:boat", "Powerboat", 5_000), line("budget:trailer", "Trailer", 3_000)],
         capital: [
-          { rank: 1, key: "boat", name: "Coach boat", amount_cents: 5_000, running_cents: 5_000, funded: true },
+          { rank: 1, key: "boat", name: "Powerboat", amount_cents: 5_000, running_cents: 5_000, funded: true },
           { rank: 2, key: "trailer", name: "Trailer", amount_cents: 3_000, running_cents: 8_000, funded: false },
         ],
       },
@@ -462,18 +492,18 @@ describe("capitalList", () => {
     );
     expect(available_cents).toBe(6_000);
     expect(items.map((i) => [i.rank, i.name, i.account_number, i.running_cents, i.funded, i.note])).toEqual([
-      [1, "Coach boat", "1510", 5_000, true, "Replaces the oldest RIB"],
+      [1, "Powerboat", "1510", 5_000, true, "Replaces the oldest RIB"],
       [null, "Trailer", "1510", 8_000, false, null],
     ]);
   });
 
   it("lists results from before capital was ranked with no rank, in their order", () => {
     const { items } = capitalList(
-      { totals, lines: [line("budget:boat", "Coach boat", 5_000), line("budget:sails", "Sails", 2_000)], capital: [] },
+      { totals, lines: [line("budget:boat", "Powerboat", 5_000), line("budget:sails", "Sails", 2_000)], capital: [] },
       {},
     );
     expect(items.map((i) => [i.rank, i.name, i.running_cents, i.funded])).toEqual([
-      [null, "Coach boat", 5_000, true],
+      [null, "Powerboat", 5_000, true],
       [null, "Sails", 7_000, false],
     ]);
   });

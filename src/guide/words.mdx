@@ -18,9 +18,8 @@ column too narrow.
 - "Enrollment", not "Sailors and days" or "Sailors by session".
 - "Staff levels", not "Coach and staff pay".
 - "Duplicate", not "Start a draft from this".
-- "Allocated" and "Unallocated", not "To programs" and "No program pays".
-- For indirect costs, "Allocated", "Unallocated" and "Over-allocated" everywhere, never "Recovered", "Not recovered" or
-  "Over-recovered": "Unallocated indirect costs".
+- For indirect costs, "Recovered", "Under-recovered" and "Over-recovered" everywhere, never "Allocated", "Unallocated"
+  or "Not recovered": "Under-recovered indirect costs".
 
 No parentheticals in a label or a line's name. "Card fees", not "Card fees paid (ASSUMPTIONS)". If the bracket repeats
 the name, drop it. If it says something new, it belongs in a note.
@@ -41,6 +40,10 @@ names make a reader think there are two things. Before you name something, searc
 
 For example, a plan has one date it's active from. It is "Active" in the list's column, in its filter, in its badge, and
 in the menu item that sets it, never "In force since" in one place and "Active" in another.
+
+Planning's words are platform's
+[planning glossary](https://github.com/cyc-seattle/platform/blob/main/docs/glossary.md), which says each one's meaning and
+where it comes from, and what not to say instead. The table below holds the ones the app shows most.
 
 Name things the way the people who run them do. A staff level is a "staff level", not a "coach level", because an
 instructor and a coach are different staff levels. Offerings are numbered the way the Overview numbers them, such as
@@ -95,7 +98,7 @@ instructor and a coach are different staff levels. Offerings are numbered the wa
     <tr>
       <td>Assumptions</td>
       <td>Settings and rules, Settings, Inputs</td>
-      <td>The numbers and rules a plan is worked out from</td>
+      <td>The numbers and rules a plan is calculated from</td>
     </tr>
     <tr>
       <td>Staff level</td>
@@ -127,13 +130,51 @@ instructor and a coach are different staff levels. Offerings are numbered the wa
     </tr>
     <tr>
       <td>Direct costs, Indirect costs</td>
-      <td>Overhead, Shared share</td>
+      <td>Overhead, Shared costs, Shared share</td>
       <td>The two kinds of cost on a P&amp;L</td>
+    </tr>
+    <tr>
+      <td>Gross margin</td>
+      <td>Gross, Net before indirect costs</td>
+      <td>Revenue less direct costs</td>
     </tr>
     <tr>
       <td>Indirect cost rate</td>
       <td>G&amp;A %, Overhead rate, Allocation rate</td>
-      <td>The share of its program fees a program pays toward the shared costs, fixed for the year</td>
+      <td>The share of its MTDC a product pays as indirect costs, fixed for the year</td>
+    </tr>
+    <tr>
+      <td>Management and general</td>
+      <td>G&amp;A, General and administrative</td>
+      <td>The indirect cost pool, and the function, of running the organization as a whole</td>
+    </tr>
+    <tr>
+      <td>Program service revenue, Contributions and grants, Other revenue</td>
+      <td>Non-program, Sold outside programs, Fundraising revenue</td>
+      <td>Revenue by source, as Form 990 groups it. Other revenue is what the club sells outside its programs</td>
+    </tr>
+    <tr>
+      <td>Change in net assets, Net change in cash</td>
+      <td>Operating net, Fundraising net, Total</td>
+      <td>The organization&apos;s year, before and after capital purchases</td>
+    </tr>
+    <tr>
+      <td>Capacity, Allocated capacity</td>
+      <td>Max, Max sailors, Room</td>
+      <td>
+        The most enrollments an offering takes, and the most participants the boats allocated to its activity blocks can
+        seat
+      </td>
+    </tr>
+    <tr>
+      <td>Program area, Activity block</td>
+      <td>Area, Block</td>
+      <td>Never shortened</td>
+    </tr>
+    <tr>
+      <td>Powerboat</td>
+      <td>Coach boat, RIB, in ratios and warnings</td>
+      <td>A boat with no sailor seats. Every powerboat on an activity block counts toward its ratio</td>
     </tr>
     <tr>
       <td>Tick, Ticked, Untick</td>
@@ -216,7 +257,9 @@ instructor and a coach are different staff levels. Offerings are numbered the wa
     <tr>
       <td>Shared</td>
       <td>Common, Block</td>
-      <td>An activity with no offering, whose costs its block's offerings share, such as their coach boats</td>
+      <td>
+        An activity with no offering, whose costs its activity block&apos;s offerings share, such as their powerboats
+      </td>
     </tr>
     <tr>
       <td>Product</td>

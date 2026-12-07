@@ -16,6 +16,7 @@ import {
   type Results,
   type Totals,
 } from "@/model/financial-plans";
+import { sourceOf, type Form990 } from "@/model/reports";
 import { appDirectus } from "./app.ts";
 import { readAll } from "./plans.ts";
 
@@ -40,17 +41,14 @@ const summary = ({ parent_id, ...set }: SetRow): FinancialPlanSummary => ({ ...s
 
 const totalFields = [
   "calculated_at",
-  "operating_revenue_cents",
-  "operating_expense_cents",
-  "operating_net_cents",
-  "fundraising_revenue_cents",
-  "fundraising_expense_cents",
-  "fundraising_net_cents",
-  "capital_cents",
-  "total_cents",
+  "revenue_cents",
+  "expenses_cents",
+  "change_in_net_assets_cents",
+  "capital_purchases_cents",
+  "net_change_in_cash_cents",
 ];
 
-/** Every Financial Plan, with its totals and warning count once platform has worked them out, for Planning. */
+/** Every Financial Plan, with its totals and warning count once platform has calculated them, for Planning. */
 export const financialPlansQuery = queryOptions({
   queryKey: ["financial-plans"],
   queryFn: async (): Promise<ListedPlan[]> => {
@@ -80,9 +78,9 @@ export const financialPlansQuery = queryOptions({
         note: set.note,
         platform: platformRelease(total?.platform_version ?? null),
         warnings: warnings.filter((w) => w.financial_plan_id === set.id).length,
-        revenue_cents: total ? total.operating_revenue_cents : null,
-        expense_cents: total ? total.operating_expense_cents : null,
-        net_cents: total ? total.operating_net_cents : null,
+        revenue_cents: total ? total.revenue_cents : null,
+        expense_cents: total ? total.expenses_cents : null,
+        net_cents: total ? total.change_in_net_assets_cents : null,
       };
     });
   },
@@ -115,12 +113,12 @@ async function readPlans(setId: string): Promise<Plan[]> {
 }
 
 /**
- * A Financial Plan's results, as platform last worked them out. Null until it has, or when the engine failed on a
+ * A Financial Plan's results, as platform last calculated them. Null until it has, or when the engine failed on a
  * draft.
  */
 async function readResults(setId: string): Promise<Results | null> {
   const bySet = { financial_plan_id: { _eq: setId } };
-  const [totals, pnl, lines, warnings, capital, bonuses] = await Promise.all([
+  const [totals, pnl, lines, warnings, capital, bonuses, pools] = await Promise.all([
     readAll<Totals & { calculated_at: string | null; platform_version: string | null }>("plan_results", bySet, [
       ...totalFields,
       "platform_version",
@@ -134,7 +132,7 @@ async function readResults(setId: string): Promise<Results | null> {
       "enrollment",
       "days",
       "sailor_days",
-      "allocation_holds",
+      "allocated_capacity",
       "breakeven_enrollment",
       "term_id",
       "term_name",
@@ -150,7 +148,8 @@ async function readResults(setId: string): Promise<Results | null> {
       plan_id: string | null;
       function: PlanLine["function"];
       explanation: string | null;
-      account_id: { type: string; number: string | null; name: string };
+      account_id: { type: string; number: string | null; name: string } & Form990;
+      pool_id: string | null;
     }>("plan_result_lines", bySet, [
       "line",
       "line_name",
@@ -163,6 +162,9 @@ async function readResults(setId: string): Promise<Results | null> {
       "account_id.type",
       "account_id.number",
       "account_id.name",
+      "account_id.form_990_part",
+      "account_id.form_990_line",
+      "pool_id",
     ]),
     readAll<Omit<ResultWarning, "plan"> & { plan_id: string | null }>("plan_result_warnings", bySet, [
       "code",
@@ -190,11 +192,17 @@ async function readResults(setId: string): Promise<Results | null> {
       "net_cents",
       "bonus_cents",
     ]),
+    // A result line names its pool by id alone, so a draft's pool can go without changing its results.
+    readAll<{ id: string; name: string }>("plan_pools", { plan_id: { financial_plan_id: { _eq: setId } } }, [
+      "id",
+      "name",
+    ]),
   ]);
   if (!totals[0]) {
     return null;
   }
   const { calculated_at, platform_version, ...total } = totals[0];
+  const poolNames = new Map(pools.map((p) => [p.id, p.name]));
   return {
     calculated_at,
     platform_version: platform_version ?? null,
@@ -212,6 +220,8 @@ async function readResults(setId: string): Promise<Results | null> {
       revenue: l.account_id.type === "revenue",
       capital: l.account_id.type === "asset",
       function: l.function,
+      source: l.account_id.type === "revenue" ? sourceOf(l.account_id) : null,
+      pool: l.pool_id ? { id: l.pool_id, name: poolNames.get(l.pool_id) ?? null } : null,
       explanation: l.explanation,
       plan: l.plan_id,
     })),
@@ -254,12 +264,12 @@ export interface FinancialPlan {
   /** When it's in force, among its year's Financial Plans, or null when it's never been made active. */
   inForce: InForce | null;
   plans: Plan[];
-  /** Null until platform has worked them out. */
+  /** Null until platform has calculated them. */
   results: Results | null;
 }
 
 /**
- * A Financial Plan, its plans, and its P&L as platform worked it out: for a frozen one, when it was frozen; for a draft,
+ * A Financial Plan, its plans, and its P&L as platform calculated it: for a frozen one, when it was frozen; for a draft,
  * after its latest change. Null when there's no such Financial Plan.
  */
 export const financialPlanQuery = (setId: string) =>
@@ -285,7 +295,7 @@ export const financialPlanQuery = (setId: string) =>
   });
 
 /**
- * When platform last worked out a Financial Plan's numbers, or null while it has none. Platform works a draft's out
+ * When platform last calculated a Financial Plan's numbers, or null while it has none. Platform works a draft's out
  * again after every change to it, wherever it's made, so this changes whenever its inputs or numbers do, and reading
  * it is one small request in place of every table behind them (cyc-seattle/platform#426).
  */
@@ -367,7 +377,7 @@ export function refusalOf(error: unknown): string {
 }
 
 /**
- * The engine platform works out numbers with now, to tell a draft's older numbers. Null when platform doesn't say,
+ * The engine platform calculates numbers with now, to tell a draft's older numbers. Null when platform doesn't say,
  * such as before it could.
  */
 export const engineQuery = queryOptions({
@@ -386,7 +396,7 @@ export const engineQuery = queryOptions({
   staleTime: 5 * 60_000,
 });
 
-/** Has platform work out a draft's numbers again now, with the engine it runs today, and waits until it has. */
+/** Has platform calculate a draft's numbers again now, with the engine it runs today, and waits until it has. */
 export async function workOutAgain(setId: string): Promise<void> {
   await appDirectus().client.request(
     customEndpoint({ path: `/frozen-plans/drafts/${encodeURIComponent(setId)}/results`, method: "POST" }),

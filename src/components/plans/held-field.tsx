@@ -1,5 +1,4 @@
 import { useId, useState } from "react";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
@@ -178,24 +177,5 @@ export function HeldSelect({
         ))}
       </SelectContent>
     </Select>
-  );
-}
-
-/** A yes or no held until Apply, such as whether a cost counts toward MTDC. */
-export function HeldCheck({ refTo, was, label }: { refTo: FieldRef; was: boolean; label: string }) {
-  const editing = usePlanEditing()!;
-  const held = editing.edits[heldKey(refTo)];
-  const checked = (held ? held.value : was) as boolean;
-  return (
-    <span
-      className={cn("inline-flex rounded-sm p-1", held && "bg-changed")}
-      title={held ? `Was ${held.was ? "checked" : "not checked"}` : undefined}
-    >
-      <Checkbox
-        checked={checked}
-        aria-label={label}
-        onCheckedChange={(next) => editing.hold(refTo, held?.was ?? was, next)}
-      />
-    </span>
   );
 }

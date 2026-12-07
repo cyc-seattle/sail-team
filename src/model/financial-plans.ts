@@ -92,13 +92,13 @@ export function inForce(sets: Dated[], day: string): Map<string, InForce> {
   return result;
 }
 
-/** The release a plan's results were worked out with, without the engine's hash: "3.0.0" from "3.0.0+engine.<hash>". */
+/** The release a plan's results were calculated with, without the engine's hash: "3.0.0" from "3.0.0+engine.<hash>". */
 export const platformRelease = (version: string | null) => (version ? version.split("+engine.")[0]! : null);
 
 /** The hash of the engine's code in a version, which changes only when the engine does, whatever the release. */
 const engineHash = (version: string | null) => version?.split("+engine.")[1] ?? null;
 
-/** A Financial Plan as the Planning page lists it, with its totals once platform has worked them out. */
+/** A Financial Plan as the Planning page lists it, with its totals once platform has calculated them. */
 export interface ListedPlan {
   id: string;
   name: string;
@@ -113,27 +113,30 @@ export interface ListedPlan {
   archived: boolean;
   /** Its note, a one-line comment such as "Reviewed with the board", in inline Markdown, so it can link. */
   note: string | null;
-  /** The release that worked out its results, draft or frozen, such as "3.0.0". Null until it has some that record one. */
+  /** The release that calculated its results, draft or frozen, such as "3.0.0". Null until it has some that record one. */
   platform: string | null;
   warnings: number;
-  /** Null until platform has worked them out. Operating only, leaving out fundraising and capital. */
+  /** Null until platform has calculated them. Revenue, expenses and the change in net assets, leaving out capital. */
   revenue_cents: number | null;
   expense_cents: number | null;
   net_cents: number | null;
 }
 
-/** The organization's totals in a Financial Plan: operating, fundraising, capital, and all of them together. */
+/**
+ * The organization's totals in a Financial Plan, which the plan list shows. The Overview adds its own up from the
+ * lines, by source and by function.
+ */
 export interface Totals {
-  operating_revenue_cents: number;
-  operating_expense_cents: number;
-  operating_net_cents: number;
-  fundraising_revenue_cents: number;
-  fundraising_expense_cents: number;
-  fundraising_net_cents: number;
-  /** Spent on capital, such as a coach boat. */
-  capital_cents: number;
-  /** Operating net, plus fundraising net, less capital. */
-  total_cents: number;
+  /** Every revenue line, with sales net of cost of goods sold. */
+  revenue_cents: number;
+  /** Every expense line but cost of goods sold. */
+  expenses_cents: number;
+  /** Revenue less expenses. */
+  change_in_net_assets_cents: number;
+  /** Spent on something lasting, such as a powerboat. */
+  capital_purchases_cents: number;
+  /** Change in net assets less capital purchases. */
+  net_change_in_cash_cents: number;
 }
 
 /** One plan in a Financial Plan: its Operations Plan, or a program area's Program Plan. */
@@ -146,12 +149,15 @@ export interface Plan {
   notes: string[] | null;
 }
 
+/** Revenue by source, as Form 990 Part VIII groups it. */
+export type RevenueSource = "contributions" | "program_service" | "other";
+
 /**
  * One cost or revenue line, with its plain name, its account, whether that account is revenue, and the plan it's
  * charged in.
  */
 export interface PlanLine {
-  /** The engine's key for it: a share of a pool's line is `pool:<pool key>:<the line's key>`. */
+  /** The engine's key for it, such as `pool:<pool key>:<the line's key>` for an offering's indirect costs. */
   key: string;
   name: string;
   account_number: string | null;
@@ -161,16 +167,26 @@ export interface PlanLine {
   cost_center_type: "offering" | "product" | "program_area" | "pool" | "org";
   amount_cents: number;
   revenue: boolean;
-  /** On an asset account: spent on something lasting, such as a coach boat. */
+  /** On an asset account: a capital purchase, such as a powerboat. */
   capital: boolean;
-  /** What the money is for: running programs, managing the club, or fundraising. */
+  /**
+   * Why an expense is spent: running programs, managing the club, or fundraising. Revenue and cost of goods sold have
+   * none, though results calculated before cyc-seattle/platform#478 gave them one.
+   */
   function: "program" | "management" | "fundraising" | null;
-  /** How the engine worked it out, such as "Guppies: hours × Instructor's rate". */
+  /** Where revenue comes from, by its account's Form 990 line. Null for anything but revenue, or an account with none. */
+  source: RevenueSource | null;
+  /**
+   * For indirect costs, and what the rates under- or over-recover, the pool whose line it is, with its name, unless
+   * the pool is gone. Results calculated before cyc-seattle/platform#478 may have none.
+   */
+  pool: { id: string; name: string | null } | null;
+  /** How the engine calculated it, such as "Guppies: hours × Instructor's rate". */
   explanation: string | null;
   plan: string | null;
 }
 
-/** The term a row is for, as it was when platform worked the row out. All null for offerings in no term. */
+/** The term a row is for, as it was when platform calculated the row. All null for offerings in no term. */
 export interface ResultTerm {
   /** The Operations Plan's key for it. */
   term_id: string | null;
@@ -192,9 +208,9 @@ export interface PnlRow extends ResultTerm {
   enrollment: number;
   days: number;
   sailor_days: number;
-  /** The most sailors an offering's blocks can take. Null for a product or program area. */
-  allocation_holds: number | null;
-  /** The fewest sailors at which an offering pays for itself. Null when it doesn't even when full. */
+  /** The most participants an offering's allocated boats can seat. Null for a product or program area. */
+  allocated_capacity: number | null;
+  /** The fewest enrollments at which an offering pays for itself. Null when it doesn't even when full. */
   breakeven_enrollment: number | null;
   plan: string | null;
 }
@@ -213,7 +229,7 @@ export interface ResultWarning {
   date: string | null;
 }
 
-/** A Financial Plan's P&L, as platform last worked it out: for a draft, after its latest change; for a frozen one, once. */
+/** A Financial Plan's P&L, as platform last calculated it: for a draft, after its latest change; for a frozen one, once. */
 /** One planned capital purchase, in the order platform ranks them, with how far the year's money goes. */
 export interface CapitalResult {
   rank: number;
@@ -223,19 +239,19 @@ export interface CapitalResult {
   amount_cents: number;
   /** Its amount and every amount ranked above it. */
   running_cents: number;
-  /** Whether the operating net plus the fundraising net covers its running total. */
+  /** Whether the change in net assets covers its running total. */
   funded: boolean;
 }
 
 export interface Results {
   calculated_at: string | null;
-  /** The engine that worked them out. None in results from before platform recorded it. */
+  /** The engine that calculated them. None in results from before platform recorded it. */
   platform_version: string | null;
   totals: Totals;
   pnl: PnlRow[];
   lines: PlanLine[];
   warnings: ResultWarning[];
-  /** None in results worked out before capital was ranked. */
+  /** None in results calculated before capital was ranked. */
   capital: CapitalResult[];
   bonuses: BonusResult[];
 }
@@ -271,8 +287,8 @@ export const fromOlderEngine = (
 export const stuckAfterMs = 30_000;
 
 /**
- * How often to check when a Financial Plan's numbers were last worked out, in milliseconds, or false not to. Platform
- * works out a draft's numbers about a second after each change, wherever it's made, so a draft is checked every few
+ * How often to check when a Financial Plan's numbers were last calculated, in milliseconds, or false not to. Platform
+ * calculates a draft's numbers about a second after each change, wherever it's made, so a draft is checked every few
  * seconds, and one whose numbers are missing sooner, until they arrive. A frozen one's numbers never change once
  * they're in.
  */
@@ -290,8 +306,8 @@ export function refreshEvery(
 }
 
 /**
- * Whether a Financial Plan's numbers, and so its inputs, have changed since they were read: when platform last worked
- * them out differs from when the ones read were. A stamp read before them says nothing new.
+ * Whether a Financial Plan's numbers, and so its inputs, have changed since they were read: when platform last
+ * calculated them differs from when the ones read were. A stamp read before them says nothing new.
  */
 export function changedSince(
   plan: { results: Pick<Results, "calculated_at"> | null },

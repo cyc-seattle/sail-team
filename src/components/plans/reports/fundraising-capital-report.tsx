@@ -9,7 +9,7 @@ import { WarningMark } from "../warning-mark";
 import { ReportSection } from "./report-page";
 import { StatementTable } from "./statement-table";
 
-/** Fundraising's revenue and costs, and the capital purchases it pays for, both kept apart from the operating net. */
+/** Contributions and grants with what it costs to raise them, and the capital purchases the year pays for. */
 export function FundraisingCapitalReport({
   fundraising,
   capital,
@@ -25,12 +25,12 @@ export function FundraisingCapitalReport({
         <StatementTable
           label="Fundraising"
           sections={[
-            { title: "Revenue", accounts: fundraising.revenue },
-            { title: "Costs", accounts: fundraising.costs, leaves: "Net" },
+            { title: "Contributions and grants", accounts: fundraising.revenue },
+            { title: "Fundraising expenses", accounts: fundraising.costs },
           ]}
         />
       </ReportSection>
-      <ReportSection id="capital" title="Capital">
+      <ReportSection id="capital" title="Capital purchases">
         <CapitalTable items={capital.items} warnings={warnings} />
       </ReportSection>
     </>
@@ -38,8 +38,8 @@ export function FundraisingCapitalReport({
 }
 
 /**
- * The planned purchases, most needed first, with a running total and a line where what's left after operations and
- * fundraising runs out. Capital entered as a budget line has no rank, so it comes last. Each item shows the engine's
+ * The planned purchases, most needed first, with a running total and a line where the change in net assets runs out.
+ * Capital entered as a budget line has no rank, so it comes last. Each item shows the engine's
  * warnings about it.
  */
 export function CapitalTable({ items, warnings = [] }: { items: CapitalItem[]; warnings?: PlanWarning[] }) {
@@ -55,7 +55,7 @@ export function CapitalTable({ items, warnings = [] }: { items: CapitalItem[]; w
       <ItemRow key={item.key} item={item} runsOut={item.key === runsOut} warnings={about(warnings, item.key)} />
     ));
   return (
-    <Table aria-label="Capital">
+    <Table aria-label="Capital purchases">
       <TableHeader>
         <TableRow>
           <TableHead className="w-12 text-right">Rank</TableHead>

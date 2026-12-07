@@ -126,12 +126,15 @@ Given(
   },
 );
 
-Then("{string} shows revenue of $10,000, expenses of $5,000, and net of $5,000", async ({ page }, name: string) => {
-  const cells = planRow(page, name).getByRole("cell");
-  await expect(cells.nth(3)).toHaveText("$10,000");
-  await expect(cells.nth(4)).toHaveText("$5,000");
-  await expect(cells.nth(5)).toHaveText("$5,000");
-});
+Then(
+  "{string} shows revenue of $12,000, expenses of $5,000, and a change in net assets of $7,000",
+  async ({ page }, name: string) => {
+    const cells = planRow(page, name).getByRole("cell");
+    await expect(cells.nth(3)).toHaveText("$12,000");
+    await expect(cells.nth(4)).toHaveText("$5,000");
+    await expect(cells.nth(5)).toHaveText("$7,000");
+  },
+);
 
 Given("a frozen Financial Plan for 2027 named {string}", async ({ club }, name: string) => {
   named.clear();
@@ -162,11 +165,19 @@ Then("its Overview has a row for Youth Racing, Adult Sailing, and all program ar
   for (const name of [club.area, `Adult Sailing ${club.run}`, "All program areas"]) {
     await expect(overview(page).getByRole("row", { name: new RegExp(`^${name}`) })).toBeVisible();
   }
-  await expect(overview(page)).not.toContainText("Non-program");
+  await expect(overview(page)).not.toContainText("Other revenue");
 });
 
-Then("Non-program has its own section", async ({ page }) => {
-  await expect(page.getByRole("table", { name: "Non-program" })).toBeVisible();
+Then("Other revenue has its own section", async ({ page }) => {
+  await expect(page.getByRole("table", { name: "Other revenue" })).toBeVisible();
+});
+
+Then("the year shows $10,000 of program service revenue and a change in net assets of $5,000", async ({ page }) => {
+  const revenue = page.getByRole("table", { name: "Revenue by source" });
+  await expect(revenue.getByRole("row", { name: /^Program service revenue/ })).toContainText("$10,000");
+  const cash = page.getByRole("table", { name: "Cash" });
+  await expect(cash.getByRole("row", { name: /^Change in net assets/ })).toContainText("$5,000");
+  await expect(page.getByText("No gifts with donor restrictions are planned.")).toBeVisible();
 });
 
 Then("Youth Racing's row shows revenue of $10,000 and net of $5,000", async ({ page, club }) => {
@@ -177,9 +188,9 @@ Then("Youth Racing's row shows revenue of $10,000 and net of $5,000", async ({ p
   await expect(cells.nth(5)).toHaveText("$5,000");
 });
 
-Then("I can switch to Assumptions, Youth Racing, Adult Sailing, and Non-program", async ({ page, club }) => {
+Then("I can switch to Assumptions, Youth Racing, Adult Sailing, and Other revenue", async ({ page, club }) => {
   const reports = page.getByRole("navigation", { name: "Reports" });
-  for (const name of ["Assumptions", club.area, `Adult Sailing ${club.run}`, "Non-program"]) {
+  for (const name of ["Assumptions", club.area, `Adult Sailing ${club.run}`, "Other revenue"]) {
     await expect(reports.getByRole("link", { name, exact: true })).toBeVisible();
   }
 });
@@ -215,7 +226,7 @@ Given(
   },
 );
 
-Given("its program pays 50% of its direct costs toward the shared costs", async ({ club }) => {
+Given("its program pays 50% of its MTDC as indirect costs", async ({ club }) => {
   await club.indirectCostRate(campPlan!, 0.5);
 });
 
@@ -282,7 +293,7 @@ Then("it shows $10,000 of revenue, $3,000 of coaches' wages, and $1,500 of the o
 });
 
 // The engine's wording may change, so this checks only that a line under the account explains it with a formula.
-Then("opening the coaches' wages shows how they were worked out", async ({ page }) => {
+Then("opening the coaches' wages shows how they were calculated", async ({ page }) => {
   const wages = statementRow(page, /coachWages/);
   await wages.getByRole("button").click();
   const line = page
@@ -540,7 +551,7 @@ Then("I'm on the draft {string}", async ({ page }, name: string) => {
 Then("it holds the same plans as {string}", async ({ page, club }, parent: string) => {
   await expect(page).not.toHaveURL(new RegExp(named.get(parent)!));
   const reports = page.getByRole("navigation", { name: "Reports" });
-  for (const name of ["Non-program", club.area]) {
+  for (const name of ["Other revenue", club.area]) {
     await expect(reports.getByRole("link", { name, exact: true })).toBeVisible();
   }
 });

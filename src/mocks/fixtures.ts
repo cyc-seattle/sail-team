@@ -79,6 +79,7 @@ export const plannerPermissions: Permissions = {
   // A Plan Writer and Plan Admin, who changes a draft's Program Plans on their reports.
   plans: write(),
   plan_programs: write(),
+  plan_indirect_cost_rates: write(),
   plan_budget_lines: write(),
   plan_labor_lines: write(),
   financial_plans: write(),

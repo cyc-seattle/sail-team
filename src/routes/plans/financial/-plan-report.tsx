@@ -5,7 +5,7 @@ import { ApplyBar } from "@/components/plans/apply-bar";
 import { FinancialPlanActions } from "@/components/plans/financial-plan-actions";
 import { PlanEditingProvider } from "@/components/plans/plan-editing";
 import { OlderNumbers } from "@/components/plans/older-numbers";
-import { NonProgramReport } from "@/components/plans/reports/non-program-report";
+import { OtherRevenueReport } from "@/components/plans/reports/other-revenue-report";
 import { OverviewReport } from "@/components/plans/reports/overview-report";
 import { ProgramAreaReport, type ProgramAreaReportProps } from "@/components/plans/reports/program-area-report";
 import { PlanCalendar, type PlanCalendarProps } from "@/components/plans/reports/plan-calendar";
@@ -29,19 +29,19 @@ import { usePlanEdits } from "@/hooks/use-plan-edits";
 import { fromOlderEngine } from "@/model/financial-plans";
 import {
   capitalList,
-  functionalExpenses,
   fundraisingOf,
+  indirectCostsOf,
   overviewRows,
   planWarnings,
   productsOf,
   reportKey,
   reportName,
   reportsOf,
-  sharedCostsOf,
   statementOf,
   withResults,
   areaTotal,
   storageOf,
+  yearOf,
 } from "@/model/reports";
 
 /**
@@ -162,8 +162,7 @@ function Report({ plan, inputs, report }: { plan: FinancialPlan; inputs: PlanInp
           Object.entries(inputs.offerings).map(([key, own]) => [key, withResults(own, results.pnl)]),
         )}
         warnings={warnings}
-        totals={results.totals}
-        functions={functionalExpenses(results.lines)}
+        year={yearOf(results.lines)}
       />
     );
   }
@@ -197,12 +196,12 @@ function Report({ plan, inputs, report }: { plan: FinancialPlan; inputs: PlanInp
   }
   if (report === "non-program") {
     return (
-      <NonProgramReport
+      <OtherRevenueReport
         products={productsOf(
           results.lines.filter((l) => l.plan === operations?.id),
           inputs.products,
         )}
-        shared={sharedCostsOf(results.lines, operations?.id ?? null)}
+        indirect={indirectCostsOf(results.lines, operations?.id ?? null)}
         fundraising={fundraisingOf(results.lines)}
         capital={capitalList(results, inputs.capital)}
         warnings={warnings}

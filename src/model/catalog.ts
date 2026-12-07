@@ -100,12 +100,12 @@ export const kindLabels: Record<CatalogProduct["kind"], string> = {
   other: "Other",
 };
 
-/** Each cost the planning engine works out, in the order a P&L takes them, by its name in the app. */
+/** Each cost the planning engine calculates, in the order a P&L takes them, by its name in the app. */
 export const costTypes: { type: string; label: string }[] = [
   { type: "coach_wages", label: "Coach wages" },
   { type: "salaries", label: "Salaries" },
   { type: "payroll_tax", label: "Payroll tax" },
-  { type: "ribs", label: "RIBs" },
+  { type: "powerboats", label: "Powerboats" },
   { type: "boat_maintenance", label: "Boat upkeep" },
   { type: "resources", label: "Resources" },
   { type: "travel", label: "Travel" },

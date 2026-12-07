@@ -106,7 +106,7 @@ const NAMED = 18;
 /**
  * Each of a block's activities' place across it, as fractions of its width: side by side with those it overlaps, and
  * across the free columns beside it, so a setup before the camps spans them all. A column of only activities with no
- * offering, such as the coach boats the camps share, is half as wide.
+ * offering, such as the powerboats the camps share, is half as wide.
  */
 function columnsOf(list: DayActivity[]): Map<string, { left: number; width: number }> {
   const overlap = (x: DayActivity, y: DayActivity) => x.from < y.to && y.from < x.to;
@@ -185,7 +185,7 @@ export function PlanCalendar({ areas, closedDays, day, onDayChange, warnings = [
               <span className="truncate">
                 <span className="sr-only">{o.label}: </span>
                 {to > from && <span aria-hidden>{o.own} · </span>}
-                {o.estimated} of {o.max}
+                {o.estimated} of {o.capacity}
               </span>
             ),
           })),
@@ -476,7 +476,7 @@ function ActivityBox({
       </span>
       {offering && !around && (
         <span className="block truncate">
-          {offering.estimated} of {offering.max} participants
+          {offering.estimated} of {offering.capacity} participants
         </span>
       )}
       {a.parts.length > 0 && (

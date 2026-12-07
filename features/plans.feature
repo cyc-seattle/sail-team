@@ -1,7 +1,7 @@
 Feature: Seeing the Financial Plans
   A Financial Plan is the organization's plan for one year. It holds one Operations Plan and a Program Plan for any
   of the organization's program areas, and the P&L they make together. Planners work on it as a whole, through their
-  AI: it starts as a draft, and when it's ready a Plan Admin freezes it. A draft's numbers are worked out again after every
+  AI: it starts as a draft, and when it's ready a Plan Admin freezes it. A draft's numbers are calculated again after every
   change to it, wherever the change is made. A frozen Financial Plan's plans and numbers never change, though its name,
   note, and the date it's active from can. A Plan Admin makes a Financial Plan active from a date, a draft or
   a frozen one. The plan active on a day is the one for its year with the latest date on or before it. To change the plan after that, a planner duplicates it, and the copy begins as a draft. A plan no one
@@ -10,19 +10,21 @@ Feature: Seeing the Financial Plans
   name, and a short note that says what it was for, such as "Reviewed with the board", which can link to the
   spreadsheet it came from.
 
-  A plan's activities are grouped into blocks, one date each, and each block is given its staff, RIBs and boats. Each
-  program has its settings: the staff level that leads it, and how many sailors one of them can take. Short notes, in
-  the planner's own words, say what the settings can't, for the planner's AI to follow. The engine costs what the blocks
-  are given, and warns where they break a limit, such as a practice on a day CSC is closed.
+  A plan's activities are grouped into activity blocks, one date each, and each activity block is given its staff,
+  powerboats and sailboats. Each program has its settings: the staff level that leads it, and how many sailors one of
+  them can take. Short notes, in the planner's own words, say what the settings can't, for the planner's AI to follow.
+  The engine costs what the activity blocks are given, and warns where they break a limit, such as a practice on a day
+  CSC is closed.
 
   Planning is where planners, and anyone else who can read plans, see the Financial Plans as a set of reports: an
-  Overview, the Assumptions, one for each program area, and Non-program, with fundraising and capital. A program area's
-  report includes its coaches' wages, its RIBs, and its share of the shared costs, such as the office: each program's
-  indirect cost rate times its own direct costs. A Plan Writer can rename any Financial Plan, change its note,
+  Overview, the Assumptions, one for each program area, and Other revenue, with the indirect costs, contributions and
+  grants, and capital purchases. A program area's report includes its coaches' wages, its powerboats, and its indirect
+  costs, such as the office: each program's indirect cost rate times its offerings' MTDC. A Plan Writer can rename any Financial Plan, change its note,
   duplicate one, and delete a draft here. A Plan Admin can also freeze a draft, make one active from a date,
   and archive one, from its report or right in Planning's list. In a draft, a Plan Writer also changes a program area's
   assumptions on its report: its notes and its programs' notes save as they're written, and its programs' settings,
-  fixed costs, staff time, and its offerings' max, target and fee wait for Apply, which works out the numbers again. Everything else about a plan is changed
+  fixed costs, staff time, and its offerings' capacity, target and fee wait for Apply, which calculates the numbers
+  again. A Plan Admin also changes a program's indirect cost rate there. Everything else about a plan is changed
   through their AI. Every plan and number here is made up for the run.
 
   Rule: Planning lists every Financial Plan in one table, under its year, newest first
@@ -37,12 +39,12 @@ Feature: Seeing the Financial Plans
       And "Budget" shows its note and the day it was frozen
       And "Two coaches" shows it was started from "Budget"
 
-    Scenario: Each Financial Plan shows its operating revenue, expenses, and net, leaving out fundraising
+    Scenario: Each Financial Plan shows its revenue, expenses, and change in net assets, donations included
       Given I'm a planner who can read plans
       And a frozen Financial Plan for 2027 whose camp takes in $10,000 and spends $5,000 running it, with $2,000 of donations
       And I've signed in
       When I open Planning
-      Then "Budget" shows revenue of $10,000, expenses of $5,000, and net of $5,000
+      Then "Budget" shows revenue of $12,000, expenses of $5,000, and a change in net assets of $7,000
 
     Scenario: A note links to the spreadsheet a plan came from
       Given I'm a planner who can read plans
@@ -61,7 +63,7 @@ Feature: Seeing the Financial Plans
       Then Planning lists "Budget"
       And Planning no longer lists "Two coaches"
 
-  Rule: A Financial Plan's Overview shows each program area from revenue to net, and Non-program on its own
+  Rule: A Financial Plan's Overview shows each program area from revenue to net, Other revenue on its own, and the year
 
     Scenario: A Financial Plan with an Operations Plan and two Program Plans
       Given I'm a planner who can read plans
@@ -69,11 +71,12 @@ Feature: Seeing the Financial Plans
       And I've signed in
       When I open that Financial Plan
       Then its Overview has a row for Youth Racing, Adult Sailing, and all program areas
-      And Non-program has its own section
+      And Other revenue has its own section
       And Youth Racing's row shows revenue of $10,000 and net of $5,000
-      And I can switch to Assumptions, Youth Racing, Adult Sailing, and Non-program
+      And the year shows $10,000 of program service revenue and a change in net assets of $5,000
+      And I can switch to Assumptions, Youth Racing, Adult Sailing, and Other revenue
 
-  Rule: A program area's report shows its revenue and expenses, with its wages and its share of the shared costs
+  Rule: A program area's report shows its revenue and expenses, with its wages and its indirect costs
 
     Scenario: A Program Plan in a frozen Financial Plan
       Given I'm a planner who can read plans
@@ -81,13 +84,13 @@ Feature: Seeing the Financial Plans
       And I've signed in
       When I open Youth Racing's report in that Financial Plan
       Then it shows $10,000 of revenue, $3,000 of coaches' wages, and $1,500 of the office
-      And opening the coaches' wages shows how they were worked out
+      And opening the coaches' wages shows how they were calculated
 
     Scenario: A Program Plan in a draft
       Given I'm a planner who can read plans
       And a draft Financial Plan whose Operations Plan pays coaches $30 an hour and has $1,000 of office costs
       And its only Program Plan has an offering with a coach on every practice, 100 hours in all
-      And its program pays 50% of its direct costs toward the shared costs
+      And its program pays 50% of its MTDC as indirect costs
       And I've signed in
       When I open Youth Racing's report in the draft
       Then it shows $3,000 of coaches' wages
@@ -113,7 +116,7 @@ Feature: Seeing the Financial Plans
       When I open Youth Racing's report in "Budget"
       Then it shows $1,000 of the office
 
-  Rule: A draft's P&L is worked out again after every change to it, wherever the change is made
+  Rule: A draft's P&L is calculated again after every change to it, wherever the change is made
 
     Scenario: A draft's numbers follow a change made through a planner's AI
       Given I'm a planner who can read plans
@@ -141,12 +144,12 @@ Feature: Seeing the Financial Plans
       Given I'm a planner who can read plans
       And a draft Financial Plan whose Operations Plan pays coaches $30 an hour and has $1,000 of office costs
       And the Financial Plan's note "Two coaches on summer mornings"
-      And the Operations Plan's note "No more than 4 RIBs on the water"
+      And the Operations Plan's note "No more than 4 powerboats on the water"
       And I've signed in
       When I open the draft
       And I open its notes
       Then I see the Financial Plan's note "Two coaches on summer mornings"
-      And I see the note "No more than 4 RIBs on the water"
+      And I see the note "No more than 4 powerboats on the water"
       When I open the draft's Assumptions
       Then I see the coach's pay of $30.00 an hour
 
@@ -168,7 +171,7 @@ Feature: Seeing the Financial Plans
       And I reload the page
       Then the program has no notes
 
-    Scenario: A change to a fee waits for Apply, then the numbers are worked out again
+    Scenario: A change to a fee waits for Apply, then the numbers are calculated again
       Given I'm a Plan Writer
       And a draft Financial Plan whose Youth Racing plan has one offering of 10 sailors at $1,000 each
       And I've signed in

@@ -16,7 +16,7 @@ export const Route = createFileRoute("/plans/financial/$setId/$planId")({
 });
 
 /**
- * One of a Financial Plan's other reports: the Calendar, Assumptions, a program area's, or Non-program.
+ * One of a Financial Plan's other reports: the Calendar, Assumptions, a program area's, or Other revenue.
  */
 function Report() {
   const { setId, planId } = Route.useParams();

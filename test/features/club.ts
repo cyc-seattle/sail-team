@@ -76,13 +76,14 @@ export class Club {
     this.organizationId = (
       await this.create("organizations", { name: `Journey organization ${this.run}`, fiscal_year_start_month: 1 })
     )["id"] as string;
-    for (const [name, type, fn] of [
-      ["programs", "revenue", "program"],
-      ["costs", "expense", "program"],
-      ["office", "expense", "management"],
-      ["coachWages", "expense", "program"],
-      ["payrollTax", "expense", "program"],
-      ["donations", "revenue", "fundraising"],
+    // Revenue has a source, its Form 990 Part VIII line, and no function, which only an expense has.
+    for (const [name, type, fn, line] of [
+      ["programs", "revenue", null, "2a"],
+      ["costs", "expense", "program", null],
+      ["office", "expense", "management", null],
+      ["coachWages", "expense", "program", null],
+      ["payrollTax", "expense", "program", null],
+      ["donations", "revenue", null, "1f"],
     ] as const) {
       this.accounts[name] = (
         await this.create("accounts", {
@@ -90,6 +91,7 @@ export class Club {
           name: `${name} ${this.run}`,
           type,
           default_function: fn,
+          ...(line && { form_990_part: "VIII", form_990_line: line }),
           retired: false,
         })
       )["id"] as string;
@@ -278,16 +280,30 @@ export class Club {
     });
   }
 
-  /** The camp's program's indirect cost rate in `plan`, such as 0.5 to pay half its direct costs toward shared costs. */
+  /**
+   * The camp's product's indirect cost rate in the Financial Plan that holds `plan`, such as 0.5 to pay half its MTDC as
+   * indirect costs. The rate is its Operations Plan's.
+   */
   async indirectCostRate(plan: string, rate: number): Promise<void> {
+    const { financial_plan_id: set }: { financial_plan_id: string } = await asAdmin(
+      "GET",
+      `/items/plans/${plan}?fields=financial_plan_id`,
+    );
+    const [operations]: { id: string }[] = await asAdmin(
+      "GET",
+      `/items/plans?filter[financial_plan_id][_eq]=${set}&filter[kind][_eq]=operations&fields=id`,
+    );
     const [row]: { id: string }[] = await asAdmin(
       "GET",
-      `/items/plan_programs?filter[plan_id][_eq]=${plan}&filter[product_id][_eq]=${this.productId}&fields=id`,
+      `/items/plan_indirect_cost_rates?filter[plan_id][_eq]=${operations!.id}&filter[product_id][_eq]=${this.productId}&fields=id`,
     );
     if (row) {
-      await asAdmin("PATCH", `/items/plan_programs/${row.id}`, { indirect_cost_rate: rate });
+      await asAdmin("PATCH", `/items/plan_indirect_cost_rates/${row.id}`, { indirect_cost_rate: rate });
     } else {
-      await this.inPlan("plan_programs", plan, { product_id: this.productId, indirect_cost_rate: rate });
+      await this.inPlan("plan_indirect_cost_rates", operations!.id, {
+        product_id: this.productId,
+        indirect_cost_rate: rate,
+      });
     }
   }
 
@@ -314,7 +330,7 @@ export class Club {
     return level;
   }
 
-  /** The office, in an Operations Plan's plan: `cents` a year, shared among every offering. */
+  /** The office, in an Operations Plan's plan: `cents` a year, an indirect cost pool of its own. */
   async office(operations: string, cents: number): Promise<void> {
     const pool = await this.inPlan("plan_pools", operations, { name: "Office" });
     await this.inPlan("plan_budget_lines", operations, {
@@ -327,12 +343,11 @@ export class Club {
     });
   }
 
-  /** Donations, in an Operations Plan's plan: `cents` of fundraising revenue for the year, on the organization. */
+  /** Donations, in an Operations Plan's plan: `cents` of contributions and grants for the year, on the organization. */
   async donations(operations: string, cents: number): Promise<void> {
     await this.inPlan("plan_budget_lines", operations, {
       name: "Donations",
       account_id: this.accounts["donations"],
-      function: "fundraising",
       cost_center_type: "org",
       amount_cents: cents,
       fiscal_year: this.year,

@@ -5,12 +5,14 @@ import { InlineMarkdown } from "@/components/inline-markdown";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   budget,
+  changeInNetAssetsOf,
   defaultSort,
   enrollment,
-  grossOf,
+  grossMarginOf,
   feeOf,
   fees,
   moneyOf,
+  netChangeInCashOf,
   netOf,
   nextSort,
   notesOf,
@@ -18,15 +20,14 @@ import {
   totalOf,
   type EnrollmentRow,
   type Fee,
-  type FunctionalExpenses,
   type InAndOut,
   type OverviewRow,
   type PlanWarning,
   type ReportOffering,
   type Sort,
   type SortKey,
+  type YearTotals,
 } from "@/model/reports";
-import type { Totals } from "@/model/financial-plans";
 import { distinct } from "@/model/warnings";
 import { cn } from "@/lib/utils";
 import { Money } from "../money";
@@ -128,7 +129,7 @@ function EnrollmentCells({ row }: { row: EnrollmentRow }) {
     <>
       <Count>{count(row.offerings)}</Count>
       <Count>{count(row.sailors)}</Count>
-      <Count>{count(row.max)}</Count>
+      <Count>{count(row.capacity)}</Count>
       <Count>{count(row.sailor_days)}</Count>
     </>
   );
@@ -200,7 +201,7 @@ function Budget({ setId, areas, total }: { setId: string; areas: AreaOfferings[]
               ))}
               {(charged.revenue_cents !== 0 || charged.expense_cents !== 0) && (
                 <TableRow>
-                  <TableCell className={cn(pinned, "pl-6")}>Charged to the area</TableCell>
+                  <TableCell className={cn(pinned, "pl-6")}>Charged to the program area</TableCell>
                   <InOut money={charged} />
                 </TableRow>
               )}
@@ -234,10 +235,8 @@ export interface OverviewReportProps {
   offerings: Record<string, ReportOffering[]>;
   /** Every warning: those about no program area are listed here, and each area's counted beside it. */
   warnings: PlanWarning[];
-  /** The organization's totals, as platform worked them out. */
-  totals: Totals;
-  /** The year's expenses by function, as Form 990 splits them. */
-  functions: FunctionalExpenses;
+  /** The year's revenue by source and expenses by function, from every line. */
+  year: YearTotals;
 }
 
 const percent = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 0 });
@@ -246,12 +245,12 @@ function Share({ cents, of }: { cents: number; of: number }) {
   return <Count>{of === 0 ? "—" : percent.format(cents / of)}</Count>;
 }
 
-/** What's sold outside the programs, with its share of indirect costs only when it carries one. */
-function NonProgram({ setId, row }: { setId: string; row: OverviewRow }) {
-  const carriesShares = row.indirect_cents !== 0;
+/** What's sold outside the programs, with its indirect costs only when it pays some. */
+function OtherRevenue({ setId, row }: { setId: string; row: OverviewRow }) {
+  const paysIndirect = row.indirect_cents !== 0;
   return (
-    <ReportSection id="non-program" title="Non-program">
-      <Table aria-label="Non-program">
+    <ReportSection id="non-program" title="Other revenue">
+      <Table aria-label="Other revenue">
         <TableHeader>
           <TableRow>
             <TableHead className={pinned}>
@@ -259,7 +258,7 @@ function NonProgram({ setId, row }: { setId: string; row: OverviewRow }) {
             </TableHead>
             <TableHead className="text-right">Revenue</TableHead>
             <TableHead className="text-right">Direct costs</TableHead>
-            {carriesShares && <TableHead className="text-right">Indirect costs</TableHead>}
+            {paysIndirect && <TableHead className="text-right">Indirect costs</TableHead>}
             <TableHead className="text-right">Net</TableHead>
           </TableRow>
         </TableHeader>
@@ -271,16 +270,149 @@ function NonProgram({ setId, row }: { setId: string; row: OverviewRow }) {
                 params={{ setId, planId: row.report }}
                 className="text-link underline"
               >
-                Sold outside programs
+                Other revenue
               </Link>
             </TableCell>
             <Amount cents={row.revenue_cents} />
             <Amount cents={row.direct_cents} />
-            {carriesShares && <Amount cents={row.indirect_cents} />}
+            {paysIndirect && <Amount cents={row.indirect_cents} />}
             <Amount cents={netOf(row)} colored />
           </TableRow>
         </TableBody>
       </Table>
+    </ReportSection>
+  );
+}
+
+/** One row of a Year table: a name, its amount, and its share of the total. */
+function ShareRow({ name, cents, of }: { name: ReactNode; cents: number; of: number }) {
+  return (
+    <TableRow>
+      <TableCell className={pinned}>{name}</TableCell>
+      <Amount cents={cents} />
+      <Share cents={cents} of={of} />
+    </TableRow>
+  );
+}
+
+/** A Year table: its rows, each with its share, and their total. */
+function ShareTable({
+  label,
+  rows,
+  total,
+}: {
+  label: string;
+  rows: { name: ReactNode; key: string; cents: number }[];
+  total: string;
+}) {
+  const of = rows.reduce((t, r) => t + r.cents, 0);
+  return (
+    <Table aria-label={label}>
+      <TableHeader>
+        <TableRow>
+          <TableHead className={pinned}>{label}</TableHead>
+          <TableHead className="text-right">Amount</TableHead>
+          <TableHead className="text-right">Share</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((r) => (
+          <ShareRow key={r.key} name={r.name} cents={r.cents} of={of} />
+        ))}
+      </TableBody>
+      <TableFooter className="bg-transparent">
+        <ShareRow name={total} cents={of} of={of} />
+      </TableFooter>
+    </Table>
+  );
+}
+
+/** A link to a section of Other revenue's report. */
+function OtherRevenueLink({ setId, hash, children }: { setId: string; hash: string; children: ReactNode }) {
+  return (
+    <Link
+      to="/plans/financial/$setId/$planId"
+      params={{ setId, planId: "non-program" }}
+      hash={hash}
+      className="text-link underline"
+    >
+      {children}
+    </Link>
+  );
+}
+
+/**
+ * The year as a statement of activities: revenue by source and expenses by function, each with its program line first,
+ * then the change in net assets, less capital purchases, as the net change in cash.
+ */
+function Year({ setId, year }: { setId: string; year: YearTotals }) {
+  const change = changeInNetAssetsOf(year);
+  return (
+    <ReportSection id="year" title="Year">
+      <div className="grid items-start gap-8 lg:grid-cols-2">
+        <ShareTable
+          label="Revenue by source"
+          total="Total revenue"
+          rows={[
+            { key: "program", name: "Program service revenue", cents: year.program_service_cents },
+            {
+              key: "contributions",
+              name: (
+                <OtherRevenueLink setId={setId} hash="fundraising">
+                  Contributions and grants
+                </OtherRevenueLink>
+              ),
+              cents: year.contributions_cents,
+            },
+            { key: "other", name: "Other revenue", cents: year.other_cents },
+            // Revenue on an account with no Form 990 line, until someone gives it one.
+            ...(year.unclassified_cents !== 0
+              ? [{ key: "unclassified", name: "Not classified", cents: year.unclassified_cents }]
+              : []),
+          ]}
+        />
+        <ShareTable
+          label="Expenses by function"
+          total="Total expenses"
+          rows={[
+            { key: "program", name: "Program services", cents: year.program_cents },
+            { key: "management", name: "Management and general", cents: year.management_cents },
+            { key: "fundraising", name: "Fundraising", cents: year.fundraising_cents },
+          ]}
+        />
+        <div className="grid gap-2">
+          <Table aria-label="Cash">
+            <TableHeader>
+              <TableRow>
+                <TableHead className={pinned}>Cash</TableHead>
+                <TableHead className="text-right">Amount</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              <TableRow>
+                <TableCell className={pinned}>Change in net assets</TableCell>
+                <Amount cents={change} colored />
+              </TableRow>
+              <TableRow>
+                <TableCell className={pinned}>
+                  <OtherRevenueLink setId={setId} hash="capital">
+                    Capital purchases
+                  </OtherRevenueLink>
+                </TableCell>
+                {/* Taken away, so the column adds up to the net change in cash. */}
+                <Amount cents={-year.capital_purchases_cents} colored />
+              </TableRow>
+            </TableBody>
+            <TableFooter className="bg-transparent">
+              <TableRow>
+                <TableCell className={pinned}>Net change in cash</TableCell>
+                <Amount cents={netChangeInCashOf(year)} colored />
+              </TableRow>
+            </TableFooter>
+          </Table>
+          <p className="px-2 text-sm text-muted-foreground">No gifts with donor restrictions are planned.</p>
+        </div>
+      </div>
     </ReportSection>
   );
 }
@@ -305,21 +437,12 @@ function Notes({ note, notes }: { note: string | null; notes: string[] | null })
 }
 
 /**
- * A Financial Plan's year: its notes, closed at first, and the engine's warnings about no program area, then each program area from
- * revenue to net, sortable, then each program's budget, Non-program on its own, the year's expenses by function and its
- * total, then each program's enrollment and fees, in the order a program area's report shows them. Budget, enrollment
- * and fees list program areas A to Z.
+ * A Financial Plan's year: its notes, closed at first, and the engine's warnings about no program area, then each
+ * program area from revenue to net, sortable, then each program's budget, Other revenue on its own, the year's revenue
+ * by source, expenses by function and cash, then each program's enrollment and fees, in the order a program area's
+ * report shows them. Budget, enrollment and fees list program areas A to Z.
  */
-export function OverviewReport({
-  setId,
-  note,
-  notes,
-  rows,
-  offerings,
-  warnings,
-  totals,
-  functions,
-}: OverviewReportProps) {
+export function OverviewReport({ setId, note, notes, rows, offerings, warnings, year }: OverviewReportProps) {
   const [sort, setSort] = useState<Sort>(defaultSort);
   const nonProgram = rows.find((r) => r.report === "non-program");
   const areaRows = rows.filter((r) => r.report !== "non-program");
@@ -335,11 +458,10 @@ export function OverviewReport({
     name: "All programs",
     offerings: all.reduce((t, r) => t + r.offerings, 0),
     sailors: all.reduce((t, r) => t + r.sailors, 0),
-    max: all.reduce((t, r) => t + r.max, 0),
+    capacity: all.reduce((t, r) => t + r.capacity, 0),
     sailor_days: all.reduce((t, r) => t + r.sailor_days, 0),
   };
   const allFees = feeOf("All programs", every);
-  const expenses = functions.program_cents + functions.management_cents + functions.fundraising_cents;
   return (
     <>
       <Notes note={note} notes={notes} />
@@ -358,8 +480,8 @@ export function OverviewReport({
               <SortHead sortKey="direct_cents" sort={sort} onSort={setSort}>
                 Direct costs
               </SortHead>
-              <SortHead sortKey="gross_cents" sort={sort} onSort={setSort}>
-                Gross
+              <SortHead sortKey="gross_margin_cents" sort={sort} onSort={setSort}>
+                Gross margin
               </SortHead>
               <SortHead sortKey="indirect_cents" sort={sort} onSort={setSort}>
                 Indirect costs
@@ -380,7 +502,7 @@ export function OverviewReport({
                 </TableCell>
                 <Amount cents={row.revenue_cents} />
                 <Amount cents={row.direct_cents} />
-                <Amount cents={grossOf(row)} colored />
+                <Amount cents={grossMarginOf(row)} colored />
                 <Amount cents={row.indirect_cents} />
                 <Amount cents={netOf(row)} colored />
               </TableRow>
@@ -391,7 +513,7 @@ export function OverviewReport({
               <TableCell className={pinned}>All program areas</TableCell>
               <Amount cents={total.revenue_cents} />
               <Amount cents={total.direct_cents} />
-              <Amount cents={grossOf(total)} colored />
+              <Amount cents={grossMarginOf(total)} colored />
               <Amount cents={total.indirect_cents} />
               <Amount cents={netOf(total)} colored />
             </TableRow>
@@ -403,84 +525,9 @@ export function OverviewReport({
         <Budget setId={setId} areas={everyArea} total={areaMoney(total)} />
       </ReportSection>
 
-      {nonProgram && <NonProgram setId={setId} row={nonProgram} />}
+      {nonProgram && <OtherRevenue setId={setId} row={nonProgram} />}
 
-      <ReportSection id="year" title="Year">
-        <div className="grid items-start gap-8 lg:grid-cols-2">
-          <Table aria-label="Expenses by function">
-            <TableHeader>
-              <TableRow>
-                <TableHead className={pinned}>Expenses by function, as on Form 990</TableHead>
-                <TableHead className="text-right">Amount</TableHead>
-                <TableHead className="text-right">Share</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {(
-                [
-                  ["Program services", functions.program_cents],
-                  ["Management and general", functions.management_cents],
-                  ["Fundraising", functions.fundraising_cents],
-                ] as const
-              ).map(([name, cents]) => (
-                <TableRow key={name}>
-                  <TableCell className={pinned}>{name}</TableCell>
-                  <Amount cents={cents} />
-                  <Share cents={cents} of={expenses} />
-                </TableRow>
-              ))}
-            </TableBody>
-            <TableFooter className="bg-transparent">
-              <TableRow>
-                <TableCell className={pinned}>Total expenses</TableCell>
-                <Amount cents={expenses} />
-                <Share cents={expenses} of={expenses} />
-              </TableRow>
-            </TableFooter>
-          </Table>
-          <Table aria-label="Year">
-            <TableBody>
-              <TableRow>
-                <TableCell className={pinned}>Operating net</TableCell>
-                <Amount cents={totals.operating_net_cents} colored />
-              </TableRow>
-              <TableRow>
-                <TableCell className={pinned}>
-                  <Link
-                    to="/plans/financial/$setId/$planId"
-                    params={{ setId, planId: "non-program" }}
-                    hash="fundraising"
-                    className="text-link underline"
-                  >
-                    Fundraising net
-                  </Link>
-                </TableCell>
-                <Amount cents={totals.fundraising_net_cents} colored />
-              </TableRow>
-              <TableRow>
-                <TableCell className={pinned}>
-                  <Link
-                    to="/plans/financial/$setId/$planId"
-                    params={{ setId, planId: "non-program" }}
-                    hash="capital"
-                    className="text-link underline"
-                  >
-                    Capital
-                  </Link>
-                </TableCell>
-                {/* Taken away, so the column adds up to the total. */}
-                <Amount cents={-totals.capital_cents} colored />
-              </TableRow>
-            </TableBody>
-            <TableFooter className="bg-transparent">
-              <TableRow>
-                <TableCell className={pinned}>Total</TableCell>
-                <Amount cents={totals.total_cents} colored />
-              </TableRow>
-            </TableFooter>
-          </Table>
-        </div>
-      </ReportSection>
+      <Year setId={setId} year={year} />
 
       <ReportSection id="enrollment" title="Enrollment">
         <Table aria-label="Enrollment">
@@ -489,7 +536,7 @@ export function OverviewReport({
               <TableHead className={pinned}>Program</TableHead>
               <TableHead className="text-right">Offerings</TableHead>
               <TableHead className="text-right">Sailors</TableHead>
-              <TableHead className="text-right">Max</TableHead>
+              <TableHead className="text-right">Capacity</TableHead>
               <TableHead className="text-right">Sailor-days</TableHead>
             </TableRow>
           </TableHeader>

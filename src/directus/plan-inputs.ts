@@ -5,6 +5,7 @@ import type {
   PlanActivityStaff,
   PlanBudgetLine,
   PlanClosedDate,
+  PlanIndirectCostRate,
   PlanLaborLine,
   PlanOffering,
   PlanProgram,
@@ -51,6 +52,9 @@ const byName = <T extends { name: string }>(rows: T[]) => [...rows].sort((a, b) 
 
 type Account = { number: string | null; name: string };
 const accountFields = ["account_id.number", "account_id.name"];
+/** An account with whether its costs count in MTDC, which is set on the account, not on each line. */
+type MtdcAccount = Account & { included_in_mtdc: boolean };
+const mtdcAccountFields = [...accountFields, "account_id.included_in_mtdc"];
 
 /** What a cost or labor line is charged to, by name: a pool, an offering, a product, a program area, or CSC. */
 type ChargedTo = (row: { cost_center_type: string; cost_center_id: string | null }) => string;
@@ -62,8 +66,8 @@ type CostRow<T> = T & {
   account_id: Account;
 };
 
-type BudgetRow = CostRow<Pick<PlanBudgetLine, "id" | "name" | "amount_cents" | "note" | "in_mtdc">> & {
-  account_id: { type: string };
+type BudgetRow = CostRow<Pick<PlanBudgetLine, "id" | "name" | "amount_cents" | "note">> & {
+  account_id: MtdcAccount & { type: string };
 };
 type LaborRow = CostRow<Pick<PlanLaborLine, "id" | "name" | "hours" | "note">> & {
   staff_level_id: (Named & { id: string }) | null;
@@ -123,10 +127,10 @@ async function operationsAssumptions(
         [operations],
         ["*", "remainder_pool_id.name"],
       ),
-      rowsOf<PlanRevenueCharge & { account_id: Account }>(
+      rowsOf<PlanRevenueCharge & { account_id: MtdcAccount }>(
         "plan_revenue_charges",
         [operations],
-        ["*", ...accountFields],
+        ["*", ...mtdcAccountFields],
       ),
       // Every field, since platform adds the fuel and charter rates (cyc-seattle/platform#126).
       rowsOf<{
@@ -200,6 +204,7 @@ async function operationsAssumptions(
     charges: byName(charges).map(({ account_id, id, ...c }) => ({
       ...c,
       key: id,
+      in_mtdc: account_id.included_in_mtdc,
       account: { number: account_id.number, name: account_id.name },
     })),
     boatRates: boatRates
@@ -296,7 +301,7 @@ const productFields = (path: string) =>
 
 /**
  * A Financial Plan's inputs, read from the plans it holds. They're read again only when its numbers are, since platform
- * works those out again after every change to them (`useFinancialPlan`).
+ * calculates those again after every change to them (`useFinancialPlan`).
  */
 export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id">, plans: Plan[]) =>
   queryOptions({
@@ -308,6 +313,7 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id">, plans: Pl
         offerings,
         activities,
         programs,
+        indirectRates,
         operations,
         budget,
         labor,
@@ -374,9 +380,13 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id">, plans: Pl
           "staff_level_id.id",
           "staff_level_id.name",
           "sailors_per_coach",
-          "sailboats_per_coach_boat",
-          "indirect_cost_rate",
+          "sailboats_per_powerboat",
           "notes",
+        ]),
+        rowsOf<PlanIndirectCostRate>("plan_indirect_cost_rates", ops ? [ops.id] : [], [
+          "id",
+          "product_id",
+          "indirect_cost_rate",
         ]),
         ops ? operationsAssumptions(ops.id, planIds) : null,
         rowsOf<BudgetRow>("plan_budget_lines", planIds, [
@@ -387,8 +397,7 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id">, plans: Pl
           "cost_center_id",
           "amount_cents",
           "note",
-          "in_mtdc",
-          ...accountFields,
+          ...mtdcAccountFields,
           "account_id.type",
         ]),
         rowsOf<LaborRow>("plan_labor_lines", planIds, [
@@ -451,7 +460,7 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id">, plans: Pl
         key: l.id,
         name: l.name,
         amount_cents: l.amount_cents,
-        in_mtdc: l.in_mtdc,
+        in_mtdc: l.account_id.included_in_mtdc,
         note: l.note,
         account: { number: l.account_id.number, name: l.account_id.name },
         charged_to: chargedTo(l),
@@ -469,6 +478,7 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id">, plans: Pl
         charged_to: chargedTo(l),
       }));
       const ofOperations = (l: { plan_id: string }) => l.plan_id === ops?.id;
+      const rateOf = new Map(indirectRates.map((r) => [r.product_id, r]));
       const positionName = new Map(operations?.positions.map((p) => [p.key, p.name]));
       const parts: BlockParts = {
         staff: blocks.staff.map((s) => ({
@@ -529,8 +539,9 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id">, plans: Pl
               staff_level: p.staff_level_id?.name ?? null,
               staff_level_id: p.staff_level_id?.id ?? null,
               sailors_per_coach: p.sailors_per_coach,
-              sailboats_per_coach_boat: p.sailboats_per_coach_boat ?? null,
-              indirect_cost_rate: p.indirect_cost_rate ?? null,
+              sailboats_per_powerboat: p.sailboats_per_powerboat ?? null,
+              indirect_cost_rate: rateOf.get(p.product_id.id)?.indirect_cost_rate ?? null,
+              indirect_cost_rate_id: rateOf.get(p.product_id.id)?.id ?? null,
               notes: p.notes,
             })),
           ),

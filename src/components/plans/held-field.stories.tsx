@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor } from "storybook/test";
 import { storyStaffLevels, withPlanEditing } from "../../../.storybook/with-plan-editing";
-import { HeldCheck, HeldNumber, HeldSelect } from "./held-field";
+import { HeldNumber, HeldSelect } from "./held-field";
 
 /** One of each kind of field, as a program's settings and a fixed cost use them. */
 function Fields() {
@@ -13,7 +13,12 @@ function Fields() {
       <span>Sailors per coach</span>
       <HeldNumber refTo={row("sailors_per_coach")} was={6} kind="decimal" optional label="Sailors per coach" />
       <span>Indirect cost rate</span>
-      <HeldNumber refTo={row("indirect_cost_rate")} was={0.3737} kind="percent" label="Indirect cost rate" />
+      <HeldNumber
+        refTo={{ table: "plan_indirect_cost_rates", id: "guppies-rate", field: "indirect_cost_rate" }}
+        was={0.3737}
+        kind="percent"
+        label="Indirect cost rate"
+      />
       <span>Fee</span>
       <HeldNumber
         refTo={{ table: "plan_offerings", id: "week-1", field: "price_cents" }}
@@ -21,8 +26,6 @@ function Fields() {
         kind="dollars"
         label="Fee"
       />
-      <span>In MTDC</span>
-      <HeldCheck refTo={{ table: "plan_budget_lines", id: "gear", field: "in_mtdc" }} was label="In MTDC" />
     </div>
   );
 }

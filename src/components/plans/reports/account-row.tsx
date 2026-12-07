@@ -14,7 +14,7 @@ const loosely = (name: string) =>
     .map((word) => word.replace(/s$/, ""))
     .join(" ");
 
-/** Whether an account's one line is only the account again: the same name, worked out no other way. */
+/** Whether an account's one line is only the account again: the same name, calculated no other way. */
 const onlyItself = (account: AccountAmount, lines: LineAmount[]) =>
   lines.length === 1 && !explained(lines[0]!) && loosely(lines[0]!.name) === loosely(account.name);
 

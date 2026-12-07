@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
 import { withRouter } from "../../../../.storybook/with-router";
-import { areaOfferings, functions, operationsNotes, overviewRows, totals, warnings } from "./fixtures";
+import { areaOfferings, operationsNotes, overviewRows, warnings, year } from "./fixtures";
 import { OverviewReport } from "./overview-report";
 
 const meta = {
@@ -16,32 +16,32 @@ const meta = {
     rows: overviewRows,
     offerings: areaOfferings,
     warnings,
-    totals,
-    functions,
+    year,
   },
 } satisfies Meta<typeof OverviewReport>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Opens with the largest revenue first. Non-program has its own section, out of the program areas' table. */
+/** Opens with the largest revenue first. Other revenue has its own section, out of the program areas' table. */
 export const ByRevenue: Story = {
   play: async ({ canvas }) => {
     const table = canvas.getByRole("table", { name: "Revenue and expenses" });
     const rows = table.querySelectorAll("tbody tr");
     await expect(rows[0]).toHaveTextContent("Summer");
-    await expect(table).not.toHaveTextContent("Non-program");
+    await expect(table).not.toHaveTextContent("Other revenue");
+    await expect(within(table).getByRole("columnheader", { name: "Gross margin" })).toBeVisible();
     await expect(table.querySelector("tfoot")).toHaveTextContent("All program areas");
-    await expect(canvas.getByRole("table", { name: "Non-program" })).toHaveTextContent("Indirect costs");
+    await expect(canvas.getByRole("table", { name: "Other revenue" })).toHaveTextContent("Indirect costs");
   },
 };
 
-/** Once Non-program carries no G&A, it has no Indirect costs column. */
-export const NonProgramWithoutShares: Story = {
+/** When what's sold outside the programs pays no indirect costs, it has no Indirect costs column. */
+export const OtherRevenueWithoutIndirectCosts: Story = {
   args: {
     rows: overviewRows.map((r) => (r.report === "non-program" ? { ...r, indirect_cents: 0 } : r)),
   },
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole("table", { name: "Non-program" })).not.toHaveTextContent("Indirect costs");
+    await expect(canvas.getByRole("table", { name: "Other revenue" })).not.toHaveTextContent("Indirect costs");
   },
 };
 
@@ -58,20 +58,29 @@ export const ByNet: Story = {
   },
 };
 
-/** The year's expenses by function, as on Form 990, and its operating net, with fundraising, less capital. */
+/**
+ * The year: revenue by source and expenses by function, each with its program line first, then the change in net
+ * assets less capital purchases, as the net change in cash.
+ */
 export const Year: Story = {
   play: async ({ canvas }) => {
-    const split = canvas.getByRole("table", { name: "Expenses by function" });
-    await expect(split).toHaveTextContent("Management and general");
-    await expect(split.querySelector("tfoot")).toHaveTextContent("100%");
-    const table = canvas.getByRole("table", { name: "Year" });
-    await expect(table).toHaveTextContent("Fundraising net");
-    await expect(table).toHaveTextContent("Capital");
-    await expect(table.querySelector("tfoot")).toHaveTextContent("Total");
+    const revenue = canvas.getByRole("table", { name: "Revenue by source" });
+    await expect(revenue.querySelector("tbody tr")).toHaveTextContent("Program service revenue");
+    await expect(within(revenue).getByRole("link", { name: "Contributions and grants" })).toBeVisible();
+    await expect(revenue.querySelector("tfoot")).toHaveTextContent("Total revenue");
+    const expenses = canvas.getByRole("table", { name: "Expenses by function" });
+    await expect(expenses.querySelector("tbody tr")).toHaveTextContent("Program services");
+    await expect(expenses).toHaveTextContent("Management and general");
+    await expect(expenses.querySelector("tfoot")).toHaveTextContent("100%");
+    const cash = canvas.getByRole("table", { name: "Cash" });
+    await expect(cash).toHaveTextContent("Change in net assets");
+    await expect(within(cash).getByRole("link", { name: "Capital purchases" })).toBeVisible();
+    await expect(cash.querySelector("tfoot")).toHaveTextContent("Net change in cash");
+    await expect(canvas.getByText("No gifts with donor restrictions are planned.")).toBeVisible();
   },
 };
 
-/** Each program area's budget, its programs under it, and what's charged to the area itself. */
+/** Each program area's budget, its programs under it, and what's charged to the program area itself. */
 export const Budget: Story = {
   play: async ({ canvas }) => {
     const table = canvas.getByRole("table", { name: "Budget" });
