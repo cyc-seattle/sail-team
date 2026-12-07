@@ -250,7 +250,7 @@ describe("reading a Financial Plan's inputs from Directus", () => {
   it("reads each activity's costs with its staff and boats, and each offering's cost of goods and note", async () => {
     const { schedule, offerings } = await inputs(ids.budget);
     const parts = (schedule[ids.doublehanded] ?? []).flatMap((b) => b.activities.map((a) => a.parts));
-    expect(parts).toContainEqual(["Hotel $600 (4 × $150)", "Regatta entry $170"]);
+    expect(parts).toContainEqual(["Hotel $600 (4 nights × $150)", "Regatta entry $170"]);
     const opti = offerings[ids.summer]?.find((o) => o.key === `${ids.summerBudget}:Opti Camp Week 1`);
     expect(opti).toMatchObject({ cogs_rate: 0.04, note: "Lunch is included." });
   });

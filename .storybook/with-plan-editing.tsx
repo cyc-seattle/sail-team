@@ -24,7 +24,15 @@ export function withPlanEditing(can: Partial<PlanEditing["can"]> = {}): Decorato
       edits,
       hold: (ref, was, value, error) => setEdits((prev) => hold(prev, ref, was, value, error)),
       staffLevels: storyStaffLevels,
-      can: { settings: true, indirectCostRate: false, fixedCosts: true, staffTime: true, offerings: true, ...can },
+      can: {
+        settings: true,
+        indirectCostRate: false,
+        fixedCosts: true,
+        staffTime: true,
+        offerings: true,
+        rates: false,
+        ...can,
+      },
       saveAreaNotes: async () => {},
       saveProgramNotes: async () => {},
     };

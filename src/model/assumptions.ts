@@ -20,6 +20,10 @@ export interface Rate extends Keyed {
   name: string;
   /** For one. */
   amount_cents: number;
+  /** What it's for, as it reads after a number, such as "nights". */
+  unit: string;
+  /** Whether it's a row of its own, which can be changed, and not one of the two columns the rates were. */
+  listed: boolean;
 }
 
 /**
@@ -30,13 +34,16 @@ export function ratesOf(rows: Record<string, unknown>[]): Rate[] {
   const cents = (v: unknown) => (typeof v === "number" ? v : null);
   const rates = rows.flatMap((r): Rate[] => {
     if (typeof r["name"] === "string" && cents(r["amount_cents"]) !== null) {
-      return [{ key: String(r["id"]), name: r["name"], amount_cents: cents(r["amount_cents"])! }];
+      const unit = typeof r["unit"] === "string" ? r["unit"] : "";
+      return [{ key: String(r["id"]), name: r["name"], amount_cents: cents(r["amount_cents"])!, unit, listed: true }];
     }
     return [
-      ["lodging_per_night_cents", "Lodging, a night"],
-      ["mileage_rate_cents", "Mileage, a mile"],
-    ].flatMap(([field, name]) =>
-      cents(r[field!]) === null ? [] : [{ key: field!, name: name!, amount_cents: cents(r[field!])! }],
+      ["lodging_per_night_cents", "Lodging, a night", "nights"],
+      ["mileage_rate_cents", "Mileage, a mile", "miles"],
+    ].flatMap(([field, name, unit]) =>
+      cents(r[field!]) === null
+        ? []
+        : [{ key: field!, name: name!, amount_cents: cents(r[field!])!, unit: unit!, listed: false }],
     );
   });
   return rates.sort((a, b) => a.name.localeCompare(b.name));

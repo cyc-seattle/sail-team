@@ -2,7 +2,8 @@ import { createContext, useContext } from "react";
 import type { FieldRef, HeldEdits, HeldValue } from "@/model/held-edits";
 
 /**
- * What a Program Plan's report may change, and the changes held until Apply. Without it, the report is read only.
+ * What a report may change, a Program Plan's or Assumptions, and the changes held until Apply. Without it, the report
+ * is read only.
  */
 export interface PlanEditing {
   edits: HeldEdits;
@@ -16,6 +17,8 @@ export interface PlanEditing {
     fixedCosts: boolean;
     staffTime: boolean;
     offerings: boolean;
+    /** The Operations Plan's rates, on Assumptions. */
+    rates: boolean;
   };
   /** Saves the area's notes, or a program's by its row's id, as soon as they're written; absent when they can't be. */
   saveAreaNotes?: ((notes: string[]) => Promise<void>) | undefined;

@@ -54,7 +54,7 @@ export interface BlockParts {
     activity_id: string;
     name: string;
     amount_cents: number;
-    at: { quantity: number; rate_cents: number } | null;
+    at: { quantity: number; unit: string; rate_cents: number } | null;
   }[];
 }
 
@@ -127,7 +127,7 @@ export function scheduleOf(blocks: BlockRow[], activities: ActivityRow[], parts:
       .filter((c) => c.activity_id === id)
       .map(
         (c) =>
-          `${c.name} ${dollars(c.amount_cents)}${c.at ? ` (${amount(c.at.quantity)} × ${dollars(c.at.rate_cents)})` : ""}`,
+          `${c.name} ${dollars(c.amount_cents)}${c.at ? ` (${amount(c.at.quantity)} ${c.at.unit} × ${dollars(c.at.rate_cents)})` : ""}`,
       )
       .sort(),
   ];

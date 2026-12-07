@@ -486,7 +486,7 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id">, plans: Pl
                 activity_id: c.activity_id,
                 name: c.name,
                 amount_cents: Math.round((c.quantity ?? 1) * rate.amount_cents),
-                at: { quantity: c.quantity ?? 1, rate_cents: rate.amount_cents },
+                at: { quantity: c.quantity ?? 1, unit: rate.unit, rate_cents: rate.amount_cents },
               };
         }),
       };
