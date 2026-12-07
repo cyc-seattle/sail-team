@@ -106,7 +106,7 @@ const NAMED = 18;
 /**
  * Each of a block's activities' place across it, as fractions of its width: side by side with those it overlaps, and
  * across the free columns beside it, so a setup before the camps spans them all. A column of only activities with no
- * offering, such as the coach boats the camps share, is half as wide.
+ * offering, such as the coach boats the camps share, is half as wide. Those that start together keep the order given.
  */
 function columnsOf(list: DayActivity[]): Map<string, { left: number; width: number }> {
   const overlap = (x: DayActivity, y: DayActivity) => x.from < y.to && y.from < x.to;
@@ -230,6 +230,11 @@ export function PlanCalendar({ areas, closedDays, day, onDayChange, warnings = [
   const hours = Array.from({ length: last - first }, (_, i) => first + i);
   const top = (m: number) => ((m - first * 60) / 60) * HOUR;
   const programOf = (key: string) => offerings.get(key)?.program ?? key;
+  // Side by side in the year's order: by program, in the catalog's order, then by start. One with no offering comes
+  // first, so the coach boats the camps share stay at their left.
+  const rank = new Map([...offerings.keys()].map((k, i) => [k, i]));
+  const rankOf = (a: DayActivity) => (a.offering_id === null ? -1 : (rank.get(a.offering_id) ?? rank.size));
+  const ordered = (list: DayActivity[]) => [...list].sort((x, y) => x.from - y.from || rankOf(x) - rankOf(y));
   const choose = (d: string) => onDayChange(d);
   const closed = closedOn(today);
 
@@ -296,16 +301,15 @@ export function PlanCalendar({ areas, closedDays, day, onDayChange, warnings = [
           )}
           <div className="absolute inset-y-0 right-2 left-16">
             {placed.map((p) => {
+              const activities = ordered(p.block.activities);
               const programs = [
-                ...new Set(
-                  p.block.activities.flatMap((a) => (a.offering_id === null ? [] : [programOf(a.offering_id)])),
-                ),
+                ...new Set(activities.flatMap((a) => (a.offering_id === null ? [] : [programOf(a.offering_id)]))),
               ];
               // A block of one activity is drawn as just that activity, without its own name.
               const framed = p.block.activities.length > 1;
               const title = p.block.name ?? programs.join(" and ");
               const own = dayWarnings.filter((w) => p.block.activities.some((a) => a.key === w.subject));
-              const at = columnsOf(p.block.activities);
+              const at = columnsOf(activities);
               const inset = framed ? 4 : 0;
               return (
                 <div
@@ -333,7 +337,7 @@ export function PlanCalendar({ areas, closedDays, day, onDayChange, warnings = [
                       {title}
                     </span>
                   )}
-                  {p.block.activities.map((a) => {
+                  {activities.map((a) => {
                     const { left, width } = at.get(a.key)!;
                     return (
                       <ActivityBox

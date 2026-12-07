@@ -27,7 +27,10 @@ type Story = StoryObj<typeof meta>;
 /** Every area's offerings over the year, and a day's blocks at their times. */
 export const Calendar: Story = {};
 
-/** Each activity shows its staff and boats, one to a line, and a block's setup and clean up are its own. */
+/**
+ * Each activity shows its staff and boats, one to a line, and a block's setup and clean up are its own. Its programs sit
+ * side by side in the catalog's order.
+ */
 export const ABlock: Story = {
   args: { day: "2027-06-29" },
   play: async ({ canvas }) => {
@@ -36,6 +39,8 @@ export const ABlock: Story = {
     await expect(camp).toHaveTextContent("Shared");
     await expect(camp).toHaveTextContent("6 RIBs");
     await expect(camp).toHaveTextContent("of 10 participants");
+    const text = camp.textContent ?? "";
+    await expect(text.indexOf("Guppies")).toBeLessThan(text.indexOf("Opti Camp"));
   },
 };
 
