@@ -354,7 +354,30 @@ export const doublehandedPrograms: ProgramSettings[] = [
 export const doublehandedStatement = {
   revenue: [account("4130", "Doublehanded tuition", 9_500_000), account("4900", "Scholarships", -200_000)],
   direct: [
-    account("5010", "Coach wages", 3_600_000),
+    account("5010", "Coach wages", 3_600_000, [
+      {
+        name: "Coach wages",
+        explanation: null,
+        cents: 3_600_000,
+        programs: [
+          ["J-Pod", 280, 240],
+          ["K-Pod", 272, 248],
+          ["L-Pod", 208, 192],
+        ].map(([program, spring, fall]) => ({
+          name: program as string,
+          cents: ((spring as number) + (fall as number)) * 2_500,
+          offerings: [
+            ["Spring", spring as number],
+            ["Fall", fall as number],
+          ].map(([session, hours]) => ({
+            key: `${program} ${session}`,
+            name: session as string,
+            explanation: `${formatCents((hours as number) * 2_500)} = ${hours} Senior Instructor hours × $25.00`,
+            cents: (hours as number) * 2_500,
+          })),
+        })),
+      },
+    ]),
     account("5020", "Payroll tax", 360_000),
     account("5110", "Powerboat fuel", 410_000),
     account("5130", "Boat upkeep", 520_000),

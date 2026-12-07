@@ -32,6 +32,7 @@ import {
   fundraisingOf,
   indirectCostsOf,
   overviewRows,
+  offeringNamesOf,
   planWarnings,
   pnlRows,
   productsOf,
@@ -219,7 +220,10 @@ function Report({ plan, inputs, report }: { plan: FinancialPlan; inputs: PlanInp
       explained={pnlRows(results.pnl)}
       notes={area.notes ?? null}
       warnings={warnings}
-      statement={statementOf(results.lines.filter((l) => l.plan === area.id))}
+      statement={statementOf(
+        results.lines.filter((l) => l.plan === area.id),
+        offeringNamesOf(offerings),
+      )}
       total={areaTotal(results.pnl, area.program_area_id)}
       programs={inputs.programs[report] ?? []}
       offerings={offerings}

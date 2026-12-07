@@ -5,10 +5,28 @@ import type { Plan, PlanLine, PnlRow, ResultWarning, Results } from "./financial
 /** Lines that are calculated the same way, added up, such as every offering's coach wages. */
 export interface LineAmount {
   name: string;
-  /** How the engine calculated them, such as "0.1 × wages". */
+  /** How the engine calculated them, the result first, one step a line. None for a line on offerings, whose own say. */
   explanation: string | null;
   cents: number;
+  /** A line on offerings, such as their coach wages, by program, then offering (cyc-seattle/platform#475). */
+  programs?: ProgramAmount[];
 }
+
+/** A program's part of a line on offerings, with each offering's own. */
+export interface ProgramAmount {
+  name: string;
+  cents: number;
+  offerings: { key: string; name: string; explanation: string | null; cents: number }[];
+}
+
+/** An offering's program and its name apart from it, such as Guppies Sailing and Week 1, in the order they're listed. */
+export type OfferingNames = Map<string, { program: string; name: string }>;
+
+/** Offerings' names for a statement, by program in the catalog's order, then by start date. */
+export const offeringNamesOf = (offerings: ReportOffering[]): OfferingNames =>
+  new Map(
+    numberedOfferings(offerings).flatMap((g) => g.offerings.map((o) => [o.key, { program: g.program, name: o.own }])),
+  );
 
 /** One account's amount in a statement, such as coach wages. */
 export interface AccountAmount {
@@ -512,24 +530,66 @@ const byNumber = (a: AccountAmount, b: AccountAmount) =>
   (a.number ?? "\uffff").localeCompare(b.number ?? "\uffff", undefined, { numeric: true }) ||
   a.name.localeCompare(b.name);
 
-/** Lines with the same name and explanation, added up, largest first. */
-export function lineAmounts(lines: Line[]): LineAmount[] {
+/**
+ * A cost a planner entered, on a program or a program area: the engine splits it among offerings, each share keyed and
+ * explained as the whole cost, so it stays one line.
+ */
+const isEntered = (line: Pick<PlanLine, "key">) => line.key.startsWith("budget:") || line.key.startsWith("labor:");
+
+/**
+ * Lines added up, largest first: each offering's own under one line by name, then by program and offering, so no
+ * explanation sums many offerings; and the rest by name and explanation, such as a program cost's shares.
+ */
+export function lineAmounts(lines: Line[], offerings: OfferingNames = new Map()): LineAmount[] {
+  const onOffering = (l: Line) =>
+    l.cost_center_type === "offering" && !!l.cost_center_id && offerings.has(l.cost_center_id) && !isEntered(l);
+  const trees = new Map<string, Line[]>();
+  for (const line of lines.filter(onOffering)) {
+    trees.set(line.name, [...(trees.get(line.name) ?? []), line]);
+  }
+  const order = [...offerings.keys()];
+  const programs = (own: Line[]): ProgramAmount[] =>
+    [...new Set(order.map((key) => offerings.get(key)!.program))].flatMap((program) => {
+      const leaves = own
+        .filter((l) => offerings.get(l.cost_center_id!)!.program === program)
+        .sort((a, b) => order.indexOf(a.cost_center_id!) - order.indexOf(b.cost_center_id!))
+        .map((l, i) => ({
+          key: `${l.cost_center_id} ${i}`,
+          name: offerings.get(l.cost_center_id!)!.name,
+          explanation: l.explanation ?? null,
+          cents: l.amount_cents,
+        }));
+      return leaves.length
+        ? [{ name: program, cents: sum(leaves.map((l) => ({ amount_cents: l.cents }))), offerings: leaves }]
+        : [];
+    });
+  return [
+    ...[...trees.values()].map((own) => ({
+      name: own[0]!.name,
+      explanation: null,
+      cents: sum(own),
+      programs: programs(own),
+    })),
+    ...grouped(lines.filter((l) => !onOffering(l))),
+  ].sort((a, b) => b.cents - a.cents || a.name.localeCompare(b.name));
+}
+
+/** Lines with the same name and explanation, added up. */
+function grouped(lines: Line[]): LineAmount[] {
   const groups = new Map<string, Line[]>();
   for (const line of lines) {
     const id = `${line.name}\n${line.explanation ?? ""}`;
     groups.set(id, [...(groups.get(id) ?? []), line]);
   }
-  return [...groups.values()]
-    .map((own) => ({
-      name: own[0]!.name,
-      explanation: own[0]!.explanation ?? null,
-      cents: sum(own),
-    }))
-    .sort((a, b) => b.cents - a.cents || a.name.localeCompare(b.name));
+  return [...groups.values()].map((own) => ({
+    name: own[0]!.name,
+    explanation: own[0]!.explanation ?? null,
+    cents: sum(own),
+  }));
 }
 
 /** Lines added up by account, in account-number order, each with the lines it adds up. */
-export function byAccount(lines: Line[]): AccountAmount[] {
+export function byAccount(lines: Line[], offerings: OfferingNames = new Map()): AccountAmount[] {
   const accounts = new Map<string, { number: string | null; name: string; lines: Line[] }>();
   for (const line of lines) {
     const id = `${line.account_number ?? ""} ${line.account_name}`;
@@ -537,12 +597,18 @@ export function byAccount(lines: Line[]): AccountAmount[] {
     accounts.set(id, { ...account, lines: [...account.lines, line] });
   }
   return [...accounts.values()]
-    .map((a) => ({ number: a.number, name: a.name, cents: sum(a.lines), lines: lineAmounts(a.lines) }))
+    .map((a) => ({ number: a.number, name: a.name, cents: sum(a.lines), lines: lineAmounts(a.lines, offerings) }))
     .sort(byNumber);
 }
 
-/** A plan's revenue and direct costs by account, and its indirect costs, one row a pool, such as Management and general. */
-export function statementOf(lines: Line[]): {
+/**
+ * A plan's revenue and direct costs by account, and its indirect costs, one row a pool, such as Management and general.
+ * A line on `offerings` opens to each program's, then each offering's.
+ */
+export function statementOf(
+  lines: Line[],
+  offerings: OfferingNames = new Map(),
+): {
   revenue: AccountAmount[];
   direct: AccountAmount[];
   indirect: AccountAmount[];
@@ -551,11 +617,17 @@ export function statementOf(lines: Line[]): {
   const shares = own.filter((l) => !l.revenue && isShare(l));
   const pools = [...new Set(shares.map(poolName))].sort();
   return {
-    revenue: byAccount(own.filter((l) => l.revenue)),
-    direct: byAccount(own.filter((l) => !l.revenue && !isShare(l))),
+    revenue: byAccount(
+      own.filter((l) => l.revenue),
+      offerings,
+    ),
+    direct: byAccount(
+      own.filter((l) => !l.revenue && !isShare(l)),
+      offerings,
+    ),
     indirect: pools.map((pool) => {
       const own = shares.filter((l) => poolName(l) === pool);
-      return { number: null, name: pool, cents: sum(own), lines: lineAmounts(own) };
+      return { number: null, name: pool, cents: sum(own), lines: lineAmounts(own, offerings) };
     }),
   };
 }

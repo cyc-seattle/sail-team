@@ -212,13 +212,23 @@ export const OfferingExplained: Story = {
   },
 };
 
-/** A statement line opens to how it's calculated, in place of the explanation under it. */
+/** A line on offerings opens to each program's part, then each offering's, whose amount opens to how it's calculated. */
 export const StatementLineExplained: Story = {
   args: { ...Doublehanded.args },
   play: async ({ canvas }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "Management and general" }));
     const statement = canvas.getByRole("table", { name: "Revenue and expenses" });
-    await userEvent.click(within(statement).getByRole("button", { name: /^\$6,000/ }));
+    await userEvent.click(within(statement).getByRole("button", { name: "Coach wages" }));
+    await userEvent.click(within(statement).getByRole("button", { name: "J-Pod" }));
+    // A program's part is a plain sum.
+    await expect(within(statement).queryByRole("button", { name: /^\$13,000/ })).toBeNull();
+    await userEvent.click(within(statement).getByRole("button", { name: /^\$7,000/ }));
+    await expect(
+      await screen.findByRole("dialog", { name: "How Coach wages for J-Pod · Spring is calculated" }),
+    ).toHaveTextContent("$7,000.00 = 280 Senior Instructor hours × $25.00");
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(within(statement).getByRole("button", { name: "Management and general" }));
+    const insurance = within(statement).getByRole("row", { name: /^Insurance/ });
+    await userEvent.click(within(insurance).getByRole("button"));
     await expect(await screen.findByRole("dialog", { name: "How Insurance is calculated" })).toHaveTextContent(
       "$6,000.00 = $24,000.00 indirect costs × $45,000.00 Insurance ÷ $180,000.00 indirect costs",
     );

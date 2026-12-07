@@ -533,6 +533,70 @@ describe("lineAmounts", () => {
   });
 });
 
+describe("lineAmounts on offerings", () => {
+  const names = new Map([
+    ["g1", { program: "Guppies Sailing", name: "Week 1" }],
+    ["g2", { program: "Guppies Sailing", name: "Week 2" }],
+    ["y1", { program: "Youth Beginner", name: "Week 1" }],
+  ]);
+  const line = (key: string, name: string, explanation: string, center: string, cents: number) => ({
+    key,
+    name,
+    account_number: "5010",
+    account_name: "Coach wages",
+    cost_center_id: center,
+    cost_center_type: "offering" as const,
+    amount_cents: cents,
+    revenue: false,
+    capital: false,
+    function: null,
+    explanation,
+  });
+
+  it("opens a line on offerings to each program's part, then each offering's, even when two say the same", () => {
+    const [wages] = lineAmounts(
+      [
+        line("coach_wages:g2", "Coach wages", "$280.00 = 14 Instructor hours × $20.00", "g2", 28_000),
+        line("coach_wages:g1", "Coach wages", "$280.00 = 14 Instructor hours × $20.00", "g1", 28_000),
+        line("coach_wages:y1", "Coach wages", "$500.00 = 25 Instructor hours × $20.00", "y1", 50_000),
+      ],
+      names,
+    );
+    expect(wages).toEqual({
+      name: "Coach wages",
+      explanation: null,
+      cents: 106_000,
+      programs: [
+        {
+          name: "Guppies Sailing",
+          cents: 56_000,
+          offerings: [
+            { key: "g1 0", name: "Week 1", explanation: "$280.00 = 14 Instructor hours × $20.00", cents: 28_000 },
+            { key: "g2 1", name: "Week 2", explanation: "$280.00 = 14 Instructor hours × $20.00", cents: 28_000 },
+          ],
+        },
+        {
+          name: "Youth Beginner",
+          cents: 50_000,
+          offerings: [
+            { key: "y1 0", name: "Week 1", explanation: "$500.00 = 25 Instructor hours × $20.00", cents: 50_000 },
+          ],
+        },
+      ],
+    });
+  });
+
+  it("keeps a program cost one line, its shares adding up to the whole cost its explanation states", () => {
+    const whole = "$1,560.00 = 60 hours × $26.00 Senior Instructor";
+    expect(
+      lineAmounts(
+        [line("labor:prep", "Camp prep", whole, "g1", 78_000), line("labor:prep", "Camp prep", whole, "g2", 78_000)],
+        names,
+      ),
+    ).toEqual([{ name: "Camp prep", explanation: whole, cents: 156_000 }]);
+  });
+});
+
 describe("capitalList", () => {
   const line = (key: string, name: string, cents: number) => ({
     key,

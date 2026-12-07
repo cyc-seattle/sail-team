@@ -12,11 +12,55 @@ export interface AccountColumn {
   text?: boolean;
 }
 
-/** One of the lines an account adds up. */
+/** One of the lines an account adds up, which may open to the lines it adds up in turn. */
 export interface AccountLine {
   key: string;
   name: string;
   values: ReactNode[];
+  lines?: AccountLine[];
+}
+
+/** A line's name, further in at each level, with its chevron, when it opens, hanging to its left. */
+const depths = ["pl-7", "pl-12", "pl-17"];
+
+/** A chevron that opens or closes what's under a row, with the row's name. */
+function Opener({ open, onToggle, children }: { open: boolean; onToggle: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      onClick={onToggle}
+      className="inline-flex min-h-tap items-center gap-1 text-left md:min-h-0"
+    >
+      <ChevronRightIcon aria-hidden className={cn("size-4 shrink-0 transition-transform", open && "rotate-90")} />
+      {children}
+    </button>
+  );
+}
+
+function LineRows({ line, columns, depth }: { line: AccountLine; columns: AccountColumn[]; depth: number }) {
+  const [open, setOpen] = useState(false);
+  const lines = line.lines ?? [];
+  return (
+    <>
+      <TableRow highlight={false} className="text-muted-foreground">
+        <TableCell />
+        <TableCell className={cn("whitespace-normal text-foreground", depths[Math.min(depth, depths.length - 1)])}>
+          {lines.length > 0 ? (
+            <span className="-ml-5 inline-flex">
+              <Opener open={open} onToggle={() => setOpen(!open)}>
+                {line.name}
+              </Opener>
+            </span>
+          ) : (
+            line.name
+          )}
+        </TableCell>
+        <Values columns={columns} values={line.values} />
+      </TableRow>
+      {open && lines.map((l) => <LineRows key={l.key} line={l} columns={columns} depth={depth + 1} />)}
+    </>
+  );
 }
 
 /** One account's row: its number, its name, then a value for each column. */
@@ -75,18 +119,9 @@ function AccountRows({
         <TableCell className="align-top text-muted-foreground tabular-nums">{row.number}</TableCell>
         <TableCell className="whitespace-normal">
           {opens ? (
-            <button
-              type="button"
-              aria-expanded={open}
-              onClick={() => setOpen(!open)}
-              className="inline-flex min-h-tap items-center gap-1 text-left md:min-h-0"
-            >
-              <ChevronRightIcon
-                aria-hidden
-                className={cn("size-4 shrink-0 transition-transform", open && "rotate-90")}
-              />
+            <Opener open={open} onToggle={() => setOpen(!open)}>
               {row.name}
-            </button>
+            </Opener>
           ) : (
             <span className={cn("flex items-center gap-1", indent && "pl-5")}>
               {row.name}
@@ -97,14 +132,7 @@ function AccountRows({
         </TableCell>
         <Values columns={columns} values={row.values} />
       </TableRow>
-      {open &&
-        lines.map((line) => (
-          <TableRow key={line.key} highlight={false} className="text-muted-foreground">
-            <TableCell />
-            <TableCell className="pl-7 whitespace-normal text-foreground">{line.name}</TableCell>
-            <Values columns={columns} values={line.values} />
-          </TableRow>
-        ))}
+      {open && lines.map((line) => <LineRows key={line.key} line={line} columns={columns} depth={0} />)}
     </>
   );
 }
