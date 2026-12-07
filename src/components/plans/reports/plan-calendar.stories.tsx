@@ -74,6 +74,8 @@ export const ARegattaDay: Story = {
     const day = canvas.getByRole("group", { name: "Islands Regatta" });
     await expect(day).toHaveTextContent("Travel");
     await expect(day).toHaveTextContent("2 RIBs");
+    // A cost at one of the year's rates shows its quantity and the rate.
+    await expect(day).toHaveTextContent("Hotel $600 (4 nights × $150)");
   },
 };
 

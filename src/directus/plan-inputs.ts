@@ -20,6 +20,7 @@ import { byStart, type Term } from "@/model/terms";
 import { queryOptions } from "@tanstack/react-query";
 import {
   plannedEnrollment,
+  ratesOf,
   type Bonus,
   type FixedCost,
   type OperationsAssumptions,
@@ -96,11 +97,9 @@ async function operationsAssumptions(
 ): Promise<Omit<OperationsAssumptions, "fixedCosts" | "staffTime">> {
   const [rates, payrollTaxes, staffLevels, positions, charges, boatRates, bonuses, bonusProducts, bookings, closed] =
     await Promise.all([
-      rowsOf<{ lodging_per_night_cents: number | null; mileage_rate_cents: number | null }>(
-        "plan_rates",
-        [operations],
-        ["lodging_per_night_cents", "mileage_rate_cents"],
-      ),
+      // Every field, since platform makes the rates a list (cyc-seattle/platform#493), and Directus refuses a field it
+      // doesn't have.
+      rowsOf<Record<string, unknown>>("plan_rates", [operations]),
       rowsOf<PlanPayrollTax>("plan_payroll_taxes", [operations], ["id", "name", "wage_share", "hourly_cents", "sort"]),
       rowsOf<StaffLevelRow>(
         "plan_staff_levels",
@@ -176,7 +175,7 @@ async function operationsAssumptions(
     .sort((a, b) => a.role_name.localeCompare(b.role_name));
   const paying = (name: string) => all.filter((b) => b.position === name);
   return {
-    rates: rates[0] ?? null,
+    rates: ratesOf(rates),
     payrollTaxes: [...payrollTaxes]
       .sort((a, b) => (a.sort ?? Infinity) - (b.sort ?? Infinity) || a.name.localeCompare(b.name))
       .map(({ id, name, wage_share, hourly_cents }) => ({ key: id, name, wage_share, hourly_cents })),
@@ -238,11 +237,14 @@ async function blockRows(planIds: string[]) {
       planIds,
       ["*", "boat_class_id.name"],
     ),
-    rowsOf<{ activity_id: string; name: string; amount_cents: number }>("plan_activity_costs", planIds, [
-      "activity_id",
-      "name",
-      "amount_cents",
-    ]),
+    // Every field, since platform adds a rate and a quantity (cyc-seattle/platform#493).
+    rowsOf<{
+      activity_id: string;
+      name: string;
+      amount_cents: number | null;
+      rate_id?: string | null;
+      quantity?: number | null;
+    }>("plan_activity_costs", planIds),
   ]);
   return { blocks, staff, boats, costs };
 }
@@ -460,6 +462,7 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id">, plans: Pl
       const ofOperations = (l: { plan_id: string }) => l.plan_id === ops?.id;
       const rateOf = new Map(indirectRates.map((r) => [r.product_id, r]));
       const positionName = new Map(operations?.positions.map((p) => [p.key, p.name]));
+      const priceOf = new Map(operations?.rates.map((r) => [r.key, r]));
       const parts: BlockParts = {
         staff: blocks.staff.map((s) => ({
           activity_id: s.activity_id,
@@ -475,7 +478,17 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id">, plans: Pl
           chartered: b.chartered ?? null,
           sailor_owned: b.sailor_owned,
         })),
-        costs: blocks.costs,
+        costs: blocks.costs.map((c) => {
+          const rate = c.rate_id == null ? undefined : priceOf.get(c.rate_id);
+          return rate === undefined
+            ? { activity_id: c.activity_id, name: c.name, amount_cents: c.amount_cents ?? 0, at: null }
+            : {
+                activity_id: c.activity_id,
+                name: c.name,
+                amount_cents: Math.round((c.quantity ?? 1) * rate.amount_cents),
+                at: { quantity: c.quantity ?? 1, unit: rate.unit, rate_cents: rate.amount_cents },
+              };
+        }),
       };
       const ofPlan = <T extends { plan_id: string }>(rows: T[], m: Plan) => rows.filter((r) => r.plan_id === m.id);
       const knownNames = (m: Plan) => [

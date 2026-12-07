@@ -15,10 +15,44 @@ export interface Keyed {
   key: string;
 }
 
+/** One of the year's standard prices, such as Lodging, a night, which an activity's cost can be at. */
+export interface Rate extends Keyed {
+  name: string;
+  /** For one. */
+  amount_cents: number;
+  /** What it's for, as it reads after a number, such as "nights". */
+  unit: string;
+  /** Whether it's a row of its own, which can be changed, and not one of the two columns the rates were. */
+  listed: boolean;
+}
+
+/**
+ * The year's rates from `plan_rates`, as a row for each price, or as the one row of lodging and mileage it was
+ * before platform made them a list (cyc-seattle/platform#493), keyed by those fields so their warnings still show.
+ */
+export function ratesOf(rows: Record<string, unknown>[]): Rate[] {
+  const cents = (v: unknown) => (typeof v === "number" ? v : null);
+  const rates = rows.flatMap((r): Rate[] => {
+    if (typeof r["name"] === "string" && cents(r["amount_cents"]) !== null) {
+      const unit = typeof r["unit"] === "string" ? r["unit"] : "";
+      return [{ key: String(r["id"]), name: r["name"], amount_cents: cents(r["amount_cents"])!, unit, listed: true }];
+    }
+    return [
+      ["lodging_per_night_cents", "Lodging, a night", "nights"],
+      ["mileage_rate_cents", "Mileage, a mile", "miles"],
+    ].flatMap(([field, name, unit]) =>
+      cents(r[field!]) === null
+        ? []
+        : [{ key: field!, name: name!, amount_cents: cents(r[field!])!, unit: unit!, listed: false }],
+    );
+  });
+  return rates.sort((a, b) => a.name.localeCompare(b.name));
+}
+
 /** The rates the Operations Plan sets for the year, which every plan's numbers come from. */
 export interface OperationsAssumptions {
-  /** The year's standard prices for a trip's costs, which planners price them by. The P&L doesn't read them. */
-  rates: { lodging_per_night_cents: number | null; mileage_rate_cents: number | null } | null;
+  /** The year's standard prices, which an activity's cost can be at. */
+  rates: Rate[];
   /** Each payroll tax, in the plan's order: a share of wages, or an amount for each hour worked, such as L&I. */
   payrollTaxes: (Pick<PlanPayrollTax, "name" | "wage_share" | "hourly_cents"> & Keyed)[];
   /** Each staff level's rate, by role, then grade. A volunteer's is 0. */

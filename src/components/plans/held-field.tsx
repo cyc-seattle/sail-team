@@ -15,7 +15,8 @@ const shown = (kind: NumberKind, v: HeldValue): string => {
   if (typeof v !== "number") return String(v);
   switch (kind) {
     case "dollars":
-      return formatCents(v, true).replace("$", "");
+      // Cents only when there are some, as a mileage rate has.
+      return formatCents(v, v % 100 === 0).replace("$", "");
     case "percent":
       return formatShare(v).replace("%", "");
     default:
@@ -131,6 +132,52 @@ export function HeldNumber({
         />
         {kind === "percent" && <span className="pointer-events-none absolute right-2 text-muted-foreground">%</span>}
       </span>
+      <Problem id={problemId} held={held} />
+    </span>
+  );
+}
+
+/**
+ * Text held until Apply when it's changed, such as a rate's unit: typed, then kept on Enter or leaving the field.
+ * Escape puts back what was there. It can't be left blank.
+ */
+export function HeldText({ refTo, was, label }: { refTo: FieldRef; was: string; label: string }) {
+  const editing = usePlanEditing()!;
+  const held = editing.edits[heldKey(refTo)];
+  const value = (held ? held.value : was) as string;
+  const [text, setText] = useState<string | null>(null);
+  const problemId = useId();
+  const commit = () => {
+    if (text === null) return;
+    const next = text.trim();
+    editing.hold(refTo, held?.was ?? was, next === "" ? text : next, next === "" ? "Can't be blank" : undefined);
+    setText(null);
+  };
+  const look = heldLook(held, null);
+  return (
+    <span className="inline-grid">
+      <Input
+        aria-label={label}
+        value={text ?? value}
+        onFocus={(e) => {
+          setText(value);
+          e.currentTarget.select();
+        }}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.currentTarget.blur();
+          } else if (e.key === "Escape") {
+            setText(null);
+            e.currentTarget.blur();
+          }
+        }}
+        aria-invalid={held?.error ? true : undefined}
+        aria-describedby={held?.error ? problemId : undefined}
+        title={look.title}
+        className={cn("h-7 w-40", look.className)}
+      />
       <Problem id={problemId} held={held} />
     </span>
   );

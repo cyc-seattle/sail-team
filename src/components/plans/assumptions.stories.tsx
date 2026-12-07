@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { withPlanEditing } from "../../../.storybook/with-plan-editing";
 import { OperationsAssumptionsView } from "./assumptions";
 import { bonusAmounts, reportAssumptions } from "./reports/fixtures";
 
@@ -20,6 +21,22 @@ export const Operations: Story = {
     await expect(canvas.getByRole("row", { name: /Volunteer Coach/ })).toHaveTextContent("Volunteer");
     // Fuel, upkeep and charter for the year; how many boats CSC has is platform's asset list, not the plan's.
     await expect(canvas.getByRole("row", { name: /RIB/ })).toHaveTextContent(/^RIB\$15\.00\$8\.00\$300$/);
+  },
+};
+
+/** A Plan Admin changes a rate's name, unit and amount in a draft, held until Apply. */
+export const EditingRates: Story = {
+  decorators: [
+    withPlanEditing({ settings: false, fixedCosts: false, staffTime: false, offerings: false, rates: true }),
+  ],
+  play: async ({ canvas }) => {
+    const unit = canvas.getByRole("textbox", { name: "Lodging, a night unit" });
+    await expect(unit).toHaveValue("nights");
+    await userEvent.clear(unit);
+    await userEvent.type(unit, "room nights{Enter}");
+    await expect(unit).toHaveValue("room nights");
+    await expect(canvas.getByRole("textbox", { name: "Mileage, a mile amount" })).toHaveValue("0.70");
+    await expect(canvas.getByText(/1 change/)).toBeVisible();
   },
 };
 

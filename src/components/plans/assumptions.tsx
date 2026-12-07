@@ -9,6 +9,7 @@ import {
   type Bonus,
   type FixedCost,
   type OperationsAssumptions,
+  type Rate,
   type StaffTime,
 } from "@/model/assumptions";
 import { formatDay } from "@/model/dates";
@@ -18,7 +19,7 @@ import type { PlanWarning } from "@/model/reports";
 import { about } from "@/model/warnings";
 import { cn } from "@/lib/utils";
 import { AccountTable, type AccountTableGroup } from "./account-table";
-import { HeldNumber, HeldSelect } from "./held-field";
+import { HeldNumber, HeldSelect, HeldText } from "./held-field";
 import { usePlanEditing } from "./plan-editing";
 import { Money } from "./money";
 import { NoteInfo } from "./note-info";
@@ -243,20 +244,7 @@ export function OperationsAssumptionsView({
   return (
     <div className={reportSections}>
       <SectionPair>
-        {a.rates && (
-          <TableSection title="Rates" level={2}>
-            <RateTable label="Rates" head={["Rate", "Amount"]}>
-              <TableRow>
-                <NameCell warnings={about(warnings, "lodging_per_night_cents")}>Lodging, per night</NameCell>
-                <Num>{money(a.rates.lodging_per_night_cents, true)}</Num>
-              </TableRow>
-              <TableRow>
-                <NameCell warnings={about(warnings, "mileage_rate_cents")}>Mileage, per mile</NameCell>
-                <Num>{money(a.rates.mileage_rate_cents)}</Num>
-              </TableRow>
-            </RateTable>
-          </TableSection>
-        )}
+        {a.rates.length > 0 && <RatesTable rates={a.rates} warnings={warnings} />}
         {a.payrollTaxes.length > 0 && (
           <TableSection title="Payroll taxes" level={2}>
             <RateTable label="Payroll taxes" head={["Tax", "Rate"]}>
@@ -465,6 +453,44 @@ function BudgetTable({
         columns={[{ head: "Amount" }, ...(cost ? [{ head: mtdc, text: true }] : [])]}
         groups={groups}
       />
+    </TableSection>
+  );
+}
+
+/** The year's rates, each as it reads in a cost: its name, its unit, and its amount for one. A Plan Admin changes them. */
+function RatesTable({ rates, warnings }: { rates: Rate[]; warnings: PlanWarning[] }) {
+  const editable = !!usePlanEditing()?.can.rates;
+  const field = (r: Rate, name: string) => ({ table: "plan_rates" as const, id: r.key, field: name });
+  return (
+    <TableSection title="Rates" level={2}>
+      <RateTable label="Rates" head={["Rate", "Unit", "Amount"]} text={["Unit"]}>
+        {rates.map((r) =>
+          editable && r.listed ? (
+            <TableRow key={r.key}>
+              <TableCell>
+                <HeldText refTo={field(r, "name")} was={r.name} label={`${r.name} name`} />
+              </TableCell>
+              <TableCell>
+                <HeldText refTo={field(r, "unit")} was={r.unit} label={`${r.name} unit`} />
+              </TableCell>
+              <TableCell className="text-right">
+                <HeldNumber
+                  refTo={field(r, "amount_cents")}
+                  was={r.amount_cents}
+                  kind="dollars"
+                  label={`${r.name} amount`}
+                />
+              </TableCell>
+            </TableRow>
+          ) : (
+            <TableRow key={r.key}>
+              <NameCell warnings={about(warnings, r.key)}>{r.name}</NameCell>
+              <TableCell>{r.unit}</TableCell>
+              <Num>{money(r.amount_cents, r.amount_cents % 100 === 0)}</Num>
+            </TableRow>
+          ),
+        )}
+      </RateTable>
     </TableSection>
   );
 }

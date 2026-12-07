@@ -26,6 +26,7 @@ const tableWords: Record<HeldTable, string> = {
   plan_budget_lines: "fixed costs",
   plan_labor_lines: "staff time",
   plan_offerings: "offerings",
+  plan_rates: "rates",
 };
 
 /** What went wrong applying a table's changes, in words. Directus says why in its first error. */
@@ -84,8 +85,10 @@ export function usePlanEdits(
   };
 
   const editing = useMemo((): PlanEditing | null => {
-    if (!draft || !area) return null;
-    const can = (table: string, fields: string[]) => canUpdateFields(permissions, table, fields);
+    // Assumptions are the Operations Plan's, whose rates a Plan Admin changes there.
+    const assumptions = report === "rates";
+    if (!draft || (!area && !assumptions)) return null;
+    const can = (table: string, fields: string[]) => !!area && canUpdateFields(permissions, table, fields);
     const editing: PlanEditing = {
       edits,
       hold: (ref, was, value, error) =>
@@ -100,13 +103,15 @@ export function usePlanEdits(
         fixedCosts: can("plan_budget_lines", ["amount_cents"]),
         staffTime: can("plan_labor_lines", ["staff_level_id", "hours"]),
         offerings: can("plan_offerings", ["capacity", "target_enrollment", "price_cents"]),
+        rates: assumptions && canUpdateFields(permissions, "plan_rates", ["name", "amount_cents", "unit"]),
       },
-      saveAreaNotes: can("plans", ["notes"])
-        ? async (notes) => {
-            await saveNotes("plans", area.id, notes);
-            await refreshInputs();
-          }
-        : undefined,
+      saveAreaNotes:
+        area && can("plans", ["notes"])
+          ? async (notes) => {
+              await saveNotes("plans", area.id, notes);
+              await refreshInputs();
+            }
+          : undefined,
       saveProgramNotes: can("plan_programs", ["notes"])
         ? async (id, notes) => {
             await saveNotes("plan_programs", id, notes);
