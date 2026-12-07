@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent } from "storybook/test";
+import { expect, screen, userEvent, within } from "storybook/test";
 
 import {
   areaOfferings,
@@ -53,6 +53,7 @@ const meta = {
     name: "Budget",
     status: "frozen",
     inForce: { when: "now", from: "2026-07-01", to: null },
+    release: "22.2.0",
     reports,
     current: "overview",
     warnings,
@@ -193,4 +194,45 @@ export const SummerDayWithWarnings: Story = {
   },
 };
 
-export const Draft: Story = { args: { ...Overview.args, name: "Two more coaches", status: "draft" } };
+export const Draft: Story = {
+  args: { ...Overview.args, name: "Two more coaches", status: "draft", release: null },
+};
+
+/** An offering's revenue, expenses and break even each open to how they're calculated, one step a line. */
+export const OfferingExplained: Story = {
+  args: { ...Doublehanded.args },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText("Calculated by release 22.2.0")).toBeVisible();
+    const budget = canvas.getByRole("table", { name: "Budget" });
+    const [revenue] = within(budget).getAllByRole("button", { name: /how it's calculated/ });
+    await userEvent.click(revenue!);
+    await expect(await screen.findByRole("dialog", { name: /^How J-Pod Spring revenue/ })).toHaveTextContent(
+      "fee × 12 target enrollment",
+    );
+  },
+};
+
+/** A statement line opens to how it's calculated, in place of the explanation under it. */
+export const StatementLineExplained: Story = {
+  args: { ...Doublehanded.args },
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Management and general" }));
+    const statement = canvas.getByRole("table", { name: "Revenue and expenses" });
+    await userEvent.click(within(statement).getByRole("button", { name: /^\$6,000/ }));
+    await expect(await screen.findByRole("dialog", { name: "How Insurance is calculated" })).toHaveTextContent(
+      "$6,000.00 = $24,000.00 indirect costs × $45,000.00 Insurance ÷ $180,000.00 indirect costs",
+    );
+  },
+};
+
+/** A bonus opens to its bonus base. */
+export const BonusExplained: Story = {
+  args: { ...Assumptions.args },
+  play: async ({ canvas }) => {
+    const bonuses = canvas.getByRole("table", { name: "Bonus amounts" });
+    await userEvent.click(within(bonuses).getByRole("button", { name: /^\$1,800/ }));
+    await expect(
+      await screen.findByRole("dialog", { name: "How Program Director's bonus is calculated" }),
+    ).toHaveTextContent("$1,800.00 = 10% × $18,000.00 bonus base");
+  },
+};

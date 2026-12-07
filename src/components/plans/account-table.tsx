@@ -16,8 +16,6 @@ export interface AccountColumn {
 export interface AccountLine {
   key: string;
   name: string;
-  /** How it was calculated, under its name. */
-  detail?: string | null;
   values: ReactNode[];
 }
 
@@ -103,10 +101,7 @@ function AccountRows({
         lines.map((line) => (
           <TableRow key={line.key} highlight={false} className="text-muted-foreground">
             <TableCell />
-            <TableCell className="pl-7 whitespace-normal">
-              <div className="text-foreground">{line.name}</div>
-              {line.detail && <div className="text-xs">{line.detail}</div>}
-            </TableCell>
+            <TableCell className="pl-7 whitespace-normal text-foreground">{line.name}</TableCell>
             <Values columns={columns} values={line.values} />
           </TableRow>
         ))}

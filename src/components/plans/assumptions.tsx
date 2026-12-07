@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { AccountTable, type AccountTableGroup } from "./account-table";
 import { HeldNumber, HeldSelect } from "./held-field";
 import { usePlanEditing } from "./plan-editing";
+import { Figure } from "./figure";
 import { Money } from "./money";
 import { NoteInfo } from "./note-info";
 import { WarningMark } from "./warning-mark";
@@ -171,7 +172,9 @@ function BonusAmounts({ bonuses }: { bonuses: BonusResult[] }) {
             <Money cents={b.net_cents} colored />
           </Num>
           <Num>
-            <Money cents={b.bonus_cents} />
+            <Figure how={b.bonus_explanation} label={`${b.role_name}'s bonus`}>
+              <Money cents={b.bonus_cents} />
+            </Figure>
           </Num>
         </TableRow>
       ))}

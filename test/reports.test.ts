@@ -20,6 +20,9 @@ import {
   withResults,
   byTermAndProgram,
   chargedToArea,
+  explainedBy,
+  pnlRows,
+  areaTotal,
 } from "../src/model/reports.ts";
 
 const row = (name: string, revenue: number, offerings = 1): OverviewRow => ({
@@ -361,6 +364,96 @@ describe("withResults", () => {
       { key: "w1", allocated_capacity: 12, breakeven: 6, revenue_cents: 500, expense_cents: 300 },
       { key: "w2", allocated_capacity: null, breakeven: null, revenue_cents: 0, expense_cents: 0 },
     ]);
+  });
+
+  it("gives each offering its row's explanations as stored, and none in results from before platform explained them", () => {
+    const pnl = [
+      {
+        level: "offering" as const,
+        subject_id: "w1",
+        allocated_capacity: null,
+        breakeven_enrollment: 9,
+        revenue_cents: 504_000,
+        expense_cents: 300_000,
+        revenue_explanation: "$5,040.00 = $420.00 fee × 12 target enrollment",
+        expense_explanation:
+          "$3,000.00 = $2,500.00 direct costs + $500.00 indirect costs\n$500.00 = 20% × $2,500.00 MTDC",
+        breakeven_explanation: "9 enrollment: $3,780.00 in fees covers $3,000.00 in costs",
+      },
+      {
+        level: "offering" as const,
+        subject_id: "w2",
+        allocated_capacity: null,
+        breakeven_enrollment: null,
+        revenue_cents: 0,
+        expense_cents: 0,
+      },
+    ];
+    expect(withResults([offering("w1"), offering("w2")], pnl)).toMatchObject([
+      {
+        revenue_explanation: "$5,040.00 = $420.00 fee × 12 target enrollment",
+        expense_explanation:
+          "$3,000.00 = $2,500.00 direct costs + $500.00 indirect costs\n$500.00 = 20% × $2,500.00 MTDC",
+        breakeven_explanation: "9 enrollment: $3,780.00 in fees covers $3,000.00 in costs",
+      },
+      { revenue_explanation: null, expense_explanation: null, breakeven_explanation: null },
+    ]);
+  });
+});
+
+describe("explainedBy", () => {
+  const row = {
+    revenue_cents: 1_000,
+    expense_cents: 800,
+    revenue_explanation: "$10.00 = $5.00 Week 1 + $5.00 Week 2",
+    expense_explanation: "$8.00 = $6.00 direct costs + $2.00 indirect costs",
+  };
+
+  it("keeps a row's explanation beside its own amount", () => {
+    expect(explainedBy({ revenue_cents: 1_000, expense_cents: 800 }, row)).toEqual(row);
+  });
+
+  it("leaves out an explanation whose amount isn't the figure shown", () => {
+    expect(explainedBy({ revenue_cents: 1_000, expense_cents: 700 }, row)).toEqual({
+      revenue_cents: 1_000,
+      expense_cents: 700,
+      revenue_explanation: row.revenue_explanation,
+      expense_explanation: null,
+    });
+    expect(explainedBy({ revenue_cents: 1_000, expense_cents: 800 }, undefined)).toMatchObject({
+      revenue_explanation: null,
+      expense_explanation: null,
+    });
+  });
+});
+
+describe("pnlRows", () => {
+  it("finds each program's and program area's row, and an area's total with its explanations", () => {
+    const pnl = [
+      { level: "offering" as const, subject_id: "w1", revenue_cents: 1, expense_cents: 1 },
+      {
+        level: "product" as const,
+        subject_id: "guppies",
+        revenue_cents: 2,
+        expense_cents: 2,
+        revenue_explanation: "p",
+      },
+      {
+        level: "program_area" as const,
+        subject_id: "summer",
+        revenue_cents: 3,
+        expense_cents: 3,
+        revenue_explanation: "a",
+      },
+    ];
+    const rows = pnlRows(pnl);
+    expect([...rows.keys()]).toEqual(["product:guppies", "program_area:summer"]);
+    expect(areaTotal(pnl, "summer")).toEqual({
+      revenue_cents: 3,
+      expense_cents: 3,
+      revenue_explanation: "a",
+      expense_explanation: null,
+    });
   });
 });
 

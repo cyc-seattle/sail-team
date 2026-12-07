@@ -1,5 +1,6 @@
 import type { AccountAmount, LineAmount } from "@/model/reports";
 import type { AccountTableRow } from "../account-table";
+import { Figure } from "../figure";
 import { Money } from "../money";
 
 // A budget line's explanation is only its own name again.
@@ -19,8 +20,8 @@ const onlyItself = (account: AccountAmount, lines: LineAmount[]) =>
   lines.length === 1 && !explained(lines[0]!) && loosely(lines[0]!.name) === loosely(account.name);
 
 /**
- * An account as an Account Table row, which opens to its lines: each line's name, how the engine worked it out, and its
- * amount. It doesn't open when its one line would only repeat it.
+ * An account as an Account Table row, which opens to its lines: each line's name and its amount, which opens to how
+ * it's calculated. It doesn't open when its one line would only repeat it.
  */
 export function accountRow(account: AccountAmount): AccountTableRow {
   const lines = account.lines ?? [];
@@ -34,8 +35,11 @@ export function accountRow(account: AccountAmount): AccountTableRow {
       : lines.map((line) => ({
           key: `${line.name} ${line.explanation}`,
           name: line.name,
-          detail: explained(line) ? line.explanation : null,
-          values: [<Money key="amount" cents={line.cents} whole />],
+          values: [
+            <Figure key="amount" how={explained(line) ? line.explanation : null} label={line.name}>
+              <Money cents={line.cents} whole />
+            </Figure>,
+          ],
         })),
   };
 }

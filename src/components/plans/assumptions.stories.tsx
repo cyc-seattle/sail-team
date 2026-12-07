@@ -53,7 +53,7 @@ export const BonusAmounts: Story = {
       "Program DirectorSummer$45,123.40$4,512.34",
       "Summer DirectorSummer$31,000.00$1,550.00",
       "Summer DirectorFall−$1,200.50$0.00",
-      "Program DirectorNo term$18,000.00$1,800.00",
+      "Program DirectorNo term$18,000.00$1,800.00, how it's calculated",
     ]);
   },
 };

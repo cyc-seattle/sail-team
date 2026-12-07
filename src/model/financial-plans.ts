@@ -214,6 +214,13 @@ export interface PnlRow extends ResultTerm {
   allocated_capacity: number | null;
   /** The fewest enrollments at which an offering pays for itself. Null when it doesn't even when full. */
   breakeven_enrollment: number | null;
+  /**
+   * How its revenue, expenses and break even are calculated, the result first, one step a line. None in results from
+   * before platform explained them (cyc-seattle/platform#475), and no break even's for a product or program area.
+   */
+  revenue_explanation: string | null;
+  expense_explanation: string | null;
+  breakeven_explanation: string | null;
   plan: string | null;
 }
 
@@ -269,6 +276,8 @@ export interface BonusResult {
   /** Below zero when its products lose money, and then it pays nothing. */
   net_cents: number;
   bonus_cents: number;
+  /** How the bonus is calculated, the result first, one step a line. None in results from before platform explained it. */
+  bonus_explanation?: string | null;
 }
 
 /**

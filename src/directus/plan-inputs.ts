@@ -492,6 +492,7 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id">, plans: Pl
                   term_id: (o.term_id && termName.has(o.term_id) && o.term_id) || null,
                   term: (o.term_id && termName.get(o.term_id)) || null,
                   program: o.product_id.name,
+                  product_id: o.product_id.id,
                   program_id: o.product_id.programs[0]?.id ?? null,
                   program_color: o.product_id.programs[0]?.color ?? null,
                   program_sort: o.product_id.programs[0]?.sort ?? null,

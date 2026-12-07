@@ -5,7 +5,9 @@ import type { ScheduleBlock } from "@/model/schedule";
 import {
   byTermAndProgram,
   chargedToArea,
+  explainedBy,
   moneyOf,
+  type Explained,
   type InAndOut,
   type AccountAmount,
   type PlanWarning,
@@ -18,6 +20,7 @@ import { BudgetLines, StaffTimeTable } from "../assumptions";
 import { HeldNumber, HeldSelect } from "../held-field";
 import { usePlanEditing } from "../plan-editing";
 import { EditableNotes } from "./editable-notes";
+import { Figure } from "../figure";
 import { Money } from "../money";
 import { NoteInfo } from "../note-info";
 import { CollapsibleSection } from "./collapsible-section";
@@ -70,7 +73,9 @@ function Breakeven({ offering: o, warnings }: { offering: ReportOffering; warnin
   if (!o.capacity_set) return <Num>{none}</Num>;
   return (
     <Marked warnings={offeringWarnings(warnings, o, ["breakeven_above_target", "never_breaks_even"])}>
-      {o.breakeven == null ? "Never" : count(o.breakeven)}
+      <Figure how={o.breakeven_explanation} label={`${o.program} ${o.session} break even`}>
+        {o.breakeven == null ? "Never" : count(o.breakeven)}
+      </Figure>
     </Marked>
   );
 }
@@ -369,16 +374,46 @@ function GroupedTable({
   );
 }
 
-/** Revenue, expenses and net. */
-function InOut({ money }: { money: InAndOut }) {
+/** Revenue, expenses and net, revenue and expenses opening to how they're calculated, where platform says. */
+function InOut({ money, label }: { money: InAndOut; label: string }) {
   return (
     <>
-      <Amount cents={money.revenue_cents} whole />
-      <Amount cents={money.expense_cents} whole />
+      <TableCell className="text-right">
+        <Figure how={money.revenue_explanation} label={`${label} revenue`}>
+          <Money cents={money.revenue_cents} whole />
+        </Figure>
+      </TableCell>
+      <TableCell className="text-right">
+        <Figure how={money.expense_explanation} label={`${label} expenses`}>
+          <Money cents={money.expense_cents} whole />
+        </Figure>
+      </TableCell>
       <Amount cents={money.revenue_cents - money.expense_cents} whole />
     </>
   );
 }
+
+/** Offerings' revenue and expenses: one offering's own, or a program's, explained when they're all of it. */
+function OfferingsInOut({ offerings, explained }: { offerings: ReportOffering[]; explained: Map<string, Explained> }) {
+  const [first] = offerings;
+  if (offerings.length === 1 && first) {
+    return (
+      <InOut money={{ ...moneyOf(offerings), ...explanationsOf(first) }} label={`${first.program} ${first.session}`} />
+    );
+  }
+  const product = offerings.every((o) => o.product_id === first?.product_id) ? first?.product_id : null;
+  return (
+    <InOut
+      money={explainedBy(moneyOf(offerings), product ? explained.get(`product:${product}`) : undefined)}
+      label={first?.program ?? ""}
+    />
+  );
+}
+
+const explanationsOf = (o: ReportOffering) => ({
+  revenue_explanation: o.revenue_explanation ?? null,
+  expense_explanation: o.expense_explanation ?? null,
+});
 
 /**
  * Capacity, allocated capacity, target, sailor-days and sailor-hours added up; allocated capacity only over the
@@ -403,6 +438,8 @@ const totalRow = "border-t-2 font-semibold";
 export interface ProgramAreaReportProps {
   /** The program area's name, such as Summer. */
   area: string;
+  /** Its programs' P&L rows, by `product:<id>`, whose explanations their figures open to. */
+  explained?: Map<string, Explained>;
   /** The program area's own notes, for what spans its programs. */
   notes: string[] | null;
   /** Every warning in the Financial Plan: its own are listed and on its calendar, and any about one of its rows show there. */
@@ -433,6 +470,7 @@ export interface ProgramAreaReportProps {
  */
 export function ProgramAreaReport({
   area,
+  explained = new Map(),
   notes,
   warnings,
   statement,
@@ -493,19 +531,19 @@ export function ProgramAreaReport({
           warnings={warnings}
           head={budgetHead}
           offerings={offerings}
-          cells={(o) => <InOut money={moneyOf([o])} />}
-          sums={(own) => <InOut money={moneyOf(own)} />}
+          cells={(o) => <OfferingsInOut offerings={[o]} explained={explained} />}
+          sums={(own) => <OfferingsInOut offerings={own} explained={explained} />}
           footer={
             <>
               {charged && (
                 <TableRow highlight={false} className="border-t-2">
                   <TableCell className={pinned}>Charged to the program area</TableCell>
-                  <InOut money={charged} />
+                  <InOut money={charged} label="Charged to the program area" />
                 </TableRow>
               )}
               <TableRow highlight={false} className={totalRow}>
                 <TableCell className={pinned}>Total</TableCell>
-                <InOut money={total ?? moneyOf(offerings)} />
+                <InOut money={total ?? moneyOf(offerings)} label={area} />
               </TableRow>
             </>
           }

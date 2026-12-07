@@ -138,6 +138,9 @@ async function readResults(setId: string, organizationId: string): Promise<Resul
       "term_name",
       "term_starts_on",
       "plan_id",
+      "revenue_explanation",
+      "expense_explanation",
+      "breakeven_explanation",
     ]),
     readAll<{
       line: string;
@@ -191,6 +194,7 @@ async function readResults(setId: string, organizationId: string): Promise<Resul
       "term_starts_on",
       "net_cents",
       "bonus_cents",
+      "bonus_explanation",
     ]),
     // A result line names its pool by id alone, so a draft's pool can go without changing its results.
     readAll<{ id: string; name: string }>("plan_pools", { plan_id: { financial_plan_id: { _eq: setId } } }, [

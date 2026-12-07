@@ -122,6 +122,8 @@ export interface ReportOffering {
   term?: string | null;
   /** Its own name, such as "Adult Learn to Sail Weekday Jul 2026". */
   name?: string;
+  /** Its program's product, whose P&L row is the program's. */
+  product_id?: string | null;
   /** Its program's id and the color the catalog gives it, for the program's color on the Calendar. */
   program_id?: string | null;
   program_color?: string | null;
@@ -144,6 +146,10 @@ export interface ReportOffering {
   /** What it takes in and spends, from the results. */
   revenue_cents?: number;
   expense_cents?: number;
+  /** How its revenue, expenses and break even are calculated, from the results. None in older results. */
+  revenue_explanation?: string | null;
+  expense_explanation?: string | null;
+  breakeven_explanation?: string | null;
   days: number;
   /** Hours on the water for one sailor, across the whole offering. */
   hours: number;
@@ -247,10 +253,35 @@ export function byTermAndProgram(offerings: ReportOffering[]): TermGroup[] {
   });
 }
 
-/** Revenue and expenses, in cents. */
+/** Revenue and expenses, in cents, with how platform calculated each when it's one of its rows. */
 export interface InAndOut {
   revenue_cents: number;
   expense_cents: number;
+  revenue_explanation?: string | null;
+  expense_explanation?: string | null;
+}
+
+export type Explained = Pick<PnlRow, "revenue_cents" | "expense_cents"> &
+  Partial<Pick<PnlRow, "revenue_explanation" | "expense_explanation">>;
+
+/**
+ * Figures with a row's explanations, each only where the figure is the row's own amount, so an explanation never sits
+ * beside another number.
+ */
+export const explainedBy = (money: InAndOut, row: Explained | undefined): InAndOut => ({
+  revenue_cents: money.revenue_cents,
+  expense_cents: money.expense_cents,
+  revenue_explanation: row?.revenue_cents === money.revenue_cents ? (row.revenue_explanation ?? null) : null,
+  expense_explanation: row?.expense_cents === money.expense_cents ? (row.expense_explanation ?? null) : null,
+});
+
+/** Each product's and program area's P&L row, by `product:<id>` or `program_area:<id>`, for their explanations. */
+export function pnlRows(pnl: (Pick<PnlRow, "level" | "subject_id"> & Explained)[]): Map<string, Explained> {
+  return new Map(
+    pnl
+      .filter((p) => p.level === "product" || p.level === "program_area")
+      .map((p) => [`${p.level}:${p.subject_id}`, p]),
+  );
 }
 
 /** What `offerings` take in and spend, from the results. */
@@ -261,11 +292,11 @@ export const moneyOf = (offerings: ReportOffering[]): InAndOut => ({
 
 /** A program area's total revenue and expenses, from its P&L row. Null when it has none. */
 export function areaTotal(
-  pnl: Pick<PnlRow, "level" | "subject_id" | "revenue_cents" | "expense_cents">[],
+  pnl: (Pick<PnlRow, "level" | "subject_id"> & Explained)[],
   areaId: string | null,
 ): InAndOut | null {
   const row = pnl.find((p) => p.level === "program_area" && p.subject_id === areaId);
-  return row ? { revenue_cents: row.revenue_cents, expense_cents: row.expense_cents } : null;
+  return row ? explainedBy(row, row) : null;
 }
 
 /**
@@ -764,6 +795,7 @@ export function reportOffering(
     ends_on: string;
     term?: string | null;
     program: string;
+    product_id?: string | null;
     program_id?: string | null;
     program_color?: string | null;
     program_sort?: number | null;
@@ -778,6 +810,7 @@ export function reportOffering(
     term_id: offering.term_id ?? null,
     term: offering.term ?? null,
     name: offering.name,
+    product_id: offering.product_id ?? null,
     program_id: offering.program_id ?? null,
     program_color: offering.program_color ?? null,
     program_sort: offering.program_sort ?? null,
@@ -797,10 +830,11 @@ export function reportOffering(
 /** Offerings with their allocated capacity and the enrollment they need to pay for themselves, from the results. */
 export function withResults(
   offerings: ReportOffering[],
-  pnl: Pick<
+  pnl: (Pick<
     PnlRow,
     "level" | "subject_id" | "revenue_cents" | "expense_cents" | "allocated_capacity" | "breakeven_enrollment"
-  >[],
+  > &
+    Partial<Pick<PnlRow, "revenue_explanation" | "expense_explanation" | "breakeven_explanation">>)[],
 ): ReportOffering[] {
   const rows = new Map(pnl.filter((p) => p.level === "offering").map((p) => [p.subject_id, p]));
   return offerings.map((o) => {
@@ -811,6 +845,9 @@ export function withResults(
       breakeven: row?.breakeven_enrollment ?? null,
       revenue_cents: row?.revenue_cents ?? 0,
       expense_cents: row?.expense_cents ?? 0,
+      revenue_explanation: row?.revenue_explanation ?? null,
+      expense_explanation: row?.expense_explanation ?? null,
+      breakeven_explanation: row?.breakeven_explanation ?? null,
     };
   });
 }
