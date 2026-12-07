@@ -214,6 +214,8 @@ async function readResults(setId: string, organizationId: string): Promise<Resul
   }
   const { calculated_at, platform_version, ...total } = totals[0];
   const poolNames = new Map(pools.map((p) => [p.id, p.name]));
+  // Lines in results from before cyc-seattle/platform#475 explain themselves in another form, which isn't shown.
+  const explained = pnl.some((p) => p.revenue_explanation !== null);
   return {
     calculated_at,
     platform_version: platform_version ?? null,
@@ -234,7 +236,7 @@ async function readResults(setId: string, organizationId: string): Promise<Resul
       source: l.account_id.type === "revenue" ? revenueSource(l.account_id.form_990_line_id, form990Lines) : null,
       cogs: cogsAccounts.some((c) => c.account_id === l.account_id.id),
       pool: l.pool_id ? { id: l.pool_id, name: poolNames.get(l.pool_id) ?? null } : null,
-      explanation: l.explanation,
+      explanation: explained ? l.explanation : null,
       plan: l.plan_id,
     })),
     warnings: warnings.map(({ plan_id, ...w }) => ({ ...w, plan: plan_id })),

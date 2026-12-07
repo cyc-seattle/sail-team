@@ -206,7 +206,7 @@ export const OfferingExplained: Story = {
     const budget = canvas.getByRole("table", { name: "Budget" });
     const [revenue] = within(budget).getAllByRole("button", { name: /how it's calculated/ });
     await userEvent.click(revenue!);
-    await expect(await screen.findByRole("dialog", { name: /^How J-Pod Spring revenue/ })).toHaveTextContent(
+    await expect(await screen.findByRole("dialog", { name: /^How J-Pod · Spring revenue/ })).toHaveTextContent(
       "fee × 12 target enrollment",
     );
   },

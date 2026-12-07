@@ -37,7 +37,7 @@ export const LinesOfAnAccount: Story = {
     // Its amount opens to how it's calculated.
     await userEvent.click(canvas.getByRole("button", { name: /^\$69,800/ }));
     await expect(await screen.findByRole("dialog", { name: "How Coach wages is calculated" })).toHaveTextContent(
-      "Staff × paid hours × each one's hourly rate",
+      "$69,800.00 = 2,792 Instructor hours × $25.00",
     );
   },
 };

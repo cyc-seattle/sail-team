@@ -375,7 +375,7 @@ function PlanDetails({ plan }: { plan: ListedPlan }) {
             </>
           )}
         </p>
-        {plan.platform && <p className="text-xs text-muted-foreground">Calculated with {plan.platform}</p>}
+        {plan.platform && <p className="text-xs text-muted-foreground">Calculated by release {plan.platform}</p>}
         {plan.note && (
           <p>
             <InlineMarkdown text={plan.note} />

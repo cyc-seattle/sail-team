@@ -80,8 +80,8 @@ export const summerStatement = {
   ],
   direct: [
     account("5010", "Coach wages", 7_400_000, [
-      line("Coach wages", "Staff × paid hours × each one's hourly rate", 6_980_000),
-      line("Program Director: coaching", "Program Director: 120 hours at the salary's hourly equivalent", 420_000),
+      line("Coach wages", "$69,800.00 = 2,792 Instructor hours × $25.00", 6_980_000),
+      line("Program Director: coaching", "$4,200.00 = $70,000.00 salary × 124.8 hours ÷ 2,080 paid hours", 420_000),
     ]),
     account("5020", "Payroll tax", 740_000),
     account("5030", "Workers' comp", 310_000),

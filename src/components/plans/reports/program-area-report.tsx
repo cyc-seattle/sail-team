@@ -73,7 +73,7 @@ function Breakeven({ offering: o, warnings }: { offering: ReportOffering; warnin
   if (!o.capacity_set) return <Num>{none}</Num>;
   return (
     <Marked warnings={offeringWarnings(warnings, o, ["breakeven_above_target", "never_breaks_even"])}>
-      <Figure how={o.breakeven_explanation} label={`${o.program} ${o.session} break even`}>
+      <Figure how={o.breakeven_explanation} label={`${o.program} · ${o.session} break even`}>
         {o.breakeven == null ? "Never" : count(o.breakeven)}
       </Figure>
     </Marked>
@@ -398,7 +398,10 @@ function OfferingsInOut({ offerings, explained }: { offerings: ReportOffering[];
   const [first] = offerings;
   if (offerings.length === 1 && first) {
     return (
-      <InOut money={{ ...moneyOf(offerings), ...explanationsOf(first) }} label={`${first.program} ${first.session}`} />
+      <InOut
+        money={{ ...moneyOf(offerings), ...explanationsOf(first) }}
+        label={`${first.program} · ${first.session}`}
+      />
     );
   }
   const product = offerings.every((o) => o.product_id === first?.product_id) ? first?.product_id : null;
