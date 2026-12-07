@@ -294,13 +294,17 @@ Then("it shows $10,000 of revenue, $3,000 of coaches' wages, and $1,500 of the o
 
 // The engine's wording may change, so this checks only that a line under the account explains it with a formula.
 Then("opening the coaches' wages shows how they were calculated", async ({ page }) => {
-  const wages = statementRow(page, /coachWages/);
-  await wages.getByRole("button").click();
-  const line = page
-    .getByRole("table", { name: "Revenue and expenses" })
-    .getByRole("row")
-    .filter({ has: page.getByText("×") });
-  await expect(line.first()).toContainText("$3,000");
+  // They open to the program's part, then the offering's, whose amount opens to how it's calculated.
+  let row = statementRow(page, /coachWages/);
+  await row.getByRole("button").click();
+  for (let depth = 0; depth < 3; depth++) {
+    row = row.locator("xpath=following-sibling::tr[1]");
+    const opener = row.locator("button[aria-expanded=false]");
+    if ((await opener.count()) === 0) break;
+    await opener.click();
+  }
+  await row.getByRole("button", { name: /how it's calculated/ }).click();
+  await expect(page.getByRole("dialog")).toContainText("$3,000.00 = ");
 });
 
 Then("it shows $3,000 of coaches' wages", async ({ page }) => {
