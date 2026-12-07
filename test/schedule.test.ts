@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   blockName,
+  blocksOn,
   counted,
   lanes,
   runsOf,
@@ -162,5 +163,24 @@ describe("weeks and days", () => {
       { key: "fall", from: 6, to: 9 },
     ];
     expect(lanes(spans).map((l) => l.map((s) => s.key))).toEqual([["spring", "fall"], ["clinic"]]);
+  });
+});
+
+describe("blocksOn", () => {
+  const overnight = block("2027-07-21", [], activity("night", "Teen Adventure 1", "16:30:00", "09:00:00"));
+  const day = (date: string) =>
+    blocksOn([overnight, ...week2], date).flatMap((b) =>
+      b.activities.map((a) => ({ key: a.key, from: a.from, to: a.to, continued: a.continued })),
+    );
+
+  it("runs an activity past midnight to the end of its day, then from the top of the next", () => {
+    expect(day("2027-07-21")).toEqual([{ key: "night", from: 16 * 60 + 30, to: 24 * 60, continued: false }]);
+    expect(day("2027-07-22")).toEqual([{ key: "night", from: 0, to: 9 * 60, continued: true }]);
+    expect(day("2027-07-23")).toEqual([]);
+  });
+
+  it("keeps an activity within its day as it is", () => {
+    expect(day("2027-06-28")).toEqual([{ key: "g2a", from: 9 * 60, to: 12 * 60, continued: false }]);
+    expect(day("2027-06-29")).toEqual([{ key: "g2b", from: 9 * 60, to: 12 * 60, continued: false }]);
   });
 });

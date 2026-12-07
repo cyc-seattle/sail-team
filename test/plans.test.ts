@@ -272,12 +272,11 @@ describe("a Financial Plan's reports", () => {
     ]);
   });
 
-  it("opens each account to its lines, worked out the same way across offerings", async () => {
+  it("opens each account to its lines, worked out the same way", async () => {
     const { results } = await plan(ids.budget);
     const { direct } = statementOf(results!.lines.filter((l) => l.plan === ids.summerBudget));
     const wages = direct.find((a) => a.name === "Coach wages")!;
     const coaching = wages.lines!.find((l) => l.name === "Coach wages")!;
-    expect(coaching.offerings).toBeGreaterThan(1);
     expect(coaching.explanation).toBeTruthy();
     expect(wages.lines!.reduce((total, l) => total + l.cents, 0)).toBe(wages.cents);
   });

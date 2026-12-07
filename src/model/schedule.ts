@@ -150,6 +150,63 @@ export const weekOf = (date: string) => addDays(date, -((day(date).getUTCDay() +
 
 const clock = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
 const time = (t: string) => clock.format(new Date(`1970-01-01T${t.slice(0, 5)}:00Z`));
+/** An activity's part of one day, in minutes from that day's midnight. */
+export interface DayActivity extends ScheduledActivity {
+  from: number;
+  to: number;
+  /** It began the day before and runs past midnight. */
+  continued: boolean;
+}
+
+/** A block's part of one day. */
+export interface DayBlock extends Omit<ScheduleBlock, "activities"> {
+  activities: DayActivity[];
+}
+
+const minutesOf = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+const overnight = (a: ScheduledActivity) =>
+  a.start_time !== null && a.end_time !== null && minutesOf(a.end_time) < minutesOf(a.start_time);
+
+/**
+ * A day's blocks. An activity that ends before it starts, such as an overnight from 4:30 PM to 9:00 AM, runs past
+ * midnight: it fills the rest of its day, and goes on from the top of the next, under the same key. One with no times
+ * is 9:00 AM to noon.
+ */
+export function blocksOn(blocks: ScheduleBlock[], date: string): DayBlock[] {
+  const before = addDays(date, -1);
+  const carried = blocks
+    .filter((b) => b.date === before)
+    .flatMap((b): DayBlock[] => {
+      const over = b.activities.filter(overnight);
+      return over.length === 0
+        ? []
+        : [
+            {
+              ...b,
+              date,
+              activities: over.map((a) => ({
+                ...a,
+                from: 0,
+                to: minutesOf(a.end_time!),
+                continued: true,
+              })),
+            },
+          ];
+    });
+  const own = blocks
+    .filter((b) => b.date === date)
+    .map((b) => ({
+      ...b,
+      activities: b.activities.map((a) => ({
+        ...a,
+        from: a.start_time ? minutesOf(a.start_time) : 9 * 60,
+        to: overnight(a) ? 24 * 60 : a.end_time ? minutesOf(a.end_time) : 12 * 60,
+        continued: false,
+      })),
+    }));
+  return [...carried, ...own];
+}
+
 /** A span of time of day: "9:00 AM–12:00 PM", or none when either end is missing. */
 export const timeSpan = (start: string | null, end: string | null) =>
   start && end ? `${time(start)}–${time(end)}` : null;

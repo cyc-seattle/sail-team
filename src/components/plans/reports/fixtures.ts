@@ -67,26 +67,21 @@ const account = (number: string | null, name: string, cents: number, lines?: Lin
   ...(lines && { lines }),
 });
 
-const line = (name: string, explanation: string | null, offerings: number, cents: number): LineAmount => ({
-  name,
-  explanation,
-  offerings,
-  cents,
-});
+const line = (name: string, explanation: string | null, cents: number): LineAmount => ({ name, explanation, cents });
 
 export const summerStatement = {
   revenue: [
     account("4140", "Summer camp tuition", 21_900_000, [
-      line("Revenue", "52500¢ × 16 enrolled", 6, 5_040_000),
-      line("Revenue", "39500¢ × 9 enrolled", 7, 2_488_500),
-      line("Revenue", "61000¢ × 8 enrolled", 3, 1_464_000),
+      line("Revenue", "52500¢ × 16 enrolled", 5_040_000),
+      line("Revenue", "39500¢ × 9 enrolled", 2_488_500),
+      line("Revenue", "61000¢ × 8 enrolled", 1_464_000),
     ]),
     account("4900", "Scholarships", -400_000),
   ],
   direct: [
     account("5010", "Coach wages", 7_400_000, [
-      line("Coach wages", "Staff × paid hours × each one's hourly rate", 21, 6_980_000),
-      line("Program Director: coaching", "Program Director: 120 hours at the salary's hourly equivalent", 3, 420_000),
+      line("Coach wages", "Staff × paid hours × each one's hourly rate", 6_980_000),
+      line("Program Director: coaching", "Program Director: 120 hours at the salary's hourly equivalent", 420_000),
     ]),
     account("5020", "Payroll tax", 740_000),
     account("5030", "Workers' comp", 310_000),
@@ -103,11 +98,10 @@ export const summerStatement = {
       line(
         "G&A share: Executive Director: rest of salary",
         "G&A: Executive Director: salary not charged to coaching or bookings",
-        21,
         2_700_000,
       ),
-      line("G&A share: Insurance", "G&A: Insurance", 21, 900_000),
-      line("G&A share: Payroll tax", "G&A: 0.1 × wages", 21, 300_000),
+      line("G&A share: Insurance", "G&A: Insurance", 900_000),
+      line("G&A share: Payroll tax", "G&A: 0.1 × wages", 300_000),
     ]),
     account(null, "Program admin", 1_100_000),
     account(null, "Space", 600_000),
@@ -978,8 +972,9 @@ const scheduled = (
 });
 
 /**
- * Summer's nine weeks: Guppies and Opti Camp share the dock each weekday morning, its setup, clean up and RIBs, short
- * an instructor in week 2 and over on Sailqubes in week 4, and Race Camp has a Wednesday clinic in its weeks.
+ * Summer's nine weeks: Guppies and Opti Camp are one Summer Camp each weekday, sharing its setup, clean up and RIBs, short
+ * an instructor in week 2 and over on Sailqubes in week 4, and Race Camp has a Wednesday clinic in its weeks, then an
+ * overnight to Thursday morning.
  */
 export const summerSchedule: ScheduleBlock[] = summerOfferings
   .filter((o) => o.program === "Guppies")
@@ -994,16 +989,16 @@ export const summerSchedule: ScheduleBlock[] = summerOfferings
       const dock: ScheduleBlock = {
         key: `dock-${date}`,
         date,
-        name: "Morning dock",
+        name: "Summer Camp",
         activities: [
-          scheduled(`setup-${date}`, null, "08:30:00", "09:00:00", ["4 Instructors"], "setup"),
-          scheduled(`shared-${date}`, null, "09:00:00", "15:00:00", ["2 RIBs"]),
-          scheduled(`guppies-${date}`, guppies.key, "09:00:00", "12:00:00", [
+          scheduled(`setup-${date}`, null, "08:45:00", "09:00:00", ["4 Instructors"], "setup"),
+          scheduled(`shared-${date}`, null, "09:00:00", "16:00:00", ["6 RIBs"]),
+          scheduled(`guppies-${date}`, guppies.key, "09:00:00", "16:00:00", [
             n === 1 ? "1 Instructor" : "2 Instructors",
             n === 3 ? "11 Sailqubes" : "5 Sailqubes",
           ]),
-          scheduled(`opti-${date}`, `Opti Camp-${n}`, "09:00:00", "15:00:00", ["2 Instructors", "14 Optis"]),
-          scheduled(`clean-up-${date}`, null, "15:00:00", "15:15:00", ["4 Instructors"], "clean_up"),
+          scheduled(`opti-${date}`, `Opti Camp-${n}`, "09:00:00", "16:00:00", ["2 Instructors", "14 Optis"]),
+          scheduled(`clean-up-${date}`, null, "16:00:00", "16:30:00", ["4 Instructors"], "clean_up"),
         ],
       };
       const clinic: ScheduleBlock[] =
@@ -1020,6 +1015,14 @@ export const summerSchedule: ScheduleBlock[] = summerOfferings
                     "6 420s",
                     "4 sailor-owned 420s",
                   ]),
+                ],
+              },
+              {
+                key: `overnight-${date}`,
+                date,
+                name: null,
+                activities: [
+                  scheduled(`overnight-${date}`, `Race Camp-${n}`, "16:30:00", "09:00:00", ["2 Coaches", "1 RIB"]),
                 ],
               },
             ]

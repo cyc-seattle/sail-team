@@ -33,7 +33,7 @@ export const LinesOfAnAccount: Story = {
     const wages = canvas.getByRole("button", { name: "Coach wages" });
     await userEvent.click(wages);
     await expect(wages).toHaveAttribute("aria-expanded", "true");
-    await expect(canvas.getByText("Coach wages, 21 offerings")).toBeVisible();
+    await expect(canvas.getAllByText("Coach wages")[1]!).toBeVisible();
     await expect(canvas.getByText("Staff × paid hours × each one's hourly rate")).toBeVisible();
   },
 };
@@ -64,7 +64,6 @@ export const LineNamedAfterItsAccount: Story = {
               {
                 name: "Donations by individuals, unrestricted",
                 explanation: "Donations by individuals, unrestricted",
-                offerings: 0,
                 cents: 3_000_000,
               },
             ],
@@ -73,7 +72,7 @@ export const LineNamedAfterItsAccount: Story = {
             number: "4530",
             name: "Event tickets and auction",
             cents: 1_800_000,
-            lines: [{ name: "Spring gala", explanation: null, offerings: 0, cents: 1_800_000 }],
+            lines: [{ name: "Spring gala", explanation: null, cents: 1_800_000 }],
           },
         ],
       },

@@ -408,7 +408,7 @@ describe("lineAmounts", () => {
     explanation,
   });
 
-  it("adds up lines with the same name and explanation, counting their offerings, largest first", () => {
+  it("adds up lines with the same name and explanation, largest first", () => {
     expect(
       lineAmounts([
         line("Coach wages", "hours × rate", "week-1", 100),
@@ -416,8 +416,8 @@ describe("lineAmounts", () => {
         line("Coaching", "salary", "week-1", 400),
       ]),
     ).toEqual([
-      { name: "Coaching", explanation: "salary", offerings: 1, cents: 400 },
-      { name: "Coach wages", explanation: "hours × rate", offerings: 2, cents: 250 },
+      { name: "Coaching", explanation: "salary", cents: 400 },
+      { name: "Coach wages", explanation: "hours × rate", cents: 250 },
     ]);
   });
 });
