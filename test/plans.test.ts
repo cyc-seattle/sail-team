@@ -86,7 +86,7 @@ describe("reading Financial Plans from Directus", () => {
     expect(summer.find((l) => l.revenue)).toMatchObject({
       account_number: "4140",
       account_name: "Summer tuition",
-      source: "program_service",
+      source: "program_service_revenue",
     });
     expect(results!.lines.find((l) => l.key.startsWith("pool:"))?.pool?.name).toBe("Management and general");
     expect(plans.map((m) => m.kind).sort()).toEqual(["operations", "program_area", "program_area"]);
@@ -367,6 +367,7 @@ describe("the indirect costs", () => {
     function: "management",
     source: null,
     pool,
+    cogs: false,
     explanation: null,
     plan,
   });

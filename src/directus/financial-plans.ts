@@ -16,7 +16,7 @@ import {
   type Results,
   type Totals,
 } from "@/model/financial-plans";
-import { sourceOf, type Form990 } from "@/model/reports";
+import { revenueSource, type Form990Line } from "@cyc-seattle/platform/planning";
 import { appDirectus } from "./app.ts";
 import { readAll } from "./plans.ts";
 
@@ -116,9 +116,9 @@ async function readPlans(setId: string): Promise<Plan[]> {
  * A Financial Plan's results, as platform last calculated them. Null until it has, or when the engine failed on a
  * draft.
  */
-async function readResults(setId: string): Promise<Results | null> {
+async function readResults(setId: string, organizationId: string): Promise<Results | null> {
   const bySet = { financial_plan_id: { _eq: setId } };
-  const [totals, pnl, lines, warnings, capital, bonuses, pools] = await Promise.all([
+  const [totals, pnl, lines, warnings, capital, bonuses, pools, form990Lines, cogsAccounts] = await Promise.all([
     readAll<Totals & { calculated_at: string | null; platform_version: string | null }>("plan_results", bySet, [
       ...totalFields,
       "platform_version",
@@ -148,7 +148,7 @@ async function readResults(setId: string): Promise<Results | null> {
       plan_id: string | null;
       function: PlanLine["function"];
       explanation: string | null;
-      account_id: { type: string; number: string | null; name: string } & Form990;
+      account_id: { id: string; type: string; number: string | null; name: string; form_990_line_id: string | null };
       pool_id: string | null;
     }>("plan_result_lines", bySet, [
       "line",
@@ -159,12 +159,11 @@ async function readResults(setId: string): Promise<Results | null> {
       "plan_id",
       "function",
       "explanation",
+      "account_id.id",
       "account_id.type",
       "account_id.number",
       "account_id.name",
-      "account_id.form_990_line_id.part",
-      "account_id.form_990_line_id.line",
-      "account_id.form_990_line_id.parent_id.line",
+      "account_id.form_990_line_id",
       "pool_id",
     ]),
     readAll<Omit<ResultWarning, "plan"> & { plan_id: string | null }>("plan_result_warnings", bySet, [
@@ -198,6 +197,13 @@ async function readResults(setId: string): Promise<Results | null> {
       "id",
       "name",
     ]),
+    // Every line, since an account's source is the top line its own is part of.
+    readAll<Form990Line>("form_990_lines", undefined, ["id", "part", "line", "name", "parent_id"]),
+    readAll<{ account_id: string }>(
+      "organization_cost_accounts",
+      { _and: [{ organization_id: { _eq: organizationId } }, { cost_type: { _eq: "cogs" } }] },
+      ["account_id"],
+    ),
   ]);
   if (!totals[0]) {
     return null;
@@ -221,7 +227,8 @@ async function readResults(setId: string): Promise<Results | null> {
       revenue: l.account_id.type === "revenue",
       capital: l.account_id.type === "asset",
       function: l.function,
-      source: l.account_id.type === "revenue" ? sourceOf(l.account_id) : null,
+      source: l.account_id.type === "revenue" ? revenueSource(l.account_id.form_990_line_id, form990Lines) : null,
+      cogs: cogsAccounts.some((c) => c.account_id === l.account_id.id),
       pool: l.pool_id ? { id: l.pool_id, name: poolNames.get(l.pool_id) ?? null } : null,
       explanation: l.explanation,
       plan: l.plan_id,
@@ -284,7 +291,7 @@ export const financialPlanQuery = (setId: string) =>
       const set = summary(row);
       const [plans, results, year] = await Promise.all([
         readPlans(setId),
-        readResults(setId),
+        readResults(setId, set.organization_id),
         readAll<Pick<FinancialPlanSummary, "id" | "organization_id" | "fiscal_year" | "effective_from">>(
           "financial_plans",
           { _and: [{ organization_id: { _eq: set.organization_id } }, { fiscal_year: { _eq: set.fiscal_year } }] },

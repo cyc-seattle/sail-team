@@ -85,7 +85,7 @@ const accounts = {
   boats: account(29, "5130", "Boat upkeep", "expense", "program"),
   cards: account(30, "5310", "Card fees", "expense", "program"),
   insurance: account(31, "6110", "Insurance", "expense", "management", { form_990_line_id: lineId("IX", "23") }),
-  audit: account(61, "6120", "Audit", "expense", "management"),
+  audit: account(121, "6120", "Audit", "expense", "management"),
   rent: account(32, "6310", "Clubhouse rent", "expense", "management", {
     included_in_mtdc: false,
     form_990_line_id: lineId("IX", "16"),
@@ -95,9 +95,9 @@ const accounts = {
   occupancy: account(35, "7350", "Occupancy/Rent", "expense", null),
   // The Storage sub-account the Storage tab reads (cyc-seattle/platform#251).
   storageCosts: account(36, "7351", "Storage", "expense", null, { parent_id: id(35), included_in_mtdc: false }),
-  tents: account(62, "5140", "Tents and equipment rental", "expense", "program", { included_in_mtdc: false }),
+  tents: account(122, "5140", "Tents and equipment rental", "expense", "program", { included_in_mtdc: false }),
   // Netted from merchandise sales (Form 990 Part VIII line 10b).
-  cogs: account(63, "6220", "Cost of goods sold", "expense", null, part8("10b")),
+  cogs: account(123, "6220", "Cost of goods sold", "expense", null, part8("10b")),
 };
 
 const product = (n: number, name: string, kind: string, area: string | null, revenue: string | null = null) => ({
@@ -862,15 +862,7 @@ function results(setRow: Row, calculatedAt: string, platformVersion: string | nu
   };
   const accountOf = (accountId: string) => {
     const a = catalog.accounts.find((x) => x.id === accountId)!;
-    const line = form990Lines.find((l) => l.id === a.form_990_line_id);
-    const parent = form990Lines.find((l) => l.id === line?.parent_id);
-    return {
-      id: a.id,
-      type: a.type,
-      number: a.number,
-      name: a.name,
-      form_990_line_id: line ? { ...line, parent_id: parent ?? null } : null,
-    };
+    return { id: a.id, type: a.type, number: a.number, name: a.name, form_990_line_id: a.form_990_line_id };
   };
   const setId = setRow["id"];
   return {

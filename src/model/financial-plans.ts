@@ -1,4 +1,4 @@
-import type { Pnl } from "@cyc-seattle/platform/planning";
+import type { Pnl, RevenueSource } from "@cyc-seattle/platform/planning";
 import { formatDay } from "./dates.ts";
 
 /** A Financial Plan: the organization's plan for a year, a draft or frozen. */
@@ -149,9 +149,6 @@ export interface Plan {
   notes: string[] | null;
 }
 
-/** Revenue by source, as Form 990 Part VIII groups it. */
-export type RevenueSource = "contributions" | "program_service" | "other";
-
 /**
  * One cost or revenue line, with its plain name, its account, whether that account is revenue, and the plan it's
  * charged in.
@@ -174,8 +171,13 @@ export interface PlanLine {
    * none, though results calculated before cyc-seattle/platform#478 gave them one.
    */
   function: "program" | "management" | "fundraising" | null;
-  /** Where revenue comes from, by its account's Form 990 line. Null for anything but revenue, or an account with none. */
+  /**
+   * Where revenue comes from, by the top line of its account's Form 990 line. Null for anything but revenue, or an
+   * account with no Part VIII line.
+   */
   source: RevenueSource | null;
+  /** On the organization's cost of goods sold account, which is netted from sales. */
+  cogs: boolean;
   /**
    * For indirect costs, and what the rates under- or over-recover, the pool whose line it is, with its name, unless
    * the pool is gone. Results calculated before cyc-seattle/platform#478 may have none.

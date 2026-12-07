@@ -13,7 +13,6 @@ import {
   reportOffering,
   fees,
   notesOf,
-  sourceOf,
   yearOf,
   sortRows,
   type OverviewRow,
@@ -165,23 +164,6 @@ describe("fees", () => {
   });
 });
 
-describe("sourceOf", () => {
-  const account = (part: string, line: string, parent: string | null = null) => ({
-    form_990_line_id: { part, line, parent_id: parent === null ? null : { line: parent } },
-  });
-
-  it("tells revenue's source by the top line of its Form 990 Part VIII line", () => {
-    expect(sourceOf(account("VIII", "1f", "1"))).toBe("contributions");
-    expect(sourceOf(account("VIII", "2a", "2"))).toBe("program_service");
-    expect(sourceOf(account("VIII", "2"))).toBe("program_service");
-    expect(sourceOf(account("VIII", "10a", "10"))).toBe("other");
-    // Never by a prefix: line 11's sub-lines aren't line 1's.
-    expect(sourceOf(account("VIII", "11a", "11"))).toBe("other");
-    expect(sourceOf(account("IX", "2"))).toBeNull();
-    expect(sourceOf({ form_990_line_id: null })).toBeNull();
-  });
-});
-
 describe("yearOf", () => {
   const line = (fields: Partial<Parameters<typeof yearOf>[0][number]>) => ({
     key: "line",
@@ -202,11 +184,11 @@ describe("yearOf", () => {
         line({ amount_cents: 500 }),
         line({ key: "pool:mg:insurance", amount_cents: 200, function: "management" }),
         line({ amount_cents: 70, function: "fundraising" }),
-        line({ amount_cents: 1_000, revenue: true, function: null, source: "program_service" }),
-        line({ amount_cents: 300, revenue: true, function: null, source: "contributions" }),
-        line({ amount_cents: 400, revenue: true, function: null, source: "other" }),
-        // Cost of goods sold, which the engine gives no function.
-        line({ amount_cents: 150, function: null }),
+        line({ amount_cents: 1_000, revenue: true, function: null, source: "program_service_revenue" }),
+        line({ amount_cents: 300, revenue: true, function: null, source: "contributions_and_grants" }),
+        line({ amount_cents: 400, revenue: true, function: null, source: "other_revenue" }),
+        // Cost of goods sold, on the organization's account for it, netted from other revenue.
+        line({ amount_cents: 150, function: "program", cogs: true }),
         line({ amount_cents: 9_000, capital: true, function: null }),
       ]),
     ).toEqual({
@@ -472,6 +454,7 @@ describe("capitalList", () => {
     function: null,
     source: null,
     pool: null,
+    cogs: false,
     explanation: null,
     plan: null,
   });

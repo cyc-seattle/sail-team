@@ -1,6 +1,6 @@
 // The shapes the Planning reports show, and how they're made from a Financial Plan's results and inputs.
 import { offeringNames, type OfferingInPlan, type PlanActivity } from "@cyc-seattle/platform/planning";
-import type { Plan, PlanLine, PnlRow, ResultWarning, Results, RevenueSource } from "./financial-plans.ts";
+import type { Plan, PlanLine, PnlRow, ResultWarning, Results } from "./financial-plans.ts";
 
 /** Lines that are calculated the same way, added up, such as every offering's coach wages. */
 export interface LineAmount {
@@ -341,21 +341,6 @@ export function budget(offerings: ReportOffering[]): (InAndOut & { name: string 
   return groupsOf(offerings).map(({ name, offerings: own }) => ({ name, ...moneyOf(own) }));
 }
 
-/** An account's Form 990 line, from the catalog's `form_990_lines`, with the line it's under, or none. */
-export interface Form990 {
-  form_990_line_id: { part: string; line: string; parent_id: { line: string } | null } | null;
-}
-
-/**
- * A revenue account's source, by the top line of its Form 990 Part VIII line, such as 1 for 1f: 1 is contributions and
- * grants, 2 program service revenue, and any other other revenue. Null when it has no Part VIII line.
- */
-export function sourceOf({ form_990_line_id: line }: Form990): RevenueSource | null {
-  if (line?.part !== "VIII") return null;
-  const top = line.parent_id?.line ?? line.line;
-  return top === "1" ? "contributions" : top === "2" ? "program_service" : "other";
-}
-
 /** The year's revenue by source, net of cost of goods sold, and its expenses by function, as Form 990 groups them. */
 export interface YearTotals {
   program_service_cents: number;
@@ -375,13 +360,12 @@ export const yearExpensesOf = (y: YearTotals) => y.program_cents + y.management_
 export const changeInNetAssetsOf = (y: YearTotals) => yearRevenueOf(y) - yearExpensesOf(y);
 export const netChangeInCashOf = (y: YearTotals) => changeInNetAssetsOf(y) - y.capital_purchases_cents;
 
-/**
- * Whether a line is cost of goods sold, which the engine gives no function and which is netted from sales (Form 990
- * Part VIII line 10). Results calculated before cyc-seattle/platform#478 gave it one, so they count it as an expense,
- * as their own totals do.
- */
-const isCogs = (line: Pick<Line, "revenue" | "capital" | "function">) =>
-  !line.revenue && !line.capital && line.function === null;
+/** Where each revenue source is added up in the year. */
+const sourceKeys = {
+  contributions_and_grants: "contributions_cents",
+  program_service_revenue: "program_service_cents",
+  other_revenue: "other_cents",
+} as const;
 
 /** The year from every line: revenue by source, expenses by function, and capital purchases. */
 export function yearOf(lines: Line[]): YearTotals {
@@ -399,11 +383,13 @@ export function yearOf(lines: Line[]): YearTotals {
     if (line.capital) {
       year.capital_purchases_cents += line.amount_cents;
     } else if (line.revenue) {
-      year[`${line.source ?? "unclassified"}_cents`] += line.amount_cents;
-    } else if (isCogs(line)) {
+      year[line.source ? sourceKeys[line.source] : "unclassified_cents"] += line.amount_cents;
+    } else if (line.cogs) {
+      // Netted from sales (Form 990 Part VIII line 10), as the engine's revenue is.
       year.other_cents -= line.amount_cents;
     } else {
-      year[`${line.function!}_cents`] += line.amount_cents;
+      // An expense always has a function, but the engine defaults one to management and general.
+      year[`${line.function ?? "management"}_cents`] += line.amount_cents;
     }
   }
   return year;
@@ -461,11 +447,11 @@ type Line = Pick<
   PlanLine,
   "key" | "name" | "account_number" | "account_name" | "amount_cents" | "revenue" | "capital" | "function"
 > &
-  Partial<Pick<PlanLine, "explanation" | "cost_center_id" | "cost_center_type" | "source" | "pool">>;
+  Partial<Pick<PlanLine, "explanation" | "cost_center_id" | "cost_center_type" | "source" | "pool" | "cogs">>;
 
 /** Contributions and grants, and what it costs to raise them. */
 const isFundraising = (line: Line) =>
-  line.revenue ? line.source === "contributions" : line.function === "fundraising";
+  line.revenue ? line.source === "contributions_and_grants" : line.function === "fundraising";
 
 /** The lines of what the club sells and runs: neither contributions and grants, nor fundraising, nor capital. */
 export const operating = <T extends Line>(lines: T[]) => lines.filter((l) => !l.capital && !isFundraising(l));

@@ -96,9 +96,9 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   settings, each offering with its activities, and the Operations Plan's rates, with each bonus on the position it
   pays. `src/model/reports.ts` makes each report from those and the results: an offering's part of a pool (`pool:`
   lines) is a plan's indirect costs, under the pool its line names in `pool_id`, and everything else of its own is
-  direct. Nothing is read from a line's name. The Overview's Year is revenue by source, by each revenue account's Form
-  990 Part VIII line, with cost of goods sold (an expense line with no function) netted from other revenue, then
-  expenses by function, then the change in net assets less capital purchases (`yearOf`). `/plans` lists every Financial Plan under its year,
+  direct. Nothing is read from a line's name. The Overview's Year is revenue by source, by the top line of each revenue account's Form
+  990 line (platform's `revenueSource`, over every `form_990_lines` row), with the organization's cost of goods sold
+  account netted from other revenue, then expenses by function, then the change in net assets less capital purchases (`yearOf`). `/plans` lists every Financial Plan under its year,
   newest first, with the day each is active from: a plan is active from its `effective_from`, and the one in force on a day is its year's
   with the latest date on or before it (`inForce` in `src/model/financial-plans.ts`, cyc-seattle/platform#251). Its
   note, at most 280 characters of inline Markdown (`src/components/inline-markdown.tsx`), shows behind its ⓘ, with the release that calculated its results, from their `platform_version`. Show drafts and
