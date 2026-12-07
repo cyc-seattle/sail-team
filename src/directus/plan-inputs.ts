@@ -94,8 +94,13 @@ async function operationsAssumptions(
   operations: string,
   planIds: string[],
 ): Promise<Omit<OperationsAssumptions, "fixedCosts" | "staffTime">> {
-  const [payrollTaxes, staffLevels, positions, charges, boatRates, bonuses, bonusProducts, bookings, closed] =
+  const [rates, payrollTaxes, staffLevels, positions, charges, boatRates, bonuses, bonusProducts, bookings, closed] =
     await Promise.all([
+      rowsOf<{ lodging_per_night_cents: number | null; mileage_rate_cents: number | null }>(
+        "plan_rates",
+        [operations],
+        ["lodging_per_night_cents", "mileage_rate_cents"],
+      ),
       rowsOf<PlanPayrollTax>("plan_payroll_taxes", [operations], ["id", "name", "wage_share", "hourly_cents", "sort"]),
       rowsOf<StaffLevelRow>(
         "plan_staff_levels",
@@ -171,6 +176,7 @@ async function operationsAssumptions(
     .sort((a, b) => a.role_name.localeCompare(b.role_name));
   const paying = (name: string) => all.filter((b) => b.position === name);
   return {
+    rates: rates[0] ?? null,
     payrollTaxes: [...payrollTaxes]
       .sort((a, b) => (a.sort ?? Infinity) - (b.sort ?? Infinity) || a.name.localeCompare(b.name))
       .map(({ id, name, wage_share, hourly_cents }) => ({ key: id, name, wage_share, hourly_cents })),

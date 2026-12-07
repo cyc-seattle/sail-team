@@ -580,6 +580,7 @@ export const summerStaffTime: StaffTime[] = [
 
 /** The Operations Plan's rates for the year, with each bonus on the salaried position it pays. */
 export const reportAssumptions: OperationsAssumptions = {
+  rates: { lodging_per_night_cents: 15_000, mileage_rate_cents: 70 },
   payrollTaxes: [
     { key: "ss", name: "Social Security", wage_share: 0.062, hourly_cents: null },
     { key: "medicare", name: "Medicare", wage_share: 0.0145, hourly_cents: null },
