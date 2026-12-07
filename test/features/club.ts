@@ -10,6 +10,15 @@ export const PLAN_YEAR = 2027;
 
 type Row = Record<string, unknown>;
 
+/** The id of a Form 990 line, from the list platform seeds. */
+async function form990Line(part: string, line: string): Promise<string> {
+  const [row]: { id: string }[] = await asAdmin(
+    "GET",
+    `/items/form_990_lines?filter[part][_eq]=${part}&filter[line][_eq]=${line}&fields=id`,
+  );
+  return row!.id;
+}
+
 export class Club {
   readonly run = newRunId();
   readonly area = `Youth Racing ${this.run}`;
@@ -91,7 +100,7 @@ export class Club {
           name: `${name} ${this.run}`,
           type,
           default_function: fn,
-          ...(line && { form_990_part: "VIII", form_990_line: line }),
+          form_990_line_id: line && (await form990Line("VIII", line)),
           retired: false,
         })
       )["id"] as string;

@@ -27,20 +27,32 @@ export const ids = {
   saver: id(901),
 };
 
+/** The Form 990 lines the made-up accounts are reported on, as platform's `form_990_lines` holds them. */
+const form990Lines = [
+  ["VIII", "1f", "All other contributions, gifts, grants"],
+  ["VIII", "2a", "Program service revenue"],
+  ["VIII", "6a", "Rents"],
+  ["VIII", "10b", "Cost of goods sold"],
+  ["IX", "7", "Other salaries and wages"],
+  ["IX", "10", "Payroll taxes"],
+  ["IX", "16", "Occupancy"],
+  ["IX", "23", "Insurance"],
+].map(([part, line, name], i) => ({ id: id(70 + i), part: part!, line: line!, name: name! }));
+const lineId = (part: string, line: string) => form990Lines.find((l) => l.part === part && l.line === line)!.id;
+
 const account = (
   n: number,
   number: string,
   name: string,
   type: string,
   fn: string | null,
-  more: { form_990_part?: string; form_990_line?: string; included_in_mtdc?: boolean; parent_id?: string } = {},
+  more: { form_990_line_id?: string; included_in_mtdc?: boolean; parent_id?: string } = {},
 ) => ({
   id: id(n),
   number,
   name,
   type,
-  form_990_part: null as string | null,
-  form_990_line: null as string | null,
+  form_990_line_id: null as string | null,
   default_function: fn,
   parent_id: null as string | null,
   contra_account_id: null,
@@ -49,29 +61,32 @@ const account = (
   ...more,
 });
 /** Revenue on Form 990 Part VIII `line`, which says its source. */
-const part8 = (line: string) => ({ form_990_part: "VIII", form_990_line: line });
+const part8 = (line: string) => ({ form_990_line_id: lineId("VIII", line) });
 const accounts = {
   summer: account(21, "4140", "Summer tuition", "revenue", null, part8("2a")),
   doublehanded: account(22, "4130", "Doublehanded tuition", "revenue", null, part8("2a")),
   storage: account(23, "4300", "Boat storage", "revenue", null, part8("6a")),
   gifts: account(24, "4500", "Individual gifts", "revenue", null, part8("1f")),
-  wages: account(25, "5010", "Coach wages", "expense", "program"),
-  tax: account(26, "5020", "Payroll tax", "expense", "program"),
-  salaries: account(27, "5030", "Salaries", "expense", "management"),
+  wages: account(25, "5010", "Coach wages", "expense", "program", { form_990_line_id: lineId("IX", "7") }),
+  tax: account(26, "5020", "Payroll tax", "expense", "program", { form_990_line_id: lineId("IX", "10") }),
+  salaries: account(27, "5030", "Salaries", "expense", "management", { form_990_line_id: lineId("IX", "7") }),
   powerboats: account(28, "5110", "Powerboats", "expense", "program"),
   boats: account(29, "5130", "Boat upkeep", "expense", "program"),
   cards: account(30, "5310", "Card fees", "expense", "program"),
-  insurance: account(31, "6110", "Insurance", "expense", "management"),
-  audit: account(38, "6120", "Audit", "expense", "management"),
-  rent: account(32, "6310", "Clubhouse rent", "expense", "management", { included_in_mtdc: false }),
+  insurance: account(31, "6110", "Insurance", "expense", "management", { form_990_line_id: lineId("IX", "23") }),
+  audit: account(61, "6120", "Audit", "expense", "management"),
+  rent: account(32, "6310", "Clubhouse rent", "expense", "management", {
+    included_in_mtdc: false,
+    form_990_line_id: lineId("IX", "16"),
+  }),
   events: account(33, "7010", "Event costs", "expense", "fundraising"),
   equipment: account(34, "1510", "Equipment", "asset", null),
   occupancy: account(35, "7350", "Occupancy/Rent", "expense", null),
   // The Storage sub-account the Storage tab reads (cyc-seattle/platform#251).
   storageCosts: account(36, "7351", "Storage", "expense", null, { parent_id: id(35), included_in_mtdc: false }),
-  tents: account(39, "5140", "Tents and equipment rental", "expense", "program", { included_in_mtdc: false }),
+  tents: account(62, "5140", "Tents and equipment rental", "expense", "program", { included_in_mtdc: false }),
   // Netted from merchandise sales (Form 990 Part VIII line 10b).
-  cogs: account(40, "6220", "Cost of goods sold", "expense", null, part8("10b")),
+  cogs: account(63, "6220", "Cost of goods sold", "expense", null, part8("10b")),
 };
 
 const product = (n: number, name: string, kind: string, area: string | null, revenue: string | null = null) => ({
@@ -166,6 +181,7 @@ const catalog = {
     { id: ids.doublehanded, name: "Doublehanded", revenue_account_id: accounts.doublehanded.id },
   ],
   accounts: Object.values(accounts),
+  form_990_lines: form990Lines,
   qualifications: [],
   qualification_covers: [],
   boat_classes: Object.values(boatClasses),
@@ -835,8 +851,8 @@ function results(setRow: Row, calculatedAt: string, platformVersion: string | nu
   };
   const accountOf = (accountId: string) => {
     const a = catalog.accounts.find((x) => x.id === accountId)!;
-    const { type, number, name, form_990_part: part, form_990_line: line } = a;
-    return { id: a.id, type, number, name, form_990_line_id: part && line ? { part, line } : null };
+    const line = form990Lines.find((l) => l.id === a.form_990_line_id) ?? null;
+    return { id: a.id, type: a.type, number: a.number, name: a.name, form_990_line_id: line };
   };
   const setId = setRow["id"];
   return {
@@ -946,6 +962,7 @@ export const tables: Record<string, Row[]> = {
   organization_cost_accounts: catalog.organization_cost_accounts,
   program_areas: catalog.program_areas,
   accounts: catalog.accounts,
+  form_990_lines: catalog.form_990_lines,
   products: catalog.products,
   boat_classes: catalog.boat_classes,
   assets: catalog.assets,

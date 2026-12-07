@@ -6,31 +6,12 @@ type Row = Record<string, unknown>;
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
-/** Where each account goes on Form 990, as the catalog's `form_990_lines` has it, for those the plans leave out. */
-const form990: Record<string, [string, string, string]> = {
-  "5010": ["IX", "7", "Other salaries and wages"],
-  "5030": ["IX", "7", "Other salaries and wages"],
-  "5020": ["IX", "10", "Payroll taxes"],
-  "6110": ["IX", "23", "Insurance"],
-  "6310": ["IX", "16", "Occupancy"],
-};
-
-/** Part VIII's lines the plans' accounts name, by line. */
-const revenueLines: Record<string, string> = {
-  "1f": "All other contributions, gifts, grants",
-  "2a": "Program service revenue",
-  "6a": "Rents",
-  "10b": "Cost of goods sold",
-};
-
+// Each account with its Form 990 line, as the catalog reads it.
 const accounts: Row[] = [
-  ...tables["accounts"]!.map(({ form_990_part, form_990_line, ...a }) => {
-    const [part, line, name] =
-      form_990_part === "VIII"
-        ? ["VIII", form_990_line as string, revenueLines[form_990_line as string] ?? ""]
-        : (form990[a["number"] as string] ?? []);
-    return { ...a, form_990_line_id: part ? { id: `${part} ${line}`, part, line, name } : null };
-  }),
+  ...tables["accounts"]!.map((a) => ({
+    ...a,
+    form_990_line_id: tables["form_990_lines"]!.find((l) => l["id"] === a["form_990_line_id"]) ?? null,
+  })),
   {
     id: id(37),
     number: "4110",
