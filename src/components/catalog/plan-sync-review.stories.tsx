@@ -248,7 +248,7 @@ export const Blocks: Story = {
   play: async ({ canvas, args, userEvent }) => {
     await expect(canvas.getByText("Doublehanded Tuesday, Tue, Mar 2")).toBeInTheDocument();
     await expect(
-      canvas.getByRole("checkbox", { name: "Add: New block: J-Pod Spring, 4:15 pm; FJ Team Spring, 4:15 pm" }),
+      canvas.getByRole("checkbox", { name: "Add: New activity block: J-Pod Spring, 4:15 pm; FJ Team Spring, 4:15 pm" }),
     ).toBeChecked();
     // Base UI's checkbox is a span, so it says it's disabled with aria-disabled.
     await expect(canvas.getByRole("checkbox", { name: /Check: The plan has activities/ })).toHaveAttribute(

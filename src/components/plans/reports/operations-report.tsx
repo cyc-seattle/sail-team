@@ -31,7 +31,7 @@ const add = <T,>(rows: T[], of: (row: T) => number) => rows.reduce((total, r) =>
  * the indirect cost rates recover, the part they under-recover, and its total. Then contributions and grants with
  * fundraising, and capital purchases.
  */
-export function OtherRevenueReport({
+export function OperationsReport({
   products,
   indirect,
   fundraising,
@@ -60,7 +60,7 @@ export function OtherRevenueReport({
             </TableHead>
             <TableHead className="text-right">Revenue</TableHead>
             <TableHead className="text-right">Direct costs</TableHead>
-            <TableHead className="text-right">Net</TableHead>
+            <TableHead className="text-right">Gross margin</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

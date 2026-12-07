@@ -109,7 +109,7 @@ export function PlanSyncReview({
       {groups.length > 1 && (
         <Select
           items={[
-            { label: "Every area", value: ALL },
+            { label: "Every program area", value: ALL },
             ...groups.map((g) => ({ label: g.area?.name ?? "No program area", value: g.area?.id ?? "none" })),
           ]}
           value={area}
@@ -119,7 +119,7 @@ export function PlanSyncReview({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={ALL}>Every area</SelectItem>
+            <SelectItem value={ALL}>Every program area</SelectItem>
             {groups.map((g) => (
               <SelectItem key={g.area?.id ?? "none"} value={g.area?.id ?? "none"}>
                 {g.area?.name ?? "No program area"}
@@ -150,7 +150,7 @@ export function PlanSyncReview({
         <div className="grid gap-6">
           <p className="text-sm text-muted-foreground">
             Compares “{sync.plan.name}”, the plan in force for {sync.year}, with the catalog. Rows you don't apply show
-            again next time. A block shows its new activities once they're added.
+            again next time. An activity block shows its new activities once they're added.
           </p>
           {missing.length > 0 && (
             <p role="alert" className="text-sm text-destructive">
@@ -264,10 +264,10 @@ export function PlanSyncReview({
             </section>
           ))}
           {blocks.length > 0 && (
-            <section aria-label="Blocks" className="grid gap-3">
+            <section aria-label="Activity blocks" className="grid gap-3">
               <GroupHeading
                 level="area"
-                label="Blocks"
+                label="Activity blocks"
                 rows={blocks.flatMap((g) => g.rows)}
                 ticked={ticked}
                 onTick={tick}

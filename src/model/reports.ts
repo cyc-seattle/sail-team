@@ -31,7 +31,7 @@ export const expensesOf = (s: Steps) => s.direct_cents + s.indirect_cents;
 export const grossMarginOf = (s: Steps) => s.revenue_cents - s.direct_cents;
 export const netOf = (s: Steps) => s.revenue_cents - s.direct_cents - s.indirect_cents;
 
-/** A program area on the Overview, or Other revenue, with its counts. Other revenue has no offerings. */
+/** A program area on the Overview, or Operations, with its counts. Operations has no offerings. */
 export interface OverviewRow extends Steps {
   /** Its report's key: a plan's id, or `non-program`. */
   report: string;
@@ -51,7 +51,7 @@ export interface Sort {
 /** The Overview opens with the largest revenue first. */
 export const defaultSort: Sort = { key: "revenue_cents", descending: true };
 
-/** Program areas in the given order. Other revenue, which sells no offerings, always stays last. */
+/** Program areas in the given order. Operations, which sells no offerings, always stays last. */
 export function sortRows(rows: OverviewRow[], sort: Sort): OverviewRow[] {
   const value = (row: OverviewRow) =>
     sort.key === "net_cents" ? netOf(row) : sort.key === "gross_margin_cents" ? grossMarginOf(row) : row[sort.key];
@@ -341,24 +341,18 @@ export function budget(offerings: ReportOffering[]): (InAndOut & { name: string 
   return groupsOf(offerings).map(({ name, offerings: own }) => ({ name, ...moneyOf(own) }));
 }
 
-/** An account's Form 990 line. */
+/** An account's Form 990 line, from the catalog's `form_990_lines`, or none. */
 export interface Form990 {
-  form_990_part: string | null;
-  form_990_line: string | null;
+  form_990_line_id: { part: string; line: string } | null;
 }
 
 /**
  * A revenue account's source, by its Form 990 Part VIII line: line 1, such as 1f, is contributions and grants, line 2
  * program service revenue, and any other line other revenue. Null when it has no Part VIII line.
  */
-export function sourceOf(account: Form990): RevenueSource | null {
-  const part = account.form_990_part
-    ?.trim()
-    .replace(/^part\s+/i, "")
-    .toUpperCase();
-  const line = account.form_990_line?.trim().replace(/^line\s+/i, "");
-  if (part !== "VIII" || !line) return null;
-  const number = Number.parseInt(line, 10);
+export function sourceOf({ form_990_line_id: line }: Form990): RevenueSource | null {
+  if (line?.part !== "VIII") return null;
+  const number = Number.parseInt(line.line, 10);
   return number === 1 ? "contributions" : number === 2 ? "program_service" : "other";
 }
 
@@ -425,7 +419,7 @@ export interface PlanWarning {
   severity: "warning" | "error";
   /** The key of the row it's about, when platform names one. */
   subject: string | null;
-  /** The report key of the plan it's about: a program area's, or `non-program`, Other revenue's, for the Operations Plan or none. */
+  /** The report key of the plan it's about: a program area's, or `non-program` for the Operations Plan or none. */
   area: string;
   date: string | null;
   message: string;
@@ -436,19 +430,19 @@ export const notesOf = (notes: string[] | null) => (notes ?? []).map((note) => n
 
 /**
  * A report's key: a Program Plan's program area, which every Financial Plan's copy of it shares, or `non-program` for
- * the Operations Plan, whose report is Other revenue. The key stays so old links still work.
+ * the Operations Plan, whose report is Operations. The key stays so old links still work.
  */
 export const reportKey = (plan: Pick<Plan, "kind" | "program_area_id">) =>
   plan.kind === "operations" ? "non-program" : plan.program_area_id!;
 
-/** What the Operations Plan's report is called: what it sells outside the programs, with what it pays for. */
-export const OTHER_REVENUE = "Other revenue";
+/** What the Operations Plan's report is called. What it sells outside the programs is other revenue. */
+export const OPERATIONS = "Operations";
 
-/** What a plan's report is called: its program area's name, or Other revenue. */
+/** What a plan's report is called: its program area's name, or Operations. */
 export const reportName = (plan: Plan) =>
-  plan.kind === "operations" ? OTHER_REVENUE : (plan.area_name ?? "Program Plan");
+  plan.kind === "operations" ? OPERATIONS : (plan.area_name ?? "Program Plan");
 
-/** A Financial Plan's reports, in the order the switcher lists them: program areas A to Z between Assumptions and Other revenue. */
+/** A Financial Plan's reports, in the order the switcher lists them: program areas A to Z between Assumptions and Operations. */
 export function reportsOf(plans: Plan[]): { key: string; name: string }[] {
   const areas = plans
     .filter((m) => m.kind === "program_area")
@@ -459,7 +453,7 @@ export function reportsOf(plans: Plan[]): { key: string; name: string }[] {
     { key: "calendar", name: "Calendar" },
     { key: "rates", name: "Assumptions" },
     ...areas,
-    { key: "non-program", name: OTHER_REVENUE },
+    { key: "non-program", name: OPERATIONS },
   ];
 }
 
@@ -550,7 +544,7 @@ export function statementOf(lines: Line[]): {
 }
 
 /**
- * The Overview's rows: each program area, with its offerings' counts, then Other revenue, the Operations Plan, which
+ * The Overview's rows: each program area, with its offerings' counts, then Operations, the Operations Plan's, which
  * has none to compare, so it stays last. Every line of what the club sells and runs is in one row.
  */
 export function overviewRows(
@@ -725,7 +719,7 @@ export function capitalList(
   };
 }
 
-/** The engine's warnings, each with the report of the plan it's about, or Other revenue's when it names none. */
+/** The engine's warnings, each with the report of the plan it's about, or Operations' when it names none. */
 export function planWarnings(warnings: ResultWarning[], plans: Plan[]): PlanWarning[] {
   return warnings.map((w, i) => {
     const plan = plans.find((p) => p.id === w.plan);
@@ -870,10 +864,10 @@ export function storageOf(lines: (Line & Pick<PlanLine, "plan">)[], plans: Plan[
   };
   const areaOf = new Map(plans.filter((p) => p.kind === "program_area").map((p) => [p.id, reportName(p)]));
   // What other revenue covered of a pool (`offset:` lines, before cyc-seattle/platform#296) stays in the pool's
-  // indirect costs, as on Other revenue.
+  // indirect costs, as on Operations.
   for (const line of lines.filter((l) => !l.revenue && isStorage(l) && !l.key.startsWith("offset:"))) {
     if (isShare(line)) {
-      const payer = line.pool?.name ? `Indirect costs (${line.pool.name})` : "Indirect costs";
+      const payer = line.pool?.name ?? "Indirect costs";
       add({ payer, kind: "indirect", name: line.name }, line.amount_cents);
       continue;
     }

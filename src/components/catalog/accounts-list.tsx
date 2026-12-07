@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { AccountCells, AccountHeads } from "@/components/account-cells";
+import { BooleanCheck } from "@/components/boolean-check";
 import { LabeledSwitch } from "@/components/labeled-switch";
 import { ReportSection } from "@/components/plans/reports/report-page";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -16,8 +17,8 @@ import {
 
 /**
  * The chart of accounts by type, in number order, with each account's functional-expense column, its Form 990 line,
- * and the account it sits under or offsets. Retired accounts show only when turned on. Under it, the account each cost
- * the planning engine works out is booked to.
+ * whether an expense counts in MTDC, and the account it sits under or offsets. Retired accounts show only when turned
+ * on. Under it, the account each cost the planning engine calculates is booked to.
  */
 export function AccountsList({ accounts, costAccounts }: { accounts: CatalogAccount[]; costAccounts: CostAccount[] }) {
   const [showRetired, setShowRetired] = useState(false);
@@ -40,6 +41,7 @@ export function AccountsList({ accounts, costAccounts }: { accounts: CatalogAcco
                 <AccountHeads />
                 <TableHead>Function</TableHead>
                 <TableHead>Form 990</TableHead>
+                <TableHead>Included in MTDC</TableHead>
                 <AccountHeads label="Under" />
                 <AccountHeads label="Offsets" />
               </TableRow>
@@ -49,7 +51,7 @@ export function AccountsList({ accounts, costAccounts }: { accounts: CatalogAcco
               .map((t) => (
                 <TableBody key={t.type}>
                   <TableRow highlight={false} className="bg-muted/50">
-                    <TableHead scope="rowgroup" colSpan={8}>
+                    <TableHead scope="rowgroup" colSpan={9}>
                       {t.label}
                     </TableHead>
                   </TableRow>
@@ -59,7 +61,20 @@ export function AccountsList({ accounts, costAccounts }: { accounts: CatalogAcco
                       <TableRow key={a.id} className={cn(a.retired && "text-muted-foreground")}>
                         <AccountCells account={a} />
                         <TableCell>{a.default_function && functionLabels[a.default_function]}</TableCell>
-                        <TableCell className="whitespace-nowrap">{form990(a)}</TableCell>
+                        <TableCell>
+                          {a.form_990_line_id && (
+                            <>
+                              <span className="whitespace-nowrap">{form990(a)}</span>{" "}
+                              <span className="text-muted-foreground">{a.form_990_line_id.name}</span>
+                            </>
+                          )}
+                        </TableCell>
+                        {/* Only an expense can be left out of MTDC. */}
+                        <TableCell>
+                          {a.type === "expense" && (
+                            <BooleanCheck checked={a.included_in_mtdc} label={`${a.name} included in MTDC`} />
+                          )}
+                        </TableCell>
                         <AccountCells account={byId(a.parent_id)} />
                         <AccountCells account={byId(a.contra_account_id)} />
                       </TableRow>

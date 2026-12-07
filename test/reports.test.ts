@@ -36,17 +36,17 @@ const row = (name: string, revenue: number, offerings = 1): OverviewRow => ({
 });
 
 describe("sortRows", () => {
-  const rows = [row("Other revenue", 900, 0), row("Adventure", 100), row("Summer", 500)];
+  const rows = [row("Operations", 900, 0), row("Adventure", 100), row("Summer", 500)];
 
-  it("puts the largest revenue first, and Other revenue last", () => {
-    expect(sortRows(rows, defaultSort).map((r) => r.name)).toEqual(["Summer", "Adventure", "Other revenue"]);
+  it("puts the largest revenue first, and Operations last", () => {
+    expect(sortRows(rows, defaultSort).map((r) => r.name)).toEqual(["Summer", "Adventure", "Operations"]);
   });
 
-  it("sorts by name from A, and keeps Other revenue last", () => {
+  it("sorts by name from A, and keeps Operations last", () => {
     expect(sortRows(rows, nextSort(defaultSort, "name")).map((r) => r.name)).toEqual([
       "Adventure",
       "Summer",
-      "Other revenue",
+      "Operations",
     ]);
   });
 });
@@ -166,14 +166,14 @@ describe("fees", () => {
 });
 
 describe("sourceOf", () => {
-  const account = (form_990_part: string | null, form_990_line: string | null) => ({ form_990_part, form_990_line });
+  const account = (part: string, line: string) => ({ form_990_line_id: { part, line } });
 
   it("tells revenue's source by its Form 990 Part VIII line", () => {
     expect(sourceOf(account("VIII", "1f"))).toBe("contributions");
-    expect(sourceOf(account("Part VIII", "line 2a"))).toBe("program_service");
+    expect(sourceOf(account("VIII", "2a"))).toBe("program_service");
     expect(sourceOf(account("VIII", "10a"))).toBe("other");
     expect(sourceOf(account("IX", "2"))).toBeNull();
-    expect(sourceOf(account(null, null))).toBeNull();
+    expect(sourceOf({ form_990_line_id: null })).toBeNull();
   });
 });
 

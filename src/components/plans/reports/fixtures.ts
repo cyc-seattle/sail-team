@@ -46,7 +46,7 @@ export const overviewRows: OverviewRow[] = [
   area("adventure", "Adventure", 2_200_000, 1_500_000, 600_000, 4, 30, 40),
   area("doublehanded", "Doublehanded", 9_300_000, 6_100_000, 2_400_000, 6, 66, 132),
   area("hp", "High Performance", 3_600_000, 3_100_000, 900_000, 2, 12, 60),
-  area("non-program", "Other revenue", 2_400_000, 900_000, 1_300_000, 0, 0, 0),
+  area("non-program", "Operations", 2_400_000, 900_000, 1_300_000, 0, 0, 0),
 ];
 
 /** Every report a Financial Plan has, in the order the switcher lists them. */
@@ -57,7 +57,7 @@ export const reports = [
     .filter((r) => r.offerings > 0)
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((r) => ({ key: r.report, name: r.name })),
-  { key: "non-program", name: "Other revenue" },
+  { key: "non-program", name: "Operations" },
 ];
 
 const account = (number: string | null, name: string, cents: number, lines?: LineAmount[]): AccountAmount => ({
@@ -751,7 +751,7 @@ export const storageCosts: StorageCost[] = [
   { payer: "Doublehanded", kind: "area", name: "Storage (dinghy float and dry storage, by area)", cents: 699_500 },
   { payer: "Summer", kind: "area", name: "Storage (dinghy float and dry storage, by area)", cents: 982_400 },
   {
-    payer: "Indirect costs (Management and general)",
+    payer: "Management and general",
     kind: "indirect",
     name: "Self storage facility",
     cents: 172_800,
@@ -1091,7 +1091,7 @@ const rowWarning = (
   date: string | null = null,
 ): PlanWarning => ({ key, code, category: "data", severity: "warning", subject, area, date, message });
 
-/** Warnings about one row each, which show on that row: on Assumptions, Other revenue, and a program area's tables. */
+/** Warnings about one row each, which show on that row: on Assumptions, Operations, and a program area's tables. */
 export const rowWarnings: PlanWarning[] = [
   rowWarning(
     "r1",

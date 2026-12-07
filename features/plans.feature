@@ -17,8 +17,8 @@ Feature: Seeing the Financial Plans
   CSC is closed.
 
   Planning is where planners, and anyone else who can read plans, see the Financial Plans as a set of reports: an
-  Overview, the Assumptions, one for each program area, and Other revenue, with the indirect costs, contributions and
-  grants, and capital purchases. A program area's report includes its coaches' wages, its powerboats, and its indirect
+  Overview, the Assumptions, one for each program area, and Operations, with other revenue, the indirect costs,
+  contributions and grants, and capital purchases. A program area's report includes its coaches' wages, its powerboats, and its indirect
   costs, such as the office: each program's indirect cost rate times its offerings' MTDC. A Plan Writer can rename any Financial Plan, change its note,
   duplicate one, and delete a draft here. A Plan Admin can also freeze a draft, make one active from a date,
   and archive one, from its report or right in Planning's list. In a draft, a Plan Writer also changes a program area's
@@ -74,7 +74,7 @@ Feature: Seeing the Financial Plans
       And Other revenue has its own section
       And Youth Racing's row shows revenue of $10,000 and net of $5,000
       And the year shows $10,000 of program service revenue and a change in net assets of $5,000
-      And I can switch to Assumptions, Youth Racing, Adult Sailing, and Other revenue
+      And I can switch to Assumptions, Youth Racing, Adult Sailing, and Operations
 
   Rule: A program area's report shows its revenue and expenses, with its wages and its indirect costs
 

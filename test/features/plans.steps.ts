@@ -188,9 +188,9 @@ Then("Youth Racing's row shows revenue of $10,000 and net of $5,000", async ({ p
   await expect(cells.nth(5)).toHaveText("$5,000");
 });
 
-Then("I can switch to Assumptions, Youth Racing, Adult Sailing, and Other revenue", async ({ page, club }) => {
+Then("I can switch to Assumptions, Youth Racing, Adult Sailing, and Operations", async ({ page, club }) => {
   const reports = page.getByRole("navigation", { name: "Reports" });
-  for (const name of ["Assumptions", club.area, `Adult Sailing ${club.run}`, "Other revenue"]) {
+  for (const name of ["Assumptions", club.area, `Adult Sailing ${club.run}`, "Operations"]) {
     await expect(reports.getByRole("link", { name, exact: true })).toBeVisible();
   }
 });
@@ -551,7 +551,7 @@ Then("I'm on the draft {string}", async ({ page }, name: string) => {
 Then("it holds the same plans as {string}", async ({ page, club }, parent: string) => {
   await expect(page).not.toHaveURL(new RegExp(named.get(parent)!));
   const reports = page.getByRole("navigation", { name: "Reports" });
-  for (const name of ["Other revenue", club.area]) {
+  for (const name of ["Operations", club.area]) {
     await expect(reports.getByRole("link", { name, exact: true })).toBeVisible();
   }
 });

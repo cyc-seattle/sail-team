@@ -340,7 +340,7 @@ describe("the Storage tab", () => {
     expect(costs.map((c) => [c.kind, c.payer, c.name])).toEqual([
       ["area", "Doublehanded", "Storage (dinghy float and dry storage, by area)"],
       ["area", "Summer", "Storage (dinghy float and dry storage, by area)"],
-      ["indirect", "Indirect costs (Management and general)", "Self storage facility"],
+      ["indirect", "Management and general", "Self storage facility"],
       ["organization", "Under-recovered", "Self storage facility"],
     ]);
     expect(costs.filter((c) => c.kind === "area").map((c) => c.cents)).toEqual([700_000, 980_000]);

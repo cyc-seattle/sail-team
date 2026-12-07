@@ -327,7 +327,7 @@ function ShareTable({
   );
 }
 
-/** A link to a section of Other revenue's report. */
+/** A link to a section of the Operations report. */
 function OtherRevenueLink({ setId, hash, children }: { setId: string; hash: string; children: ReactNode }) {
   return (
     <Link
@@ -438,7 +438,7 @@ function Notes({ note, notes }: { note: string | null; notes: string[] | null })
 
 /**
  * A Financial Plan's year: its notes, closed at first, and the engine's warnings about no program area, then each
- * program area from revenue to net, sortable, then each program's budget, Other revenue on its own, the year's revenue
+ * program area from revenue to net, sortable, then each program's budget, other revenue on its own, the year's revenue
  * by source, expenses by function and cash, then each program's enrollment and fees, in the order a program area's
  * report shows them. Budget, enrollment and fees list program areas A to Z.
  */
@@ -535,7 +535,7 @@ export function OverviewReport({ setId, note, notes, rows, offerings, warnings, 
             <TableRow>
               <TableHead className={pinned}>Program</TableHead>
               <TableHead className="text-right">Offerings</TableHead>
-              <TableHead className="text-right">Sailors</TableHead>
+              <TableHead className="text-right">Target</TableHead>
               <TableHead className="text-right">Capacity</TableHead>
               <TableHead className="text-right">Sailor-days</TableHead>
             </TableRow>

@@ -4,8 +4,10 @@ export interface CatalogAccount {
   number: string;
   name: string;
   type: "revenue" | "expense" | "asset" | "liability" | "net_assets";
-  form_990_part: string | null;
-  form_990_line: string | null;
+  /** Whether its costs count in MTDC, which indirect cost rates apply to. */
+  included_in_mtdc: boolean;
+  /** Its line on Form 990, from the catalog's `form_990_lines`, or none. */
+  form_990_line_id: { part: string; line: string; name: string } | null;
   /** The functional-expense column a line booked here takes unless it sets its own. */
   default_function: "program" | "management" | "fundraising" | null;
   parent_id: string | null;
@@ -120,10 +122,8 @@ export const sortAccounts = (accounts: CatalogAccount[]) =>
   [...accounts].sort((a, b) => byName.compare(a.number, b.number));
 
 /** "Part IX, line 7": where an account goes on Form 990, or empty when it doesn't say. */
-export function form990(account: Pick<CatalogAccount, "form_990_part" | "form_990_line">): string {
-  const part = account.form_990_part ? `Part ${account.form_990_part}` : "";
-  const line = account.form_990_line ? `line ${account.form_990_line}` : "";
-  return [part, line].filter(Boolean).join(", ");
+export function form990({ form_990_line_id: line }: Pick<CatalogAccount, "form_990_line_id">): string {
+  return line ? `Part ${line.part}, line ${line.line}` : "";
 }
 
 /** A program area, or the products in none, with its products in name order. */

@@ -835,8 +835,8 @@ function results(setRow: Row, calculatedAt: string, platformVersion: string | nu
   };
   const accountOf = (accountId: string) => {
     const a = catalog.accounts.find((x) => x.id === accountId)!;
-    const { type, number, name, form_990_part, form_990_line } = a;
-    return { id: a.id, type, number, name, form_990_part, form_990_line };
+    const { type, number, name, form_990_part: part, form_990_line: line } = a;
+    return { id: a.id, type, number, name, form_990_line_id: part && line ? { part, line } : null };
   };
   const setId = setRow["id"];
   return {

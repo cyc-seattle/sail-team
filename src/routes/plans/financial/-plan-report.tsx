@@ -5,7 +5,7 @@ import { ApplyBar } from "@/components/plans/apply-bar";
 import { FinancialPlanActions } from "@/components/plans/financial-plan-actions";
 import { PlanEditingProvider } from "@/components/plans/plan-editing";
 import { OlderNumbers } from "@/components/plans/older-numbers";
-import { OtherRevenueReport } from "@/components/plans/reports/other-revenue-report";
+import { OperationsReport } from "@/components/plans/reports/operations-report";
 import { OverviewReport } from "@/components/plans/reports/overview-report";
 import { ProgramAreaReport, type ProgramAreaReportProps } from "@/components/plans/reports/program-area-report";
 import { PlanCalendar, type PlanCalendarProps } from "@/components/plans/reports/plan-calendar";
@@ -196,7 +196,7 @@ function Report({ plan, inputs, report }: { plan: FinancialPlan; inputs: PlanInp
   }
   if (report === "non-program") {
     return (
-      <OtherRevenueReport
+      <OperationsReport
         products={productsOf(
           results.lines.filter((l) => l.plan === operations?.id),
           inputs.products,

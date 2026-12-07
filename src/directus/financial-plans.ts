@@ -162,8 +162,8 @@ async function readResults(setId: string): Promise<Results | null> {
       "account_id.type",
       "account_id.number",
       "account_id.name",
-      "account_id.form_990_part",
-      "account_id.form_990_line",
+      "account_id.form_990_line_id.part",
+      "account_id.form_990_line_id.line",
       "pool_id",
     ]),
     readAll<Omit<ResultWarning, "plan"> & { plan_id: string | null }>("plan_result_warnings", bySet, [

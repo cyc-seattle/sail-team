@@ -55,7 +55,7 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   Financial Plan Actions, and the Plan Details Dialog. `src/components/plans/reports/` holds Planning itself: the
   Planning Page that lists every Financial Plan, and a Financial Plan's reports, each on a Report Page with its Report
   Nav: Overview, Calendar (Plan Calendar), Assumptions (Rates Report, with Storage), one Program Area Report for each
-  program area, and Other revenue (Other Revenue Report), with Indirect costs, Fundraising and Capital purchases
+  program area, and Operations (Operations Report), with other revenue, Indirect costs, Fundraising and Capital purchases
   ([#63](https://github.com/cyc-seattle/sail-team/issues/63)). Their words are platform's planning glossary
   (`docs/glossary.md`, cyc-seattle/platform#478), and the style guide's Words.
   `src/components/teams/` holds Teams: the Teams List, and a race team's Team Page, with its Overview and its Roster
@@ -106,7 +106,7 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   a Plan Admin sets or clears the date it's active from in its Active column. Its ⋯ menu freezes a draft (`status`) for
   good and archives it (`archived_at`), for a Plan Admin, and deletes a draft, for a Plan Writer. The menus follow `/permissions/me`: `canAdminPlans` in `access.ts`. `/plans/financial/<set>` is its Overview, and
   `/plans/financial/<set>/<report>` its other reports: `calendar`, `rates` (Assumptions), a Program Plan's
-  program area id, the same in every Financial Plan, or `non-program`, Other revenue's. The Overview's
+  program area id, the same in every Financial Plan, or `non-program`, Operations'. The Overview's
   Notes, closed at first, show the Financial Plan's note, then the Operations Plan's notes. Storage, on Assumptions, lists the lines on the Storage account, 7351 under 7350 Occupancy/Rent:
   what each program area pays, then what every product pays as indirect costs. A program area's report groups offerings by term: one of the
   Operations Plan's `plan_terms`, which an offering names by `term_id` (cyc-seattle/platform#457). A term's name

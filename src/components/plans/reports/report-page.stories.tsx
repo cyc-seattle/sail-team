@@ -33,7 +33,7 @@ import {
   doublehandedSchedule,
   summerSchedule,
 } from "./fixtures";
-import { OtherRevenueReport } from "./other-revenue-report";
+import { OperationsReport } from "./operations-report";
 import { OverviewReport } from "./overview-report";
 import { ProgramAreaReport } from "./program-area-report";
 import { RatesReport } from "./rates-report";
@@ -145,7 +145,7 @@ export const OtherRevenue: Story = {
     current: "non-program",
     warnings: everyWarning,
     children: (
-      <OtherRevenueReport
+      <OperationsReport
         products={products}
         indirect={indirectCosts}
         fundraising={fundraising}
