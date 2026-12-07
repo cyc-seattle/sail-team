@@ -282,6 +282,7 @@ const laborLine = (
 /** The Operations Plan: the year's rates, the indirect costs, boat storage, fundraising, and a powerboat. */
 function operations(plan: string): Copy {
   const c = new Copy(plan);
+  c.add("plan_rates", "rates", { lodging_per_night_cents: 15_000, mileage_rate_cents: 70 });
   const tax = (name: string, sort: number, fields: Row) =>
     c.add("plan_payroll_taxes", name, { name, wage_share: null, hourly_cents: null, sort, ...fields });
   tax("Social Security", 1, { wage_share: 0.062 });
@@ -801,6 +802,7 @@ const rowTables = [
   "plan_activity_costs",
   "plan_labor_lines",
   "plan_budget_lines",
+  "plan_rates",
   "plan_payroll_taxes",
   "plan_revenue_charges",
   "plan_staff_levels",

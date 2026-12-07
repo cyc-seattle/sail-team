@@ -156,6 +156,7 @@ describe("reading a Financial Plan's inputs from Directus", () => {
 
   it("reads the Operations Plan's rates, with each bonus on the position it pays, and each boat class's rates", async () => {
     const { operations, products } = await inputs(ids.budget);
+    expect(operations?.rates).toEqual({ lodging_per_night_cents: 15_000, mileage_rate_cents: 70 });
     expect(operations?.payrollTaxes.map((t) => [t.name, t.wage_share ?? t.hourly_cents])).toEqual([
       ["Social Security", 0.062],
       ["Medicare", 0.0145],

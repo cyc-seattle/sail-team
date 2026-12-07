@@ -17,6 +17,8 @@ export interface Keyed {
 
 /** The rates the Operations Plan sets for the year, which every plan's numbers come from. */
 export interface OperationsAssumptions {
+  /** The year's standard prices for a trip's costs, which planners price them by. The P&L doesn't read them. */
+  rates: { lodging_per_night_cents: number | null; mileage_rate_cents: number | null } | null;
   /** Each payroll tax, in the plan's order: a share of wages, or an amount for each hour worked, such as L&I. */
   payrollTaxes: (Pick<PlanPayrollTax, "name" | "wage_share" | "hourly_cents"> & Keyed)[];
   /** Each staff level's rate, by role, then grade. A volunteer's is 0. */
