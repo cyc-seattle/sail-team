@@ -20,6 +20,9 @@ import {
   withResults,
   byTermAndProgram,
   chargedToArea,
+  explainedBy,
+  pnlRows,
+  areaTotal,
 } from "../src/model/reports.ts";
 
 const row = (name: string, revenue: number, offerings = 1): OverviewRow => ({
@@ -362,6 +365,96 @@ describe("withResults", () => {
       { key: "w2", allocated_capacity: null, breakeven: null, revenue_cents: 0, expense_cents: 0 },
     ]);
   });
+
+  it("gives each offering its row's explanations as stored, and none in results from before platform explained them", () => {
+    const pnl = [
+      {
+        level: "offering" as const,
+        subject_id: "w1",
+        allocated_capacity: null,
+        breakeven_enrollment: 9,
+        revenue_cents: 504_000,
+        expense_cents: 300_000,
+        revenue_explanation: "$5,040.00 = $420.00 fee × 12 target enrollment",
+        expense_explanation:
+          "$3,000.00 = $2,500.00 direct costs + $500.00 indirect costs\n$500.00 = 20% × $2,500.00 MTDC",
+        breakeven_explanation: "9 enrollment: $3,780.00 in fees covers $3,000.00 in costs",
+      },
+      {
+        level: "offering" as const,
+        subject_id: "w2",
+        allocated_capacity: null,
+        breakeven_enrollment: null,
+        revenue_cents: 0,
+        expense_cents: 0,
+      },
+    ];
+    expect(withResults([offering("w1"), offering("w2")], pnl)).toMatchObject([
+      {
+        revenue_explanation: "$5,040.00 = $420.00 fee × 12 target enrollment",
+        expense_explanation:
+          "$3,000.00 = $2,500.00 direct costs + $500.00 indirect costs\n$500.00 = 20% × $2,500.00 MTDC",
+        breakeven_explanation: "9 enrollment: $3,780.00 in fees covers $3,000.00 in costs",
+      },
+      { revenue_explanation: null, expense_explanation: null, breakeven_explanation: null },
+    ]);
+  });
+});
+
+describe("explainedBy", () => {
+  const row = {
+    revenue_cents: 1_000,
+    expense_cents: 800,
+    revenue_explanation: "$10.00 = $5.00 Week 1 + $5.00 Week 2",
+    expense_explanation: "$8.00 = $6.00 direct costs + $2.00 indirect costs",
+  };
+
+  it("keeps a row's explanation beside its own amount", () => {
+    expect(explainedBy({ revenue_cents: 1_000, expense_cents: 800 }, row)).toEqual(row);
+  });
+
+  it("leaves out an explanation whose amount isn't the figure shown", () => {
+    expect(explainedBy({ revenue_cents: 1_000, expense_cents: 700 }, row)).toEqual({
+      revenue_cents: 1_000,
+      expense_cents: 700,
+      revenue_explanation: row.revenue_explanation,
+      expense_explanation: null,
+    });
+    expect(explainedBy({ revenue_cents: 1_000, expense_cents: 800 }, undefined)).toMatchObject({
+      revenue_explanation: null,
+      expense_explanation: null,
+    });
+  });
+});
+
+describe("pnlRows", () => {
+  it("finds each program's and program area's row, and an area's total with its explanations", () => {
+    const pnl = [
+      { level: "offering" as const, subject_id: "w1", revenue_cents: 1, expense_cents: 1 },
+      {
+        level: "product" as const,
+        subject_id: "guppies",
+        revenue_cents: 2,
+        expense_cents: 2,
+        revenue_explanation: "p",
+      },
+      {
+        level: "program_area" as const,
+        subject_id: "summer",
+        revenue_cents: 3,
+        expense_cents: 3,
+        revenue_explanation: "a",
+      },
+    ];
+    const rows = pnlRows(pnl);
+    expect([...rows.keys()]).toEqual(["product:guppies", "program_area:summer"]);
+    expect(areaTotal(pnl, "summer")).toEqual({
+      revenue_cents: 3,
+      expense_cents: 3,
+      revenue_explanation: "a",
+      expense_explanation: null,
+    });
+  });
 });
 
 describe("productsOf", () => {
@@ -437,6 +530,70 @@ describe("lineAmounts", () => {
       { name: "Coaching", explanation: "salary", cents: 400 },
       { name: "Coach wages", explanation: "hours × rate", cents: 250 },
     ]);
+  });
+});
+
+describe("lineAmounts on offerings", () => {
+  const names = new Map([
+    ["g1", { program: "Guppies Sailing", name: "Week 1" }],
+    ["g2", { program: "Guppies Sailing", name: "Week 2" }],
+    ["y1", { program: "Youth Beginner", name: "Week 1" }],
+  ]);
+  const line = (key: string, name: string, explanation: string, center: string, cents: number) => ({
+    key,
+    name,
+    account_number: "5010",
+    account_name: "Coach wages",
+    cost_center_id: center,
+    cost_center_type: "offering" as const,
+    amount_cents: cents,
+    revenue: false,
+    capital: false,
+    function: null,
+    explanation,
+  });
+
+  it("opens a line on offerings to each program's part, then each offering's, even when two say the same", () => {
+    const [wages] = lineAmounts(
+      [
+        line("coach_wages:g2", "Coach wages", "$280.00 = 14 Instructor hours × $20.00", "g2", 28_000),
+        line("coach_wages:g1", "Coach wages", "$280.00 = 14 Instructor hours × $20.00", "g1", 28_000),
+        line("coach_wages:y1", "Coach wages", "$500.00 = 25 Instructor hours × $20.00", "y1", 50_000),
+      ],
+      names,
+    );
+    expect(wages).toEqual({
+      name: "Coach wages",
+      explanation: null,
+      cents: 106_000,
+      programs: [
+        {
+          name: "Guppies Sailing",
+          cents: 56_000,
+          offerings: [
+            { key: "g1 0", name: "Week 1", explanation: "$280.00 = 14 Instructor hours × $20.00", cents: 28_000 },
+            { key: "g2 1", name: "Week 2", explanation: "$280.00 = 14 Instructor hours × $20.00", cents: 28_000 },
+          ],
+        },
+        {
+          name: "Youth Beginner",
+          cents: 50_000,
+          offerings: [
+            { key: "y1 0", name: "Week 1", explanation: "$500.00 = 25 Instructor hours × $20.00", cents: 50_000 },
+          ],
+        },
+      ],
+    });
+  });
+
+  it("keeps a program cost one line, its shares adding up to the whole cost its explanation states", () => {
+    const whole = "$1,560.00 = 60 hours × $26.00 Senior Instructor";
+    expect(
+      lineAmounts(
+        [line("labor:prep", "Camp prep", whole, "g1", 78_000), line("labor:prep", "Camp prep", whole, "g2", 78_000)],
+        names,
+      ),
+    ).toEqual([{ name: "Camp prep", explanation: whole, cents: 156_000 }]);
   });
 });
 

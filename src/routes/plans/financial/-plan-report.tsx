@@ -26,13 +26,15 @@ import { planInputsQuery, type PlanInputs } from "@/directus/plan-inputs";
 import { useSession } from "@/directus/use-session";
 import { useFinancialPlan } from "@/hooks/use-financial-plan";
 import { usePlanEdits } from "@/hooks/use-plan-edits";
-import { fromOlderEngine } from "@/model/financial-plans";
+import { fromOlderEngine, platformRelease } from "@/model/financial-plans";
 import {
   capitalList,
   fundraisingOf,
   indirectCostsOf,
   overviewRows,
+  offeringNamesOf,
   planWarnings,
+  pnlRows,
   productsOf,
   reportKey,
   reportName,
@@ -86,6 +88,7 @@ function Found({ data, stuck, report }: { data: FinancialPlan; stuck: boolean; r
       reports={reports}
       current={report}
       actions={<Actions plan={data} />}
+      release={data.set.status === "frozen" ? platformRelease(data.results?.platform_version ?? null) : null}
       warnings={data.results ? planWarnings(data.results.warnings, data.plans) : []}
     >
       <Older plan={data} />
@@ -162,6 +165,7 @@ function Report({ plan, inputs, report }: { plan: FinancialPlan; inputs: PlanInp
           Object.entries(inputs.offerings).map(([key, own]) => [key, withResults(own, results.pnl)]),
         )}
         warnings={warnings}
+        explained={pnlRows(results.pnl)}
         year={yearOf(results.lines)}
       />
     );
@@ -213,9 +217,13 @@ function Report({ plan, inputs, report }: { plan: FinancialPlan; inputs: PlanInp
   return (
     <AreaReport
       area={reportName(area)}
+      explained={pnlRows(results.pnl)}
       notes={area.notes ?? null}
       warnings={warnings}
-      statement={statementOf(results.lines.filter((l) => l.plan === area.id))}
+      statement={statementOf(
+        results.lines.filter((l) => l.plan === area.id),
+        offeringNamesOf(offerings),
+      )}
       total={areaTotal(results.pnl, area.program_area_id)}
       programs={inputs.programs[report] ?? []}
       offerings={offerings}

@@ -8,6 +8,7 @@ import {
   changeInNetAssetsOf,
   defaultSort,
   enrollment,
+  explainedBy,
   grossMarginOf,
   feeOf,
   fees,
@@ -19,6 +20,7 @@ import {
   sortRows,
   totalOf,
   type EnrollmentRow,
+  type Explained,
   type Fee,
   type InAndOut,
   type OverviewRow,
@@ -30,6 +32,7 @@ import {
 } from "@/model/reports";
 import { distinct } from "@/model/warnings";
 import { cn } from "@/lib/utils";
+import { Figure } from "../figure";
 import { Money } from "../money";
 import { WarningCount } from "../warning-mark";
 import { CollapsibleSection } from "./collapsible-section";
@@ -146,11 +149,20 @@ function FeeRow({ fee, className }: { fee: Fee; className?: string }) {
   );
 }
 
-function InOut({ money }: { money: InAndOut }) {
+/** Revenue, expenses and net, revenue and expenses opening to how they're calculated, where platform says. */
+function InOut({ money, label }: { money: InAndOut; label: string }) {
   return (
     <>
-      <Amount cents={money.revenue_cents} />
-      <Amount cents={money.expense_cents} />
+      <TableCell className="text-right">
+        <Figure how={money.revenue_explanation} label={`${label} revenue`}>
+          <Money cents={money.revenue_cents} whole />
+        </Figure>
+      </TableCell>
+      <TableCell className="text-right">
+        <Figure how={money.expense_explanation} label={`${label} expenses`}>
+          <Money cents={money.expense_cents} whole />
+        </Figure>
+      </TableCell>
       <Amount cents={money.revenue_cents - money.expense_cents} />
     </>
   );
@@ -166,7 +178,17 @@ const areaMoney = (row: OverviewRow): InAndOut => ({
  * Each program area's revenue and expenses, with its programs' under it, as a program area's report has them, and
  * what's charged to the area itself rather than to its programs.
  */
-function Budget({ setId, areas, total }: { setId: string; areas: AreaOfferings[]; total: InAndOut }) {
+function Budget({
+  setId,
+  areas,
+  total,
+  explained,
+}: {
+  setId: string;
+  areas: AreaOfferings[];
+  total: InAndOut;
+  explained: Map<string, Explained>;
+}) {
   return (
     <Table aria-label="Budget">
       <TableHeader>
@@ -179,8 +201,9 @@ function Budget({ setId, areas, total }: { setId: string; areas: AreaOfferings[]
       </TableHeader>
       <TableBody>
         {areas.map(({ row, offerings: own }) => {
-          const area = areaMoney(row);
+          const area = explainedBy(areaMoney(row), explained.get(`program_area:${row.report}`));
           const programs = moneyOf(own);
+          const programId = (name: string) => own.find((o) => o.program === name)?.product_id;
           const charged = {
             revenue_cents: area.revenue_cents - programs.revenue_cents,
             expense_cents: area.expense_cents - programs.expense_cents,
@@ -191,18 +214,18 @@ function Budget({ setId, areas, total }: { setId: string; areas: AreaOfferings[]
                 <TableCell className={cn(pinned, "pt-4")}>
                   <AreaLink setId={setId} row={row} />
                 </TableCell>
-                <InOut money={area} />
+                <InOut money={area} label={row.name} />
               </TableRow>
               {budget(own).map((p) => (
                 <TableRow key={p.name}>
                   <TableCell className={cn(pinned, "pl-6")}>{p.name}</TableCell>
-                  <InOut money={p} />
+                  <InOut money={explainedBy(p, explained.get(`product:${programId(p.name)}`))} label={p.name} />
                 </TableRow>
               ))}
               {(charged.revenue_cents !== 0 || charged.expense_cents !== 0) && (
                 <TableRow>
                   <TableCell className={cn(pinned, "pl-6")}>Charged to the program area</TableCell>
-                  <InOut money={charged} />
+                  <InOut money={charged} label="Charged to the program area" />
                 </TableRow>
               )}
             </Fragment>
@@ -212,7 +235,7 @@ function Budget({ setId, areas, total }: { setId: string; areas: AreaOfferings[]
       <TableFooter className="bg-transparent">
         <TableRow>
           <TableCell className={pinned}>All program areas</TableCell>
-          <InOut money={total} />
+          <InOut money={total} label="All program areas" />
         </TableRow>
       </TableFooter>
     </Table>
@@ -237,6 +260,8 @@ export interface OverviewReportProps {
   warnings: PlanWarning[];
   /** The year's revenue by source and expenses by function, from every line. */
   year: YearTotals;
+  /** Each program area's and program's P&L row, whose explanations their figures open to. */
+  explained?: Map<string, Explained>;
 }
 
 const percent = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 0 });
@@ -442,7 +467,16 @@ function Notes({ note, notes }: { note: string | null; notes: string[] | null })
  * by source, expenses by function and cash, then each program's enrollment and fees, in the order a program area's
  * report shows them. Budget, enrollment and fees list program areas A to Z.
  */
-export function OverviewReport({ setId, note, notes, rows, offerings, warnings, year }: OverviewReportProps) {
+export function OverviewReport({
+  setId,
+  note,
+  notes,
+  rows,
+  offerings,
+  warnings,
+  year,
+  explained = new Map(),
+}: OverviewReportProps) {
   const [sort, setSort] = useState<Sort>(defaultSort);
   const nonProgram = rows.find((r) => r.report === "non-program");
   const areaRows = rows.filter((r) => r.report !== "non-program");
@@ -522,7 +556,7 @@ export function OverviewReport({ setId, note, notes, rows, offerings, warnings, 
       </ReportSection>
 
       <ReportSection id="budget" title="Budget">
-        <Budget setId={setId} areas={everyArea} total={areaMoney(total)} />
+        <Budget setId={setId} areas={everyArea} total={areaMoney(total)} explained={explained} />
       </ReportSection>
 
       {nonProgram && <OtherRevenue setId={setId} row={nonProgram} />}

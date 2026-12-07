@@ -107,7 +107,7 @@ export const Note: Story = {
 export const FrozenPlansDetails: Story = {
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByRole("button", { name: "About Board review" }));
-    await waitFor(async () => expect(await screen.findByText("Calculated with 1.36.0")).toBeVisible());
+    await waitFor(async () => expect(await screen.findByText("Calculated by release 1.36.0")).toBeVisible());
     await expect(screen.getByText(/Frozen .* by Sam Halyard/)).toBeVisible();
   },
 };
@@ -116,7 +116,7 @@ export const FrozenPlansDetails: Story = {
 export const DraftPlansDetails: Story = {
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByRole("button", { name: "About Fall re-plan" }));
-    await waitFor(async () => expect(await screen.findByText("Calculated with 1.39.0")).toBeVisible());
+    await waitFor(async () => expect(await screen.findByText("Calculated by release 1.39.0")).toBeVisible());
   },
 };
 

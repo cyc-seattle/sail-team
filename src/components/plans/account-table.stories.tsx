@@ -70,8 +70,8 @@ export const Lines: Story = {
             name: "Coach wages",
             values: amount(7_400_000),
             lines: [
-              { key: "a", name: "Coach wages, 21 offerings", detail: "Staff × paid hours", values: amount(7_000_000) },
-              { key: "b", name: "Trip wages", detail: null, values: amount(400_000) },
+              { key: "a", name: "Coach wages, 21 offerings", values: amount(7_000_000) },
+              { key: "b", name: "Trip wages", values: amount(400_000) },
             ],
           },
           {
@@ -88,7 +88,7 @@ export const Lines: Story = {
     const wages = canvas.getByRole("button", { name: "Coach wages" });
     await userEvent.click(wages);
     await expect(wages).toHaveAttribute("aria-expanded", "true");
-    await expect(canvas.getByText("Staff × paid hours")).toBeVisible();
+    await expect(canvas.getByRole("row", { name: /Coach wages, 21 offerings/ })).toBeVisible();
     await expect(canvas.queryByRole("button", { name: "Event costs" })).toBeNull();
   },
 };

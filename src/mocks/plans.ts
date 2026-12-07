@@ -910,6 +910,9 @@ function results(setRow: Row, calculatedAt: string, platformVersion: string | nu
       sailor_days: p.sailor_days,
       allocated_capacity: p.allocated_capacity,
       breakeven_enrollment: p.breakeven_enrollment,
+      revenue_explanation: p.revenue_explanation,
+      expense_explanation: p.expense_explanation,
+      breakeven_explanation: p.breakeven_explanation,
       ...resultTerm(p.term_id),
     })),
     plan_result_bonuses: out.bonuses.map((b) => ({
@@ -920,6 +923,7 @@ function results(setRow: Row, calculatedAt: string, platformVersion: string | nu
       bonus_rate: b.bonus_rate,
       net_cents: b.net_cents,
       bonus_cents: b.bonus_cents,
+      bonus_explanation: b.bonus_explanation,
       ...resultTerm(b.term_id),
     })),
     plan_result_capital: out.capital.map((item) => ({

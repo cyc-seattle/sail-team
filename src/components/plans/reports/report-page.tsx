@@ -21,6 +21,8 @@ export interface ReportPageProps {
   current: string;
   /** The plan's buttons, on the right. */
   actions?: ReactNode;
+  /** The release that calculated a frozen plan's results, such as "22.2.0", before its buttons. */
+  release?: string | null;
   /** Every warning the engine left on it, counted beside its name. */
   warnings?: PlanWarning[];
   children: ReactNode;
@@ -35,6 +37,7 @@ export function ReportPage({
   reports,
   current,
   actions,
+  release = null,
   warnings = [],
   children,
 }: ReportPageProps) {
@@ -49,7 +52,16 @@ export function ReportPage({
           </span>
         }
         back={{ to: "/plans", label: "Planning" }}
-        actions={actions}
+        actions={
+          release || actions ? (
+            <>
+              {release && (
+                <span className="self-center text-sm text-muted-foreground">Calculated by release {release}</span>
+              )}
+              {actions}
+            </>
+          ) : undefined
+        }
       />
       <ReportNav setId={setId} reports={reports} current={current} />
       <div className={reportSections}>{children}</div>

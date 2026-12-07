@@ -1,5 +1,6 @@
 // Made-up numbers for the Planning report wireframes. Never real figures.
 import type { Bonus, FixedCost, OperationsAssumptions, StaffTime } from "@/model/assumptions";
+import { formatCents } from "@/model/money";
 import type { ScheduleBlock, ScheduledActivity } from "@/model/schedule";
 import type { BonusResult, ListedPlan } from "@/model/financial-plans";
 import type {
@@ -79,8 +80,8 @@ export const summerStatement = {
   ],
   direct: [
     account("5010", "Coach wages", 7_400_000, [
-      line("Coach wages", "Staff × paid hours × each one's hourly rate", 6_980_000),
-      line("Program Director: coaching", "Program Director: 120 hours at the salary's hourly equivalent", 420_000),
+      line("Coach wages", "$69,800.00 = 2,792 Instructor hours × $25.00", 6_980_000),
+      line("Program Director: coaching", "$4,200.00 = $70,000.00 salary × 124.8 hours ÷ 2,080 paid hours", 420_000),
     ]),
     account("5020", "Payroll tax", 740_000),
     account("5030", "Workers' comp", 310_000),
@@ -353,7 +354,30 @@ export const doublehandedPrograms: ProgramSettings[] = [
 export const doublehandedStatement = {
   revenue: [account("4130", "Doublehanded tuition", 9_500_000), account("4900", "Scholarships", -200_000)],
   direct: [
-    account("5010", "Coach wages", 3_600_000),
+    account("5010", "Coach wages", 3_600_000, [
+      {
+        name: "Coach wages",
+        explanation: null,
+        cents: 3_600_000,
+        programs: [
+          ["J-Pod", 280, 240],
+          ["K-Pod", 272, 248],
+          ["L-Pod", 208, 192],
+        ].map(([program, spring, fall]) => ({
+          name: program as string,
+          cents: ((spring as number) + (fall as number)) * 2_500,
+          offerings: [
+            ["Spring", spring as number],
+            ["Fall", fall as number],
+          ].map(([session, hours]) => ({
+            key: `${program} ${session}`,
+            name: session as string,
+            explanation: `${formatCents((hours as number) * 2_500)} = ${hours} Senior Instructor hours × $25.00`,
+            cents: (hours as number) * 2_500,
+          })),
+        })),
+      },
+    ]),
     account("5020", "Payroll tax", 360_000),
     account("5110", "Powerboat fuel", 410_000),
     account("5130", "Boat upkeep", 520_000),
@@ -361,7 +385,18 @@ export const doublehandedStatement = {
     account("5510", "Regatta travel", 930_000),
   ],
   indirect: [
-    account(null, "Management and general", 1_700_000),
+    account(null, "Management and general", 1_700_000, [
+      line(
+        "Executive Director's salary",
+        "$11,000.00 = $24,000.00 indirect costs × $82,500.00 Executive Director's salary ÷ $180,000.00 indirect costs",
+        1_100_000,
+      ),
+      line(
+        "Insurance",
+        "$6,000.00 = $24,000.00 indirect costs × $45,000.00 Insurance ÷ $180,000.00 indirect costs",
+        600_000,
+      ),
+    ]),
     account(null, "Program admin", 500_000),
     account(null, "Space", 200_000),
   ],
@@ -396,9 +431,38 @@ function fit(offerings: ReportOffering[], total: InAndOut, charged: number): voi
   offerings.forEach((o, i) => Object.assign(o, { revenue_cents: revenue[i], expense_cents: expenses[i] }));
 }
 
+/**
+ * How platform would explain offerings' figures, the way it stores them: the result first, one step a line. Indirect
+ * costs are a fifth of expenses.
+ */
+function explain(offerings: ReportOffering[]): void {
+  for (const o of offerings) {
+    const expense = o.expense_cents ?? 0;
+    const indirect = Math.round(expense / 5);
+    const direct = expense - indirect;
+    const mtdc = Math.round(indirect / 0.25);
+    Object.assign(o, {
+      revenue_explanation: `${formatCents(o.revenue_cents ?? 0)} = ${formatCents(o.fee_cents)} fee × ${o.estimated} target enrollment`,
+      expense_explanation: [
+        `${formatCents(expense)} = ${formatCents(direct)} direct costs + ${formatCents(indirect)} indirect costs`,
+        `${formatCents(indirect)} = 25% indirect cost rate × ${formatCents(mtdc)} MTDC`,
+        `${formatCents(mtdc)} MTDC = ${formatCents(direct)} direct costs − ${formatCents(direct - mtdc)} excluded direct costs`,
+      ].join("\n"),
+      breakeven_explanation:
+        o.breakeven == null
+          ? null
+          : [
+              `${o.breakeven} enrollment: ${formatCents(o.fee_cents * o.breakeven)} in fees covers ${formatCents(o.fee_cents * o.breakeven - 41_250)} in costs`,
+              `${o.breakeven - 1} enrollment: ${formatCents(o.fee_cents * (o.breakeven - 1))} in fees is ${formatCents(103_750)} short of ${formatCents(o.fee_cents * (o.breakeven - 1) + 103_750)}`,
+            ].join("\n"),
+    });
+  }
+}
+
 /** Doublehanded's total, with $7,000 of coaching charged to the program area itself. */
 export const doublehandedTotal = totalOf(doublehandedStatement);
 fit(doublehandedOfferings, doublehandedTotal, 700_000);
+explain(doublehandedOfferings);
 
 /** Summer's total, with $9,000 of its director's time charged to the program area itself. */
 export const summerTotal = totalOf(summerStatement);
@@ -523,6 +587,11 @@ export const bonusAmounts: BonusResult[] = [
     term_starts_on: null,
     net_cents: 1_800_000,
     bonus_cents: 180_000,
+    bonus_explanation: [
+      "$1,800.00 = 10% × $18,000.00 bonus base",
+      "$18,000.00 bonus base = $52,000.00 revenue − $27,500.00 direct costs − $6,500.00 indirect costs",
+      "$6,500.00 indirect costs = 25% indirect cost rate × ($24,000.00 MTDC + $2,000.00 bonus and its payroll tax)",
+    ].join("\n"),
   },
   {
     bonus_owner_id: "pd-bonus",

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent } from "storybook/test";
+import { expect, screen, userEvent } from "storybook/test";
 import { doublehandedStatement, fundraising, summerStatement } from "./fixtures";
 import { StatementTable } from "./statement-table";
 
@@ -34,7 +34,11 @@ export const LinesOfAnAccount: Story = {
     await userEvent.click(wages);
     await expect(wages).toHaveAttribute("aria-expanded", "true");
     await expect(canvas.getAllByText("Coach wages")[1]!).toBeVisible();
-    await expect(canvas.getByText("Staff × paid hours × each one's hourly rate")).toBeVisible();
+    // Its amount opens to how it's calculated.
+    await userEvent.click(canvas.getByRole("button", { name: /^\$69,800/ }));
+    await expect(await screen.findByRole("dialog", { name: "How Coach wages is calculated" })).toHaveTextContent(
+      "$69,800.00 = 2,792 Instructor hours × $25.00",
+    );
   },
 };
 
