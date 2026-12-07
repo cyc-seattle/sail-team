@@ -5,7 +5,6 @@ import type {
   PlanLaborLine,
   PlanOffering,
   PlanPayrollTax,
-  PlanRates,
   PlanRevenueCharge,
   PlanSalariedPosition,
   PlanStaffLevel,
@@ -18,7 +17,6 @@ export interface Keyed {
 
 /** The rates the Operations Plan sets for the year, which every plan's numbers come from. */
 export interface OperationsAssumptions {
-  rates: Pick<PlanRates, "lodging_per_night_cents" | "mileage_rate_cents"> | null;
   /** Each payroll tax, in the plan's order: a share of wages, or an amount for each hour worked, such as L&I. */
   payrollTaxes: (Pick<PlanPayrollTax, "name" | "wage_share" | "hourly_cents"> & Keyed)[];
   /** Each staff level's rate, by role, then grade. A volunteer's is 0. */

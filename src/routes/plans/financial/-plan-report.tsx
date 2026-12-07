@@ -223,7 +223,6 @@ function Report({ plan, inputs, report }: { plan: FinancialPlan; inputs: PlanInp
       schedule={inputs.schedule[report] ?? []}
       closedDays={inputs.operations?.closedDays ?? []}
 
-      trips={inputs.trips[report] ?? []}
       fixedCosts={inputs.fixedCosts[report] ?? []}
       staffTime={inputs.staffTime[report] ?? []}
       year={set.fiscal_year}

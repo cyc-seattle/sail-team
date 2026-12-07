@@ -282,10 +282,6 @@ const laborLine = (
 /** The Operations Plan: the year's rates, the indirect costs, boat storage, fundraising, and a powerboat. */
 function operations(plan: string): Copy {
   const c = new Copy(plan);
-  c.add("plan_rates", "rates", {
-    lodging_per_night_cents: 15_000,
-    mileage_rate_cents: 70,
-  });
   const tax = (name: string, sort: number, fields: Row) =>
     c.add("plan_payroll_taxes", name, { name, wage_share: null, hourly_cents: null, sort, ...fields });
   tax("Social Security", 1, { wage_share: 0.062 });
@@ -475,7 +471,6 @@ const activity = (
 ) =>
   c.add("plan_activities", name, {
     offering_id: offeringId,
-    trip_id: null,
     date: on,
     start_time: start,
     end_time: end,
@@ -701,20 +696,18 @@ function doublehanded(plan: string, operations: string): Copy {
       },
       session,
     );
-    if (session === "Fall") {
-      c.add("plan_trips", "Fall regatta", {
-        offering_id: o,
-        name: "Fall regatta",
-        nights: 2,
-        airfare_cents: null,
-        miles: 240,
-      });
-    }
     for (let week = 0; week < weeks; week++) {
       const on = date(first, 7 * week);
       const last = session === "Fall" && week === weeks - 1;
       const b = last ? null : c.add("plan_activity_blocks", `J-Pod ${on}`, { date: on, name: `J-Pod ${on}` });
       const practice = activity(c, `J-Pod ${on}`, o, on, "16:00:00", "19:00:00", b);
+      if (last) {
+        c.add("plan_activity_costs", `J-Pod ${on} entry`, {
+          activity_id: practice,
+          name: "Regatta entry",
+          amount_cents: 17_000,
+        });
+      }
       if (!last) {
         given(
           c,
@@ -801,14 +794,13 @@ const rowTables = [
   "plan_programs",
   "plan_offerings",
   "plan_sessions",
-  "plan_trips",
   "plan_activities",
   "plan_activity_blocks",
   "plan_activity_staff",
   "plan_activity_boats",
+  "plan_activity_costs",
   "plan_labor_lines",
   "plan_budget_lines",
-  "plan_rates",
   "plan_payroll_taxes",
   "plan_revenue_charges",
   "plan_staff_levels",

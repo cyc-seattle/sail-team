@@ -815,16 +815,6 @@ export function withResults(
   });
 }
 
-/** A regatta trip, with what each coach's travel costs. */
-export interface Trip {
-  key: string;
-  offering_id: string;
-  name: string;
-  nights: number | null;
-  airfare_cents: number | null;
-  miles: number | null;
-}
-
 /** Whether a line is storage: booked to the Storage account, under 7350 Occupancy/Rent (cyc-seattle/platform#251). */
 export const isStorage = (line: Pick<PlanLine, "account_number" | "account_name">) =>
   line.account_number === "7351" || line.account_name === "Storage";

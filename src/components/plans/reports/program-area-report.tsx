@@ -6,13 +6,11 @@ import {
   byTermAndProgram,
   chargedToArea,
   moneyOf,
-  numberedOfferings,
   type InAndOut,
   type AccountAmount,
   type PlanWarning,
   type ProgramSettings,
   type ReportOffering,
-  type Trip,
 } from "@/model/reports";
 import { about, placeOf } from "@/model/warnings";
 import { cn } from "@/lib/utils";
@@ -422,7 +420,6 @@ export interface ProgramAreaReportProps {
   /** The calendar's day. Kept by the report when not given. */
   day?: string | null;
   onDayChange?: (day: string) => void;
-  trips: Trip[];
   /** The Program Plan's own fixed costs and staff time outside its programs. */
   fixedCosts: FixedCost[];
   staffTime: StaffTime[];
@@ -447,13 +444,11 @@ export function ProgramAreaReport({
   closedDays,
   day,
   onDayChange,
-  trips,
   fixedCosts,
   staffTime,
   year,
 }: ProgramAreaReportProps) {
   const [ownDay, setOwnDay] = useState<string | null>(null);
-  const numbered = new Map(numberedOfferings(offerings).flatMap((g) => g.offerings.map((o) => [o.key, o])));
   const charged = chargedToArea(offerings, total);
   const own = warnings.filter((w) => w.area === areaKey);
   return (
@@ -564,40 +559,6 @@ export function ProgramAreaReport({
           )}
         />
       </ReportSection>
-
-      {trips.length > 0 && (
-        <CollapsibleSection title="Trips">
-          <Table aria-label="Trips">
-            <TableHeader>
-              <TableRow>
-                <TableHead className={pinned}>Trip</TableHead>
-                <TableHead>Program</TableHead>
-                <TableHead>Offering</TableHead>
-                <TableHead className="text-right">Nights</TableHead>
-                <TableHead className="text-right">Airfare per coach</TableHead>
-                <TableHead className="text-right">Miles</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {trips.map((t) => (
-                <TableRow key={t.key}>
-                  <TableCell className={pinned}>
-                    <span className="inline-flex items-center gap-1">
-                      {t.name}
-                      <WarningMark warnings={about(warnings, t.key)} />
-                    </span>
-                  </TableCell>
-                  <TableCell>{numbered.get(t.offering_id)?.program ?? none}</TableCell>
-                  <TableCell>{numbered.get(t.offering_id)?.own ?? none}</TableCell>
-                  <Num>{t.nights === null ? none : count(t.nights)}</Num>
-                  <Amount cents={t.airfare_cents} whole />
-                  <Num>{t.miles === null ? none : count(t.miles)}</Num>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CollapsibleSection>
-      )}
     </>
   );
 }
