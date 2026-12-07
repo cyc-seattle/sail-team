@@ -150,6 +150,7 @@ const camp = (program: string, n: number, fee: number, estimated: number, max: n
   key: `${program}-${n}`,
   program,
   program_id: `product-${program.toLowerCase().replace(" ", "-")}`,
+  program_sort: ["Guppies", "Opti Camp", "Race Camp"].indexOf(program) + 1,
   ...week(n),
   fee_cents: fee,
   estimated,
@@ -1024,11 +1025,12 @@ export const summerSchedule: ScheduleBlock[] = summerOfferings
         activities: [
           scheduled(`setup-${date}`, null, "08:45:00", "09:00:00", ["4 Instructors"], "setup"),
           scheduled(`shared-${date}`, null, "09:00:00", "16:00:00", ["6 RIBs"]),
+          // Opti Camp before Guppies, as Directus may return them: the calendar puts them in the catalog's order.
+          scheduled(`opti-${date}`, `Opti Camp-${n}`, "09:00:00", "16:00:00", ["2 Instructors", "14 Optis"]),
           scheduled(`guppies-${date}`, guppies.key, "09:00:00", "16:00:00", [
             n === 1 ? "1 Instructor" : "2 Instructors",
             n === 3 ? "11 Sailqubes" : "5 Sailqubes",
           ]),
-          scheduled(`opti-${date}`, `Opti Camp-${n}`, "09:00:00", "16:00:00", ["2 Instructors", "14 Optis"]),
           scheduled(`clean-up-${date}`, null, "16:00:00", "16:30:00", ["4 Instructors"], "clean_up"),
         ],
       };
