@@ -56,29 +56,29 @@ export const Doublehanded: Story = {
   },
 };
 
-/** Max and Capacity say what they mean on hover. */
+/** Capacity and Allocated capacity say what they mean on hover. */
 export const EnrollmentHelp: Story = {
   play: async ({ canvas }) => {
     const table = canvas.getByRole("table", { name: "Enrollment" });
     await expect([...table.querySelectorAll("thead th")].map((h) => h.textContent)).toEqual([
       "Offering",
       "Break even",
-      "Max",
       "Capacity",
+      "Allocated capacity",
       "Target",
       "Sailor-days",
       "Sailor-hours",
     ]);
-    await userEvent.hover(within(table).getByRole("button", { name: "What Capacity means" }));
+    await userEvent.hover(within(table).getByRole("button", { name: "What Allocated capacity means" }));
     const help = await within(document.body).findByText(
-      "The most sailors the coaches and boats given to its blocks can take",
+      "The most participants the boats allocated to its activity blocks can seat",
     );
     // The popover fades in.
     await waitFor(() => expect(help).toBeVisible());
   },
 };
 
-/** The area's assumptions open from the top of the page. */
+/** The program area's assumptions open from the top of the page. */
 export const AssumptionsOpen: Story = {
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByText("Assumptions", { selector: "h2" }));
@@ -144,7 +144,7 @@ export const Budget: Story = {
     ]);
     // Summer's coaches cost more than its sailors pay.
     await expect(rows.find((r) => r[0] === "Summer")?.[3]).toMatch(/^−/);
-    await expect(rows.at(-2)).toEqual(["Charged to the area", "$0", "$7,000", "−$7,000"]);
+    await expect(rows.at(-2)).toEqual(["Charged to the program area", "$0", "$7,000", "−$7,000"]);
     // The same as the statement above it.
     await expect(rows.at(-1)).toEqual(["Total", "$93,000", "$85,000", "$8,000"]);
   },
@@ -183,7 +183,7 @@ export const Editing: Story = {
     const sailors = canvas.getByRole("textbox", { name: "Guppies sailors per coach" });
     await userEvent.clear(sailors);
     await userEvent.type(sailors, "8{Enter}");
-    const sailboats = canvas.getByRole("textbox", { name: "Guppies sailboats per coach boat" });
+    const sailboats = canvas.getByRole("textbox", { name: "Guppies sailboats per powerboat" });
     await userEvent.clear(sailboats);
     await userEvent.type(sailboats, "4{Enter}");
     await expect(canvas.getByRole("region", { name: "Changes" })).toHaveTextContent("2 changes to apply.");
@@ -192,5 +192,27 @@ export const Editing: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Discard" }));
     await expect(sailors).toHaveValue("10");
     await expect(sailboats).toHaveValue("3");
+  },
+};
+
+/** A Plan Admin changes a program's indirect cost rate, the Operations Plan's, where it has one. */
+export const EditingRates: Story = {
+  decorators: [withPlanEditing({ indirectCostRate: true })],
+  args: {
+    ...Summer.args,
+    programs: summerPrograms.map((p) => ({
+      ...p,
+      id: p.name,
+      indirect_cost_rate_id: p.indirect_cost_rate == null ? null : `${p.name} rate`,
+    })),
+  },
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByText("Assumptions", { selector: "h2" }));
+    const rate = canvas.getByRole("textbox", { name: "Guppies indirect cost rate" });
+    await userEvent.clear(rate);
+    await userEvent.type(rate, "20{Enter}");
+    await expect(canvas.getByRole("region", { name: "Changes" })).toHaveTextContent("1 change to apply.");
+    // Race Camp has no rate in the Operations Plan to change.
+    await expect(canvas.queryByRole("textbox", { name: "Race Camp indirect cost rate" })).toBeNull();
   },
 };

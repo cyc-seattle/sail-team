@@ -9,7 +9,7 @@ const meta = {
     label: "Revenue and expenses",
     sections: [
       { title: "Revenue", accounts: doublehandedStatement.revenue },
-      { title: "Direct costs", accounts: doublehandedStatement.direct, leaves: "Gross" },
+      { title: "Direct costs", accounts: doublehandedStatement.direct, leaves: "Gross margin" },
       { title: "Indirect costs", accounts: doublehandedStatement.indirect, leaves: "Net" },
     ],
   },
@@ -20,12 +20,12 @@ type Story = StoryObj<typeof meta>;
 /** Revenue, less direct costs, is the gross; less indirect costs, the net. */
 export const ProgramArea: Story = {};
 
-/** An account opens to the lines it adds up, each with how it was worked out. */
+/** An account opens to the lines it adds up, each with how it was calculated. */
 export const LinesOfAnAccount: Story = {
   args: {
     sections: [
       { title: "Revenue", accounts: summerStatement.revenue },
-      { title: "Direct costs", accounts: summerStatement.direct, leaves: "Gross" },
+      { title: "Direct costs", accounts: summerStatement.direct, leaves: "Gross margin" },
       { title: "Indirect costs", accounts: summerStatement.indirect, leaves: "Net" },
     ],
   },

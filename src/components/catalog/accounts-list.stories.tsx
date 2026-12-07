@@ -15,6 +15,10 @@ export const Chart: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.queryByText("Launch fuel")).not.toBeInTheDocument();
     await expect(canvas.getByRole("table", { name: "Where costs are booked" })).toHaveTextContent("Boat upkeep");
+    // An expense's Form 990 line with its name, and whether it counts in MTDC, which rent doesn't.
+    await expect(canvas.getByRole("row", { name: /Insurance/ })).toHaveTextContent("Part IX, line 23 Insurance");
+    await expect(canvas.getByRole("checkbox", { name: "Clubhouse rent included in MTDC" })).not.toBeChecked();
+    await expect(canvas.getByRole("checkbox", { name: "Insurance included in MTDC" })).toBeChecked();
   },
 };
 

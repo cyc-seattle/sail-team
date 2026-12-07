@@ -4,7 +4,8 @@
  */
 export const decimalFields: Record<string, readonly string[]> = {
   plan_offerings: ["fill_rate", "cogs_rate"],
-  plan_programs: ["sailors_per_coach", "sailboats_per_coach_boat", "indirect_cost_rate"],
+  plan_programs: ["sailors_per_coach", "sailboats_per_powerboat"],
+  plan_indirect_cost_rates: ["indirect_cost_rate"],
   plan_block_resources: ["quantity", "hours"],
   plan_labor_lines: ["hours"],
   plan_payroll_taxes: ["wage_share", "hourly_cents"],

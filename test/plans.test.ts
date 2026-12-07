@@ -6,7 +6,16 @@ import { planInputsQuery, type PlanInputs } from "../src/directus/plan-inputs.ts
 import { handlers } from "../src/mocks/handlers.ts";
 import { ids } from "../src/mocks/plans.ts";
 import type { ListedPlan, PlanLine } from "../src/model/financial-plans.ts";
-import { overviewRows, planWarnings, sharedCostsOf, statementOf, storageOf, totalOf } from "../src/model/reports.ts";
+import {
+  changeInNetAssetsOf,
+  indirectCostsOf,
+  overviewRows,
+  planWarnings,
+  statementOf,
+  storageOf,
+  totalOf,
+  yearOf,
+} from "../src/model/reports.ts";
 
 vi.stubGlobal("window", { location: { hostname: "example.org" } });
 const server = setupServer(...handlers("https://directus.example.org"));
@@ -21,7 +30,7 @@ const inputs = async (id: string) => {
 };
 
 describe("reading Financial Plans from Directus", () => {
-  it("lists every Financial Plan with its totals and warnings, once they're worked out", async () => {
+  it("lists every Financial Plan with its totals and warnings, once they're calculated", async () => {
     const plans = await run<ListedPlan[]>(financialPlansQuery);
     expect(plans.map((p) => [p.name, p.status, p.parent?.name ?? null])).toEqual([
       ["Budget", "frozen", null],
@@ -34,19 +43,19 @@ describe("reading Financial Plans from Directus", () => {
     // A draft can be active from a later date. Which is in force depends on today, which tests of inForce pin.
     expect([budget, two, three].map((p) => p!.in_force?.from ?? null)).toEqual(["2026-07-01", "2027-09-01", null]);
     expect(budget!.net_cents).toBe(budget!.revenue_cents! - budget!.expense_cents!);
-    // Operating only: fundraising and capital stay out.
+    // The change in net assets, without capital purchases.
     const { results } = await plan(ids.budget);
     const t = results!.totals;
-    expect(t.fundraising_revenue_cents).toBeGreaterThan(0);
+    expect(t.capital_purchases_cents).toBeGreaterThan(0);
     expect(budget).toMatchObject({
-      revenue_cents: t.operating_revenue_cents,
-      expense_cents: t.operating_expense_cents,
-      net_cents: t.operating_net_cents,
+      revenue_cents: t.revenue_cents,
+      expense_cents: t.expenses_cents,
+      net_cents: t.change_in_net_assets_cents,
     });
     expect(budget!.warnings).toBeGreaterThan(0);
     expect(two!.note).toBe("A fourth instructor on every **summer morning**.");
     expect([budget!.frozen_by, two!.frozen_by]).toEqual(["Morgan Keel", null]);
-    // Every plan with results shows the release that worked them out, draft or frozen.
+    // Every plan with results shows the release that calculated them, draft or frozen.
     expect([budget!.platform, two!.platform, three!.platform]).toEqual(["1.38.1", "1.38.1", null]);
     expect(three).toMatchObject({ revenue_cents: null, expense_cents: null, net_cents: null, warnings: 0 });
   });
@@ -74,7 +83,12 @@ describe("reading Financial Plans from Directus", () => {
     });
     expect(results?.calculated_at).toBe("2027-03-10T18:00:00Z");
     const summer = results!.lines.filter((l) => l.plan === ids.summerBudget);
-    expect(summer.find((l) => l.revenue)).toMatchObject({ account_number: "4100", account_name: "Summer tuition" });
+    expect(summer.find((l) => l.revenue)).toMatchObject({
+      account_number: "4140",
+      account_name: "Summer tuition",
+      source: "program_service_revenue",
+    });
+    expect(results!.lines.find((l) => l.key.startsWith("pool:"))?.pool?.name).toBe("Management and general");
     expect(plans.map((m) => m.kind).sort()).toEqual(["operations", "program_area", "program_area"]);
   });
 
@@ -112,7 +126,7 @@ describe("reading a Financial Plan's inputs from Directus", () => {
       session: "Week 2",
       fee_cents: 39_500,
       estimated: 9,
-      max: 10,
+      capacity: 10,
       days: 5,
       hours: 15,
     });
@@ -129,7 +143,10 @@ describe("reading a Financial Plan's inputs from Directus", () => {
         name: "Guppies",
         staff_level: "Instructor",
         sailors_per_coach: 10,
-        sailboats_per_coach_boat: 3,
+        sailboats_per_powerboat: 3,
+        // The rate is the Operations Plan's.
+        indirect_cost_rate: 0.15,
+        indirect_cost_rate_id: `${ids.opsBudget}:Guppies rate`,
       }),
     );
     expect(programs[ids.summer]).toContainEqual(
@@ -155,7 +172,7 @@ describe("reading a Financial Plan's inputs from Directus", () => {
         key: `${ids.opsBudget}:Program Director bonus`,
         role_name: "Program Director",
         bonus_rate: 0.05,
-        basis: "after_shared_costs",
+        basis: "after_indirect_costs",
         products: ["Guppies", "J-Pod", "Opti Camp"],
         account: { number: "5030", name: "Salaries" },
         position: "Program Director",
@@ -181,9 +198,10 @@ describe("reading a Financial Plan's inputs from Directus", () => {
       account: { number: "5310", name: "Card fees" },
       in_mtdc: true,
     });
-    expect(operations?.fixedCosts.find((c) => c.name === "Audit")).toMatchObject({
-      account: { number: "6110", name: "Insurance" },
-      charged_to: "G&A",
+    // Whether a cost counts in MTDC is its account's.
+    expect(operations?.fixedCosts.find((c) => c.name === "Clubhouse rent")).toMatchObject({
+      account: { number: "6310", name: "Clubhouse rent" },
+      charged_to: "Management and general",
       in_mtdc: false,
     });
     expect(operations?.fixedCosts.find((c) => c.name === "Spring gala costs")).toMatchObject({
@@ -253,26 +271,43 @@ describe("reading a Financial Plan's inputs from Directus", () => {
 });
 
 describe("a Financial Plan's reports", () => {
-  it("has Overview rows that add up to the plan's operating totals", async () => {
+  it("has Overview rows of everything but contributions, fundraising and capital", async () => {
     const { plans, results } = await plan(ids.budget);
     const { offerings } = await inputs(ids.budget);
     const rows = overviewRows(plans, results!.lines, offerings);
     const total = totalOf(rows);
-    expect(total.revenue_cents).toBe(results!.totals.operating_revenue_cents);
-    expect(total.direct_cents + total.indirect_cents).toBe(results!.totals.operating_expense_cents);
+    const year = yearOf(results!.lines);
+    // Cost of goods sold is a direct cost on the Overview, and nets out of other revenue in the Year.
+    expect(total.revenue_cents - total.direct_cents - total.indirect_cents).toBe(
+      changeInNetAssetsOf(year) - year.contributions_cents + year.fundraising_cents,
+    );
     expect(rows.find((r) => r.report === "non-program")?.offerings).toBe(0);
   });
 
-  it("splits a program area's shared costs out by pool", async () => {
+  it("adds the Year up to the engine's totals, by source and by function", async () => {
+    const { results } = await plan(ids.budget);
+    const year = yearOf(results!.lines);
+    const t = results!.totals;
+    expect(year.program_service_cents + year.contributions_cents + year.other_cents).toBe(t.revenue_cents);
+    expect(year.unclassified_cents).toBe(0);
+    expect(year.program_cents + year.management_cents + year.fundraising_cents).toBe(t.expenses_cents);
+    expect(year.capital_purchases_cents).toBe(t.capital_purchases_cents);
+    expect(year.contributions_cents).toBe(2_000_000);
+    expect(year.program_service_cents).toBeGreaterThan(0);
+    expect(year.other_cents).toBeGreaterThan(0);
+  });
+
+  it("splits a program area's indirect costs out by pool", async () => {
     const { results } = await plan(ids.budget);
     const { indirect } = statementOf(results!.lines.filter((l) => l.plan === ids.summerBudget));
     expect(indirect.map((a) => [a.number, a.name])).toEqual([
-      [null, "G&A"],
+      [null, "Management and general"],
       [null, "Program admin"],
     ]);
+    expect(indirect[0]!.lines!.map((l) => l.name)).toContain("Insurance");
   });
 
-  it("opens each account to its lines, worked out the same way", async () => {
+  it("opens each account to its lines, calculated the same way", async () => {
     const { results } = await plan(ids.budget);
     const { direct } = statementOf(results!.lines.filter((l) => l.plan === ids.summerBudget));
     const wages = direct.find((a) => a.name === "Coach wages")!;
@@ -281,13 +316,13 @@ describe("a Financial Plan's reports", () => {
     expect(wages.lines!.reduce((total, l) => total + l.cents, 0)).toBe(wages.cents);
   });
 
-  it("adds each shared cost back up, with the part the programs carry", async () => {
+  it("adds each indirect cost back up, with the part the rates recover", async () => {
     const { results } = await plan(ids.budget);
-    const insurance = sharedCostsOf(results!.lines, ids.opsBudget).find((c) => c.name === "Insurance")!;
-    expect(insurance).toMatchObject({ pool: "G&A", number: "6110", total_cents: 900_000 });
-    // The programs' indirect cost rates allocate part of it, and the organization keeps the rest, unallocated.
-    expect(insurance.allocated_cents).toBeGreaterThan(0);
-    expect(insurance.allocated_cents).toBeLessThan(insurance.total_cents);
+    const insurance = indirectCostsOf(results!.lines, ids.opsBudget).find((c) => c.name === "Insurance")!;
+    expect(insurance).toMatchObject({ pool: "Management and general", number: "6110", total_cents: 900_000 });
+    // The indirect cost rates recover part of it, and the organization keeps the rest, under-recovered.
+    expect(insurance.recovered_cents).toBeGreaterThan(0);
+    expect(insurance.recovered_cents).toBeLessThan(insurance.total_cents);
   });
 
   it("names each warning's report", async () => {
@@ -299,21 +334,27 @@ describe("a Financial Plan's reports", () => {
 });
 
 describe("the Storage tab", () => {
-  it("shows each area's storage, then what every program shares, then what the rates leave unallocated", async () => {
+  it("shows each program area's storage, then what every product pays as indirect costs, then what's under-recovered", async () => {
     const { plans, results } = await plan(ids.budget);
     const costs = storageOf(results!.lines, plans);
     expect(costs.map((c) => [c.kind, c.payer, c.name])).toEqual([
       ["area", "Doublehanded", "Storage (dinghy float and dry storage, by area)"],
       ["area", "Summer", "Storage (dinghy float and dry storage, by area)"],
-      ["shared", "Shared (G&A)", "Self storage facility"],
-      ["unallocated", "No program", "Self storage facility"],
+      ["indirect", "Management and general", "Self storage facility"],
+      ["organization", "Under-recovered", "Self storage facility"],
     ]);
     expect(costs.filter((c) => c.kind === "area").map((c) => c.cents)).toEqual([700_000, 980_000]);
   });
 });
 
-describe("the shared costs", () => {
-  const line = (key: string, name: string, amount_cents: number, plan: string): PlanLine => ({
+describe("the indirect costs", () => {
+  const line = (
+    key: string,
+    name: string,
+    amount_cents: number,
+    plan: string,
+    pool: PlanLine["pool"] = { id: "mg", name: "Management and general" },
+  ): PlanLine => ({
     key,
     name,
     account_number: "6110",
@@ -324,45 +365,50 @@ describe("the shared costs", () => {
     revenue: false,
     capital: false,
     function: "management",
+    source: null,
+    pool,
+    cogs: false,
     explanation: null,
     plan,
   });
 
-  it("adds what the rates allocate to what's unallocated, or over-allocated", () => {
-    const shared = sharedCostsOf(
+  it("adds what the rates recover to what they under-recover, or over-recover", () => {
+    const costs = indirectCostsOf(
       [
-        line("pool:ga:insurance", "G&A share: Insurance", 700, "summer"),
-        line("unrecovered:ga:insurance", "G&A unallocated: Insurance", 300, "ops"),
-        line("pool:ga:audit", "G&A share: Audit", 600, "summer"),
-        line("unrecovered:ga:audit", "G&A over-allocated: Audit", -100, "ops"),
+        line("pool:mg:insurance", "Insurance", 700, "summer"),
+        line("unrecovered:mg:insurance", "Insurance", 300, "ops"),
+        line("pool:mg:audit", "Audit", 600, "summer"),
+        line("unrecovered:mg:audit", "Audit", -100, "ops"),
       ],
       "ops",
     );
-    expect(shared.map((c) => [c.pool, c.name, c.allocated_cents, c.total_cents])).toEqual([
-      ["G&A", "Audit", 600, 500],
-      ["G&A", "Insurance", 700, 1000],
+    expect(costs.map((c) => [c.pool, c.name, c.recovered_cents, c.total_cents])).toEqual([
+      ["Management and general", "Audit", 600, 500],
+      ["Management and general", "Insurance", 700, 1000],
     ]);
   });
 
-  it("reads results from platform 2.2.0, which said not recovered", () => {
-    const shared = sharedCostsOf(
+  it("shows results from before lines named their pool under one heading, by their own names", () => {
+    const costs = indirectCostsOf(
       [
-        line("pool:ga:insurance", "G&A share: Insurance", 700, "summer"),
-        line("unrecovered:ga:insurance", "G&A not recovered: Insurance", 300, "ops"),
+        line("pool:ga:insurance", "G&A share: Insurance", 700, "summer", null),
+        line("unrecovered:ga:insurance", "G&A unallocated: Insurance", 300, "ops", null),
       ],
       "ops",
     );
-    expect(shared.map((c) => [c.name, c.allocated_cents, c.total_cents])).toEqual([["Insurance", 700, 1000]]);
+    expect(costs.map((c) => [c.pool, c.name, c.recovered_cents, c.total_cents])).toEqual([
+      ["Indirect costs", "G&A share: Insurance", 700, 1000],
+    ]);
   });
 
-  it("reads results from before the rates, where non-program's net covered part of each shared cost", () => {
-    const shared = sharedCostsOf(
+  it("reads results from before the rates, where other revenue covered part of each indirect cost", () => {
+    const costs = indirectCostsOf(
       [
-        line("pool:ga:insurance", "G&A share: Insurance", 700, "summer"),
-        line("offset:ga:insurance", "G&A covered by non-program: Insurance", 300, "ops"),
+        line("pool:ga:insurance", "G&A share: Insurance", 700, "summer", null),
+        line("offset:ga:insurance", "G&A covered by non-program: Insurance", 300, "ops", null),
       ],
       "ops",
     );
-    expect(shared.map((c) => [c.name, c.allocated_cents, c.total_cents])).toEqual([["Insurance", 700, 1000]]);
+    expect(costs.map((c) => [c.name, c.recovered_cents, c.total_cents])).toEqual([["G&A share: Insurance", 700, 1000]]);
   });
 });

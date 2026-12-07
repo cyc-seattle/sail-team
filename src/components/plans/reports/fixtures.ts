@@ -1,13 +1,13 @@
 // Made-up numbers for the Planning report wireframes. Never real figures.
 import type { Bonus, FixedCost, OperationsAssumptions, StaffTime } from "@/model/assumptions";
 import type { ScheduleBlock, ScheduledActivity } from "@/model/schedule";
-import type { BonusResult, ListedPlan, Totals } from "@/model/financial-plans";
+import type { BonusResult, ListedPlan } from "@/model/financial-plans";
 import type {
   StorageCost,
   AccountAmount,
   InAndOut,
   CapitalItem,
-  FunctionalExpenses,
+  IndirectCost,
   LineAmount,
   OverviewRow,
   PlanWarning,
@@ -15,7 +15,7 @@ import type {
   ProgramSettings,
   ReportOffering,
   Trip,
-  SharedCost,
+  YearTotals,
 } from "@/model/reports";
 
 const area = (
@@ -46,7 +46,7 @@ export const overviewRows: OverviewRow[] = [
   area("adventure", "Adventure", 2_200_000, 1_500_000, 600_000, 4, 30, 40),
   area("doublehanded", "Doublehanded", 9_300_000, 6_100_000, 2_400_000, 6, 66, 132),
   area("hp", "High Performance", 3_600_000, 3_100_000, 900_000, 2, 12, 60),
-  area("non-program", "Non-program", 2_400_000, 900_000, 1_300_000, 0, 0, 0),
+  area("non-program", "Operations", 2_400_000, 900_000, 1_300_000, 0, 0, 0),
 ];
 
 /** Every report a Financial Plan has, in the order the switcher lists them. */
@@ -57,7 +57,7 @@ export const reports = [
     .filter((r) => r.offerings > 0)
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((r) => ({ key: r.report, name: r.name })),
-  { key: "non-program", name: "Non-program" },
+  { key: "non-program", name: "Operations" },
 ];
 
 const account = (number: string | null, name: string, cents: number, lines?: LineAmount[]): AccountAmount => ({
@@ -72,9 +72,9 @@ const line = (name: string, explanation: string | null, cents: number): LineAmou
 export const summerStatement = {
   revenue: [
     account("4140", "Summer camp tuition", 21_900_000, [
-      line("Revenue", "52500¢ × 16 enrolled", 5_040_000),
-      line("Revenue", "39500¢ × 9 enrolled", 2_488_500),
-      line("Revenue", "61000¢ × 8 enrolled", 1_464_000),
+      line("Revenue", "52500¢ × 16 target enrollment", 5_040_000),
+      line("Revenue", "39500¢ × 9 target enrollment", 2_488_500),
+      line("Revenue", "61000¢ × 8 target enrollment", 1_464_000),
     ]),
     account("4900", "Scholarships", -400_000),
   ],
@@ -85,8 +85,8 @@ export const summerStatement = {
     ]),
     account("5020", "Payroll tax", 740_000),
     account("5030", "Workers' comp", 310_000),
-    account("5110", "RIB fuel", 690_000),
-    account("5120", "RIB upkeep", 420_000),
+    account("5110", "Powerboat fuel", 690_000),
+    account("5120", "Powerboat upkeep", 420_000),
     account("5130", "Boat upkeep", 960_000),
     account("5210", "Coach gear and uniforms", 280_000),
     account("5310", "Card fees", 650_000),
@@ -94,14 +94,14 @@ export const summerStatement = {
     account("5410", "Salaried coaching", 420_000),
   ],
   indirect: [
-    account(null, "G&A", 3_900_000, [
+    account(null, "Management and general", 3_900_000, [
       line(
-        "G&A share: Executive Director: rest of salary",
-        "G&A: Executive Director: salary not charged to coaching or bookings",
+        "Executive Director: rest of salary",
+        "Management and general: Executive Director: salary not charged to coaching or bookings",
         2_700_000,
       ),
-      line("G&A share: Insurance", "G&A: Insurance", 900_000),
-      line("G&A share: Payroll tax", "G&A: 0.1 × wages", 300_000),
+      line("Insurance", "Management and general: Insurance", 900_000),
+      line("Payroll tax", "Management and general: 0.1 × wages", 300_000),
     ]),
     account(null, "Program admin", 1_100_000),
     account(null, "Space", 600_000),
@@ -113,7 +113,7 @@ export const summerPrograms: ProgramSettings[] = [
     name: "Guppies",
     staff_level: "Instructor",
     sailors_per_coach: 10,
-    sailboats_per_coach_boat: 3,
+    sailboats_per_powerboat: 3,
     indirect_cost_rate: 0.15,
     notes: [
       "If there are more than 12 Guppies, add a **Junior Instructor**.",
@@ -124,7 +124,7 @@ export const summerPrograms: ProgramSettings[] = [
     name: "Opti Camp",
     staff_level: "Senior Instructor",
     sailors_per_coach: 8,
-    sailboats_per_coach_boat: 6,
+    sailboats_per_powerboat: 6,
     indirect_cost_rate: 0.15,
     notes: ["About a third bring their own Optis.", "Never fewer than 2 coaches on the water."],
   },
@@ -133,7 +133,7 @@ export const summerPrograms: ProgramSettings[] = [
     program_id: "product-race-camp",
     staff_level: "Coach",
     sailors_per_coach: 10,
-    sailboats_per_coach_boat: null,
+    sailboats_per_powerboat: null,
     indirect_cost_rate: null,
     notes: null,
   },
@@ -154,13 +154,13 @@ const camp = (program: string, n: number, fee: number, estimated: number, max: n
   ...week(n),
   fee_cents: fee,
   estimated,
-  max,
-  max_set: true,
+  capacity: max,
+  capacity_set: true,
   // Race Camp runs outside the summer term, as a one-off, in the term that covers the whole year.
   term_id: program === "Race Camp" ? "term-year" : "term-summer",
   term: program === "Race Camp" ? null : "Summer",
   // Week 5's Opti Camp is short a coach, and Race Camp needs more sailors than it expects.
-  room: program === "Opti Camp" && n === 4 ? 12 : max,
+  allocated_capacity: program === "Opti Camp" && n === 4 ? 12 : max,
   breakeven: program === "Race Camp" ? 9 : program === "Guppies" ? 7 : 10,
   days: 5,
   hours,
@@ -191,9 +191,9 @@ const termOffering = (
   ends_on,
   fee_cents: 145_000,
   estimated,
-  max: 16,
-  max_set: true,
-  room: 16,
+  capacity: 16,
+  capacity_set: true,
+  allocated_capacity: 16,
   breakeven: session === "Summer" ? null : 9,
   days: 22,
   hours: 66,
@@ -295,7 +295,7 @@ const offering = (
   ends_on,
   fee_cents,
   estimated,
-  max,
+  capacity: max,
   days,
   hours,
   cogs_rate: null,
@@ -336,16 +336,16 @@ export const doublehandedPrograms: ProgramSettings[] = [
     name: "J-Pod",
     staff_level: "Coach",
     sailors_per_coach: 8,
-    sailboats_per_coach_boat: 8,
+    sailboats_per_powerboat: 8,
     indirect_cost_rate: 0.2,
     notes: ["Travel regattas take two coaches."],
   },
-  { name: "K-Pod", staff_level: "Coach", sailors_per_coach: 10, sailboats_per_coach_boat: 8, notes: null },
+  { name: "K-Pod", staff_level: "Coach", sailors_per_coach: 10, sailboats_per_powerboat: 8, notes: null },
   {
     name: "L-Pod",
     staff_level: "Head Coach",
     sailors_per_coach: 12,
-    sailboats_per_coach_boat: 10,
+    sailboats_per_powerboat: 10,
     indirect_cost_rate: 0.2,
     notes: ["Most sailors bring their own 420s."],
   },
@@ -356,23 +356,27 @@ export const doublehandedStatement = {
   direct: [
     account("5010", "Coach wages", 3_600_000),
     account("5020", "Payroll tax", 360_000),
-    account("5110", "RIB fuel", 410_000),
+    account("5110", "Powerboat fuel", 410_000),
     account("5130", "Boat upkeep", 520_000),
     account("5310", "Card fees", 280_000),
     account("5510", "Regatta travel", 930_000),
   ],
-  indirect: [account(null, "G&A", 1_700_000), account(null, "Program admin", 500_000), account(null, "Space", 200_000)],
+  indirect: [
+    account(null, "Management and general", 1_700_000),
+    account(null, "Program admin", 500_000),
+    account(null, "Space", 200_000),
+  ],
 };
 
-/** An area's revenue and expenses, from its statement. */
+/** A program area's revenue and expenses, from its statement. */
 const totalOf = (statement: { revenue: AccountAmount[]; direct: AccountAmount[]; indirect: AccountAmount[] }) => ({
   revenue_cents: statement.revenue.reduce((t, a) => t + a.cents, 0),
   expense_cents: [...statement.direct, ...statement.indirect].reduce((t, a) => t + a.cents, 0),
 });
 
 /**
- * Shares an area's total out among its offerings, revenue by what their sailors pay and expenses by how big they're
- * planned, all but `charged`, which is the area's own, so the Budget adds up to the statement.
+ * Shares a program area's total out among its offerings, revenue by what their participants pay and expenses by how big
+ * they're planned, all but `charged`, which is the program area's own, so the Budget adds up to the statement.
  */
 function fit(offerings: ReportOffering[], total: InAndOut, charged: number): void {
   const share = (cents: number, weight: (o: ReportOffering) => number) => {
@@ -386,15 +390,18 @@ function fit(offerings: ReportOffering[], total: InAndOut, charged: number): voi
   };
   const revenue = share(total.revenue_cents, (o) => o.fee_cents * o.estimated);
   // Summer's coaches cost more than its sailors pay.
-  const expenses = share(total.expense_cents - charged, (o) => o.fee_cents * o.max * (o.session === "Summer" ? 2 : 1));
+  const expenses = share(
+    total.expense_cents - charged,
+    (o) => o.fee_cents * o.capacity * (o.session === "Summer" ? 2 : 1),
+  );
   offerings.forEach((o, i) => Object.assign(o, { revenue_cents: revenue[i], expense_cents: expenses[i] }));
 }
 
-/** Doublehanded's total, with $7,000 of coaching charged to the area itself. */
+/** Doublehanded's total, with $7,000 of coaching charged to the program area itself. */
 export const doublehandedTotal = totalOf(doublehandedStatement);
 fit(doublehandedOfferings, doublehandedTotal, 700_000);
 
-/** Summer's total, with $9,000 of its director's time charged to the area itself. */
+/** Summer's total, with $9,000 of its director's time charged to the program area itself. */
 export const summerTotal = totalOf(summerStatement);
 fit(summerOfferings, summerTotal, 900_000);
 
@@ -405,27 +412,51 @@ export const products: Product[] = [
   { name: "Merchandise", revenue_cents: 200_000, direct_cents: 150_000 },
 ];
 
-export const sharedCosts: SharedCost[] = [
-  { number: "6010", name: "Director's salary", pool: "G&A", total_cents: 5_400_000, allocated_cents: 4_900_000 },
-  { number: "6110", name: "Insurance", pool: "G&A", total_cents: 1_800_000, allocated_cents: 1_600_000 },
-  { number: "6210", name: "Accounting", pool: "G&A", total_cents: 600_000, allocated_cents: 550_000 },
-  { number: "6220", name: "Clubspot and QuickBooks", pool: "G&A", total_cents: 450_000, allocated_cents: 400_000 },
+export const indirectCosts: IndirectCost[] = [
+  {
+    number: "6010",
+    name: "Director's salary",
+    pool: "Management and general",
+    total_cents: 5_400_000,
+    recovered_cents: 4_900_000,
+  },
+  {
+    number: "6110",
+    name: "Insurance",
+    pool: "Management and general",
+    total_cents: 1_800_000,
+    recovered_cents: 1_600_000,
+  },
+  {
+    number: "6210",
+    name: "Accounting",
+    pool: "Management and general",
+    total_cents: 600_000,
+    recovered_cents: 550_000,
+  },
+  {
+    number: "6220",
+    name: "Clubspot and QuickBooks",
+    pool: "Management and general",
+    total_cents: 450_000,
+    recovered_cents: 400_000,
+  },
   {
     number: "6020",
     name: "Program Director",
     pool: "Program admin",
     total_cents: 3_300_000,
-    allocated_cents: 3_300_000,
+    recovered_cents: 3_300_000,
   },
-  { number: "6310", name: "Clubhouse fee", pool: "Space", total_cents: 1_200_000, allocated_cents: 900_000 },
-  { number: "6320", name: "Dinghy floats", pool: "Space", total_cents: 800_000, allocated_cents: 600_000 },
+  { number: "6310", name: "Clubhouse fee", pool: "Space", total_cents: 1_200_000, recovered_cents: 900_000 },
+  { number: "6320", name: "Dinghy floats", pool: "Space", total_cents: 800_000, recovered_cents: 600_000 },
 ];
 
 export const fundraising = {
   revenue: [
     account("4510", "Individual gifts", 3_000_000),
     account("4520", "Grants", 2_500_000),
-    account("4530", "Event tickets and auction", 1_800_000),
+    account("4530", "Corporate sponsorships", 1_800_000),
     account("4540", "In-kind gifts", 400_000),
   ],
   costs: [account("7010", "Event costs", 900_000), account("7020", "Donor mailings", 150_000)],
@@ -455,7 +486,7 @@ const item = (
 export const capital: { items: CapitalItem[]; available_cents: number } = {
   available_cents: 6_000_000,
   items: [
-    item(1, "Coach boat", 3_500_000, 3_500_000, {
+    item(1, "Powerboat", 3_500_000, 3_500_000, {
       note: "Replaces the oldest RIB, which failed its survey.",
       link: "https://example.org/quote",
     }),
@@ -470,7 +501,7 @@ const programDirectorBonus: Bonus = {
   key: "pd-bonus",
   role_name: "Program Director",
   bonus_rate: 0.1,
-  basis: "after_shared_costs",
+  basis: "after_indirect_costs",
   products: ["Guppies", "J-Pod", "Opti Camp"],
   account: { number: "5030", name: "Salaries" },
   position: "Program Director",
@@ -575,7 +606,7 @@ export const reportAssumptions: OperationsAssumptions = {
       paid_hours_per_year: 2_080,
       ga_share: 0.6,
       hourly_coaching_rate_cents: null,
-      remainder_pool: "G&A",
+      remainder_pool: "Management and general",
       bonuses: [],
     },
     {
@@ -655,16 +686,18 @@ export const reportAssumptions: OperationsAssumptions = {
       key: "summer",
       role_name: "Summer Director",
       bonus_rate: 0.05,
-      basis: "before_shared_costs",
+      basis: "before_indirect_costs",
       products: ["Guppies", "Opti Camp"],
       account: { number: "5030", name: "Salaries" },
       position: null,
     },
   ],
   fixedCosts: [
-    fixedCost("insurance", "Insurance", "6110 Insurance", 900_000, "G&A"),
-    fixedCost("rent", "Clubhouse rent", "6310 Clubhouse rent", 600_000, "G&A", { note: "Lease renews in March." }),
-    fixedCost("audit", "Audit", "6410 Audit", 450_000, "G&A", { in_mtdc: false }),
+    fixedCost("insurance", "Insurance", "6110 Insurance", 900_000, "Management and general"),
+    fixedCost("rent", "Clubhouse rent", "6310 Clubhouse rent", 600_000, "Management and general", {
+      note: "Lease renews in March.",
+    }),
+    fixedCost("audit", "Audit", "6410 Audit", 450_000, "Management and general", { in_mtdc: false }),
     fixedCost("software", "Registration software", "6420 Software", 240_000, "Program admin"),
     fixedCost("gala", "Spring gala costs", "7010 Event costs", 300_000, "Example Sailing Club"),
     fixedCost("gifts", "Spring gala gifts", "4500 Individual gifts", 2_000_000, "Example Sailing Club", {
@@ -718,8 +751,13 @@ export const operationsNotes = [
 export const storageCosts: StorageCost[] = [
   { payer: "Doublehanded", kind: "area", name: "Storage (dinghy float and dry storage, by area)", cents: 699_500 },
   { payer: "Summer", kind: "area", name: "Storage (dinghy float and dry storage, by area)", cents: 982_400 },
-  { payer: "Shared (G&A)", kind: "shared", name: "Self storage facility", cents: 172_800 },
-  { payer: "No program", kind: "unallocated", name: "Storage not allocated to programs", cents: 1_307_000 },
+  {
+    payer: "Management and general",
+    kind: "indirect",
+    name: "Self storage facility",
+    cents: 172_800,
+  },
+  { payer: "Organization", kind: "organization", name: "Storage not charged to programs", cents: 1_307_000 },
 ];
 
 export const warnings: PlanWarning[] = [
@@ -761,7 +799,7 @@ export const warnings: PlanWarning[] = [
     subject: "product-race-camp",
     area: "summer",
     date: null,
-    message: "Race Camp pays no shared costs.",
+    message: "Race Camp has no indirect cost rate, so it pays no indirect costs.",
   },
   {
     key: "w7",
@@ -821,7 +859,7 @@ export const warnings: PlanWarning[] = [
     subject: "Opti Camp-4",
     area: "summer",
     date: null,
-    message: "Opti Camp Week 5's blocks take 12. Max is 16.",
+    message: "Opti Camp Week 5's allocated capacity is 12. Its capacity is 16.",
   },
   {
     key: "w5",
@@ -845,30 +883,23 @@ export const warnings: PlanWarning[] = [
   },
 ];
 
-/** The organization's totals, from the Overview's rows, the fundraising, and the capital below. */
-export const totals: Totals = (() => {
+/**
+ * The year from the Overview's rows, the fundraising, and the capital below: the programs' revenue is program service
+ * revenue, and their indirect costs are management and general.
+ */
+export const year: YearTotals = (() => {
   const add = (of: (r: OverviewRow) => number) => overviewRows.reduce((total, r) => total + of(r), 0);
-  const revenue = add((r) => r.revenue_cents);
-  const expense = add((r) => r.direct_cents + r.indirect_cents);
+  const other = overviewRows.find((r) => r.report === "non-program")!;
+  const indirect = add((r) => r.indirect_cents);
   return {
-    operating_revenue_cents: revenue,
-    operating_expense_cents: expense,
-    operating_net_cents: revenue - expense,
-    fundraising_revenue_cents: 7_700_000,
-    fundraising_expense_cents: 1_050_000,
-    fundraising_net_cents: 6_650_000,
-    capital_cents: 7_800_000,
-    total_cents: revenue - expense + 6_650_000 - 7_800_000,
-  };
-})();
-
-/** The same year's expenses by function: G&A's shares are management, and fundraising's costs are fundraising. */
-export const functions: FunctionalExpenses = (() => {
-  const management = overviewRows.reduce((total, r) => total + r.indirect_cents, 0);
-  return {
-    program_cents: totals.operating_expense_cents - management,
-    management_cents: management,
-    fundraising_cents: totals.fundraising_expense_cents,
+    program_service_cents: add((r) => r.revenue_cents) - other.revenue_cents,
+    contributions_cents: 7_700_000,
+    other_cents: other.revenue_cents,
+    unclassified_cents: 0,
+    program_cents: add((r) => r.direct_cents),
+    management_cents: indirect,
+    fundraising_cents: 1_050_000,
+    capital_purchases_cents: 7_800_000,
   };
 })();
 
@@ -1062,7 +1093,7 @@ const rowWarning = (
   date: string | null = null,
 ): PlanWarning => ({ key, code, category: "data", severity: "warning", subject, area, date, message });
 
-/** Warnings about one row each, which show on that row: on Assumptions, Non-program, and an area's tables. */
+/** Warnings about one row each, which show on that row: on Assumptions, Operations, and a program area's tables. */
 export const rowWarnings: PlanWarning[] = [
   rowWarning(
     "r1",
@@ -1086,13 +1117,7 @@ export const rowWarnings: PlanWarning[] = [
     "Morning dock charters Sailqubes, which have no charter rate. They cost nothing.",
     "2027-07-12",
   ),
-  rowWarning(
-    "r4",
-    "cost_off_programs",
-    "tents",
-    "summer",
-    "Tent rental is left out of the shared-cost split, so other areas pay more.",
-  ),
+  rowWarning("r4", "cost_off_programs", "tents", "summer", "Tent rental is charged to an indirect cost pool."),
   rowWarning(
     "r5",
     "trip_without_staff",

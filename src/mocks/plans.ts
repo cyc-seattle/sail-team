@@ -27,36 +27,77 @@ export const ids = {
   saver: id(901),
 };
 
-const account = (n: number, number: string, name: string, type: string, fn: string | null) => ({
+/** The Form 990 lines the made-up accounts are reported on, as platform's `form_990_lines` holds them. */
+const form990Lines = [
+  ["VIII", "1", "Contributions, gifts, grants, and other similar amounts"],
+  ["VIII", "1f", "All other contributions, gifts, grants", "1"],
+  ["VIII", "2", "Program service revenue"],
+  ["VIII", "2a", "Program service revenue", "2"],
+  ["VIII", "6", "Rents"],
+  ["VIII", "6a", "Gross rents", "6"],
+  ["VIII", "10", "Sales of inventory"],
+  ["VIII", "10b", "Cost of goods sold", "10"],
+  ["IX", "7", "Other salaries and wages"],
+  ["IX", "10", "Payroll taxes"],
+  ["IX", "16", "Occupancy"],
+  ["IX", "23", "Insurance"],
+].map(([part, line, name, parent], i) => ({
+  id: id(70 + i),
+  part: part!,
+  line: line!,
+  name: name!,
+  // A sub-line, such as 1f, links to its line.
+  parent_id: parent ? id(70 + i - 1) : null,
+}));
+const lineId = (part: string, line: string) => form990Lines.find((l) => l.part === part && l.line === line)!.id;
+
+const account = (
+  n: number,
+  number: string,
+  name: string,
+  type: string,
+  fn: string | null,
+  more: { form_990_line_id?: string; included_in_mtdc?: boolean; parent_id?: string } = {},
+) => ({
   id: id(n),
   number,
   name,
   type,
-  form_990_part: null,
-  form_990_line: null,
+  form_990_line_id: null as string | null,
   default_function: fn,
-  parent_id: null,
+  parent_id: null as string | null,
   contra_account_id: null,
   retired: false,
+  included_in_mtdc: true,
+  ...more,
 });
+/** Revenue on Form 990 Part VIII `line`, which says its source. */
+const part8 = (line: string) => ({ form_990_line_id: lineId("VIII", line) });
 const accounts = {
-  summer: account(21, "4100", "Summer tuition", "revenue", "program"),
-  doublehanded: account(22, "4200", "Doublehanded tuition", "revenue", "program"),
-  storage: account(23, "4300", "Boat storage", "revenue", "program"),
-  gifts: account(24, "4500", "Individual gifts", "revenue", "fundraising"),
-  wages: account(25, "5010", "Coach wages", "expense", "program"),
-  tax: account(26, "5020", "Payroll tax", "expense", "program"),
-  salaries: account(27, "5030", "Salaries", "expense", "management"),
-  ribs: account(28, "5110", "RIBs", "expense", "program"),
+  summer: account(21, "4140", "Summer tuition", "revenue", null, part8("2a")),
+  doublehanded: account(22, "4130", "Doublehanded tuition", "revenue", null, part8("2a")),
+  storage: account(23, "4300", "Boat storage", "revenue", null, part8("6a")),
+  gifts: account(24, "4500", "Individual gifts", "revenue", null, part8("1f")),
+  wages: account(25, "5010", "Coach wages", "expense", "program", { form_990_line_id: lineId("IX", "7") }),
+  tax: account(26, "5020", "Payroll tax", "expense", "program", { form_990_line_id: lineId("IX", "10") }),
+  salaries: account(27, "5030", "Salaries", "expense", "management", { form_990_line_id: lineId("IX", "7") }),
+  powerboats: account(28, "5110", "Powerboats", "expense", "program"),
   boats: account(29, "5130", "Boat upkeep", "expense", "program"),
   cards: account(30, "5310", "Card fees", "expense", "program"),
-  insurance: account(31, "6110", "Insurance", "expense", "management"),
-  rent: account(32, "6310", "Clubhouse rent", "expense", "management"),
+  insurance: account(31, "6110", "Insurance", "expense", "management", { form_990_line_id: lineId("IX", "23") }),
+  audit: account(121, "6120", "Audit", "expense", "management"),
+  rent: account(32, "6310", "Clubhouse rent", "expense", "management", {
+    included_in_mtdc: false,
+    form_990_line_id: lineId("IX", "16"),
+  }),
   events: account(33, "7010", "Event costs", "expense", "fundraising"),
   equipment: account(34, "1510", "Equipment", "asset", null),
   occupancy: account(35, "7350", "Occupancy/Rent", "expense", null),
   // The Storage sub-account the Storage tab reads (cyc-seattle/platform#251).
-  storageCosts: { ...account(36, "7351", "Storage", "expense", null), parent_id: id(35) },
+  storageCosts: account(36, "7351", "Storage", "expense", null, { parent_id: id(35), included_in_mtdc: false }),
+  tents: account(122, "5140", "Tents and equipment rental", "expense", "program", { included_in_mtdc: false }),
+  // Netted from merchandise sales (Form 990 Part VIII line 10b).
+  cogs: account(123, "6220", "Cost of goods sold", "expense", null, part8("10b")),
 };
 
 const product = (n: number, name: string, kind: string, area: string | null, revenue: string | null = null) => ({
@@ -89,7 +130,7 @@ const boatClasses = {
   opti: boatClass(51, "Opti", 1),
   sailqube: boatClass(52, "Sailqube", 2),
   c420: boatClass(53, "420", 2),
-  rib: boatClass(54, "RIB", 0, accounts.ribs.id),
+  rib: boatClass(54, "RIB", 0, accounts.powerboats.id),
   keelboat: boatClass(55, "Keelboat", 4),
 };
 
@@ -139,10 +180,10 @@ const catalog = {
       ["coach_wages", accounts.wages],
       ["salaries", accounts.salaries],
       ["payroll_tax", accounts.tax],
-      ["ribs", accounts.ribs],
+      ["powerboats", accounts.powerboats],
       ["boat_maintenance", accounts.boats],
       ["travel", accounts.wages],
-      ["cogs", accounts.boats],
+      ["cogs", accounts.cogs],
     ] as const
   ).map(([cost_type, a], i) => ({ id: id(60 + i), organization_id: ids.org, cost_type, account_id: a.id })),
   products: Object.values(products),
@@ -151,6 +192,7 @@ const catalog = {
     { id: ids.doublehanded, name: "Doublehanded", revenue_account_id: accounts.doublehanded.id },
   ],
   accounts: Object.values(accounts),
+  form_990_lines: form990Lines,
   qualifications: [],
   qualification_covers: [],
   boat_classes: Object.values(boatClasses),
@@ -213,7 +255,6 @@ const budgetLine = (
     cost_center_id: center,
     amount_cents: cents,
     fiscal_year: 2027,
-    in_mtdc: true,
     note: null,
     ...more,
   });
@@ -238,7 +279,7 @@ const laborLine = (
     note: null,
   });
 
-/** The Operations Plan: the year's rates, the shared costs, boat storage, fundraising, and a coach boat. */
+/** The Operations Plan: the year's rates, the indirect costs, boat storage, fundraising, and a powerboat. */
 function operations(plan: string): Copy {
   const c = new Copy(plan);
   c.add("plan_rates", "rates", {
@@ -256,8 +297,27 @@ function operations(plan: string): Copy {
   level("Junior Instructor", 0);
   level("Instructor", 2_200);
   level("Coach", 3_200);
-  const ga = c.add("plan_pools", "G&A", { name: "G&A" });
-  const admin = c.add("plan_pools", "Program admin", { name: "Program admin" });
+  const ga = c.add("plan_pools", "Management and general", {
+    name: "Management and general",
+    function: "management",
+  });
+  const admin = c.add("plan_pools", "Program admin", { name: "Program admin", function: "program" });
+  // The board's indirect cost rates: none for boat storage.
+  for (const [p, rate] of [
+    ...[
+      products.guppies,
+      products.opti,
+      products.otters,
+      products.sailqube,
+      products.c420,
+      products.keelboat,
+      products.adventure,
+    ].map((p) => [p, 0.15] as const),
+    [products.jpod, 0.2] as const,
+    [products.storage, 0] as const,
+  ]) {
+    c.add("plan_indirect_cost_rates", `${p.name} rate`, { product_id: p.id, indirect_cost_rate: rate });
+  }
   const position = (name: string, salary: number, share: number, pool: string, coaching: number | null = null) =>
     c.add("plan_salaried_positions", name, {
       name,
@@ -294,14 +354,13 @@ function operations(plan: string): Copy {
     rate: 0.03,
     product_kinds: ["program"],
     account_id: accounts.cards.id,
-    in_mtdc: true,
     note: "What the card processor charged *last year*.",
   });
   const bonus = c.add("plan_bonus_owners", "Program Director bonus", {
     role_name: "Program Director",
     bonus_rate: 0.05,
     account_id: accounts.salaries.id,
-    basis: "after_shared_costs",
+    basis: "after_indirect_costs",
     position_id: c.id("Program Director"),
   });
   for (const p of [products.guppies, products.opti, products.jpod]) {
@@ -309,20 +368,16 @@ function operations(plan: string): Copy {
   }
   const line = (name: string, a: { id: string }, cents: number, type: string, center: string | null, more: Row = {}) =>
     budgetLine(c, name, a, cents, type, center, more);
-  line("Insurance", accounts.insurance, 900_000, "pool", c.id("G&A"), { note: "Renews in March." });
-  line("Audit", accounts.insurance, 400_000, "pool", c.id("G&A"), { in_mtdc: false });
-  line("Clubhouse rent", accounts.rent, 600_000, "pool", c.id("G&A"));
+  line("Insurance", accounts.insurance, 900_000, "pool", ga, { note: "Renews in March." });
+  line("Audit", accounts.audit, 400_000, "pool", ga);
+  line("Clubhouse rent", accounts.rent, 600_000, "pool", ga);
   // Each area's storage rent, charged to the area, and what's left for every program to share.
   const storage = "Storage (dinghy float and dry storage, by area)";
-  line(`${storage}: Summer`, accounts.storageCosts, 980_000, "program_area", ids.summer, {
-    in_mtdc: false,
-    name: storage,
-  });
+  line(`${storage}: Summer`, accounts.storageCosts, 980_000, "program_area", ids.summer, { name: storage });
   line(`${storage}: Doublehanded`, accounts.storageCosts, 700_000, "program_area", ids.doublehanded, {
-    in_mtdc: false,
     name: storage,
   });
-  line("Self storage facility", accounts.storageCosts, 172_800, "pool", c.id("G&A"));
+  line("Self storage facility", accounts.storageCosts, 172_800, "pool", ga);
   line("Spring gala gifts", accounts.gifts, 2_000_000, "org", null);
   line("Spring gala costs", accounts.events, 300_000, "org", null);
   const capital = (name: string, cents: number, sort: number, more: Row = {}) =>
@@ -335,9 +390,9 @@ function operations(plan: string): Copy {
       link: null,
       ...more,
     });
-  capital("Coach boat", 3_500_000, 1, {
+  capital("Powerboat", 3_500_000, 1, {
     note: "Replaces the oldest RIB, which failed its survey.",
-    link: "https://example.org/coach-boat-quote",
+    link: "https://example.org/powerboat-quote",
   });
   capital("Six Optis", 2_100_000, 2);
   capital("Float repairs", 1_200_000, 3);
@@ -474,15 +529,14 @@ function summer(plan: string, operations: string, instructors: number): Copy {
     p: { id: string; name: string },
     level: string,
     perCoach: number,
-    perCoachBoat: number | null,
+    perPowerboat: number | null,
     notes: string[] | null,
   ) =>
     c.add("plan_programs", `${p.name} settings`, {
       product_id: p.id,
       staff_level_id: levelId(level),
       sailors_per_coach: perCoach,
-      sailboats_per_coach_boat: perCoachBoat,
-      indirect_cost_rate: 0.15,
+      sailboats_per_powerboat: perPowerboat,
       notes,
     });
   settings(products.guppies, "Instructor", 10, 3, [
@@ -495,7 +549,7 @@ function summer(plan: string, operations: string, instructors: number): Copy {
   settings(products.c420, "Coach", 8, 8, null);
   settings(products.keelboat, "Coach", 6, null, null);
   settings(products.adventure, "Instructor", 8, 3, null);
-  budgetLine(c, "Tent rental", accounts.boats, 180_000, "program_area", ids.summer, { in_mtdc: false });
+  budgetLine(c, "Tent rental", accounts.tents, 180_000, "program_area", ids.summer);
   laborLine(c, "Camp setup", "Instructor", 40, "program_area", ids.summer, accounts.wages);
   // Each camp: its product, the weeks it runs, its sailors, its fee, and its time of day.
   const camps = [
@@ -626,8 +680,7 @@ function doublehanded(plan: string, operations: string): Copy {
     product_id: products.jpod.id,
     staff_level_id: levelId("Coach"),
     sailors_per_coach: 8,
-    sailboats_per_coach_boat: 8,
-    indirect_cost_rate: 0.2,
+    sailboats_per_powerboat: 8,
     notes: ["Most sailors bring their own 420s."],
   });
   for (const [session, first, weeks, target] of [
@@ -763,6 +816,7 @@ const rowTables = [
   "plan_salaried_bookings",
   "plan_boat_rates",
   "plan_pools",
+  "plan_indirect_cost_rates",
   "plan_bonus_owners",
   "plan_bonus_owner_products",
   "plan_closed_dates",
@@ -811,7 +865,7 @@ function results(setRow: Row, calculatedAt: string, platformVersion: string | nu
   };
   const accountOf = (accountId: string) => {
     const a = catalog.accounts.find((x) => x.id === accountId)!;
-    return { id: a.id, type: a.type, number: a.number, name: a.name };
+    return { id: a.id, type: a.type, number: a.number, name: a.name, form_990_line_id: a.form_990_line_id };
   };
   const setId = setRow["id"];
   return {
@@ -820,14 +874,11 @@ function results(setRow: Row, calculatedAt: string, platformVersion: string | nu
         financial_plan_id: setId,
         calculated_at: calculatedAt,
         platform_version: platformVersion,
-        operating_revenue_cents: out.organization.operating.revenue_cents,
-        operating_expense_cents: out.organization.operating.expense_cents,
-        operating_net_cents: out.organization.operating.net_cents,
-        fundraising_revenue_cents: out.organization.fundraising.revenue_cents,
-        fundraising_expense_cents: out.organization.fundraising.expense_cents,
-        fundraising_net_cents: out.organization.fundraising.net_cents,
-        capital_cents: out.organization.capital_cents,
-        total_cents: out.organization.total_cents,
+        revenue_cents: out.organization.revenue_cents,
+        expenses_cents: out.organization.expenses_cents,
+        change_in_net_assets_cents: out.organization.change_in_net_assets_cents,
+        capital_purchases_cents: out.organization.capital_purchases_cents,
+        net_change_in_cash_cents: out.organization.net_change_in_cash_cents,
       },
     ],
     plan_result_lines: out.lines.map((l) => ({
@@ -841,6 +892,7 @@ function results(setRow: Row, calculatedAt: string, platformVersion: string | nu
       function: l.function,
       explanation: l.explanation,
       account_id: accountOf(l.account_id),
+      pool_id: l.pool_id,
     })),
     plan_result_pnl: out.pnl.map((p) => ({
       financial_plan_id: setId,
@@ -853,9 +905,8 @@ function results(setRow: Row, calculatedAt: string, platformVersion: string | nu
       enrollment: p.enrollment,
       days: p.days,
       sailor_days: p.sailor_days,
-      // The engine gives these from cyc-seattle/platform#258 on; an older package leaves them out.
-      allocation_holds: (p as { allocation_holds?: number | null }).allocation_holds ?? null,
-      breakeven_enrollment: (p as { breakeven_enrollment?: number | null }).breakeven_enrollment ?? null,
+      allocated_capacity: p.allocated_capacity,
+      breakeven_enrollment: p.breakeven_enrollment,
       ...resultTerm(p.term_id),
     })),
     plan_result_bonuses: out.bonuses.map((b) => ({
@@ -890,8 +941,8 @@ function results(setRow: Row, calculatedAt: string, platformVersion: string | nu
   };
 }
 
-// Budget's results, as platform worked them out when it was frozen, and Two coaches', after its latest change, before
-// platform's engine changed. Three coaches' are still being worked out.
+// Budget's results, as platform calculated them when it was frozen, and Two coaches', after its latest change, before
+// platform's engine changed. Three coaches' are still being calculated.
 const worked = [
   results(budget, "2027-03-10T18:00:00Z", "1.38.1+engine.9f8e7d6c5b4a"),
   results(twoCoaches, "2027-04-02T23:05:00Z", "1.38.1+engine.9f8e7d6c5b4a"),
@@ -924,6 +975,7 @@ export const tables: Record<string, Row[]> = {
   organization_cost_accounts: catalog.organization_cost_accounts,
   program_areas: catalog.program_areas,
   accounts: catalog.accounts,
+  form_990_lines: catalog.form_990_lines,
   products: catalog.products,
   boat_classes: catalog.boat_classes,
   assets: catalog.assets,
@@ -1008,7 +1060,7 @@ export const tables: Record<string, Row[]> = {
 
 /**
  * Changes to a draft's plan rows, as a Plan Writer applies them: kept, read back with their staff level expanded, and
- * the draft's numbers worked out again, as platform's hook does.
+ * the draft's numbers calculated again, as platform's hook does.
  */
 export function applyPlanRows(table: string, changes: Row[], shownRows: Row[] = tables[table] ?? []): boolean {
   const sets = new Set<Row>();

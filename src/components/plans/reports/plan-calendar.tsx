@@ -106,7 +106,7 @@ const NAMED = 18;
 /**
  * Each of a block's activities' place across it, as fractions of its width: side by side with those it overlaps, and
  * across the free columns beside it, so a setup before the camps spans them all. A column of only activities with no
- * offering, such as the coach boats the camps share, is half as wide. Those that start together keep the order given.
+ * offering, such as the powerboats the camps share, is half as wide. Those that start together keep the order given.
  */
 function columnsOf(list: DayActivity[]): Map<string, { left: number; width: number }> {
   const overlap = (x: DayActivity, y: DayActivity) => x.from < y.to && y.from < x.to;
@@ -185,7 +185,7 @@ export function PlanCalendar({ areas, closedDays, day, onDayChange, warnings = [
               <span className="truncate">
                 <span className="sr-only">{o.label}: </span>
                 {to > from && <span aria-hidden>{o.own} · </span>}
-                {o.estimated} of {o.max}
+                {o.estimated} of {o.capacity}
               </span>
             ),
           })),
@@ -231,7 +231,7 @@ export function PlanCalendar({ areas, closedDays, day, onDayChange, warnings = [
   const top = (m: number) => ((m - first * 60) / 60) * HOUR;
   const programOf = (key: string) => offerings.get(key)?.program ?? key;
   // Side by side in the year's order: by program, in the catalog's order, then by start. One with no offering comes
-  // first, so the coach boats the camps share stay at their left.
+  // first, so the powerboats the camps share stay at their left.
   const rank = new Map([...offerings.keys()].map((k, i) => [k, i]));
   const rankOf = (a: DayActivity) => (a.offering_id === null ? -1 : (rank.get(a.offering_id) ?? rank.size));
   const ordered = (list: DayActivity[]) => [...list].sort((x, y) => x.from - y.from || rankOf(x) - rankOf(y));
@@ -261,7 +261,7 @@ export function PlanCalendar({ areas, closedDays, day, onDayChange, warnings = [
           chosen={weekOf(today)}
           onChoose={(w) => choose(all.find((b) => weekOf(b.date) === w)?.date ?? w)}
         />
-        <p className="text-sm text-muted-foreground">Target of max participants. Choose a week for its days.</p>
+        <p className="text-sm text-muted-foreground">Target enrollment of capacity. Choose a week for its days.</p>
       </div>
 
       <section aria-labelledby="calendar-day" className="grid gap-3">
@@ -480,7 +480,7 @@ function ActivityBox({
       </span>
       {offering && !around && (
         <span className="block truncate">
-          {offering.estimated} of {offering.max} participants
+          {offering.estimated} of {offering.capacity} participants
         </span>
       )}
       {a.parts.length > 0 && (

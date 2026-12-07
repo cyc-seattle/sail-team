@@ -3,15 +3,16 @@ import type { PlanWarning } from "./reports.ts";
 
 // Platform names each kind only by its code (`plan_result_warnings.code`), so the app names them, in a few words.
 const kinds: Record<string, string> = {
-  activity_without_offering: "Activity with no offering or block",
+  activity_without_offering: "Activity with no offering or activity block",
   area_on_non_program: "Not a program, but in a program area",
-  block_date_mismatch: "Block on another day",
+  block_date_mismatch: "Activity block on another day",
   bonus_outside_area: "Bonus outside its program area",
   bonus_without_offerings: "Bonus with no offerings",
   bonus_without_revenue: "Bonus with no revenue",
   booking_cost_center: "Booking with no product or program area",
   breakeven_above_target: "Breaks even above target",
-  capacity_below_max: "Capacity below max",
+  // Saved before platform stopped warning about it.
+  capacity_below_max: "Allocated capacity below capacity",
   capital_not_asset: "Capital not on an asset account",
   capital_off_org: "Capital charged to a program area",
   capital_unranked: "Capital not ranked",
@@ -32,18 +33,20 @@ const kinds: Record<string, string> = {
   no_paid_hours_for_tax: "No paid hours for a tax",
   no_program_settings: "No staff level or sailors per coach",
   no_rate: "No trip rate",
-  no_sailboats_per_coach_boat: "No sailboats per coach boat",
+  no_sailboats_per_powerboat: "No sailboats per powerboat",
   no_revenue_account: "No revenue account",
-  no_shared_costs: "No shared costs",
+  no_indirect_costs: "No indirect costs",
   // Saved before platform renamed it no_max_capacity.
   no_sailors_per_boat: "No capacity",
   offering_in_wrong_plan: "Offering in the wrong plan",
+  offering_planned_twice: "Offering planned twice",
+  outside_term: "Outside its term",
   over_capacity: "Too many sailors",
   over_inventory_boats: "More boats than there are",
-  // Saved before platform counted coach boats by boat class.
+  // Saved before platform counted powerboats by boat class.
   over_inventory_resource: "More equipment than there is",
   payroll_tax_basis: "Payroll tax with no basis",
-  pool_without_offerings: "Shared cost with no offerings",
+  pool_without_offerings: "Indirect cost pool with no offerings",
   position_double_booked: "Position double-booked",
   position_overbooked: "Charged more than its salary",
   product_without_offerings: "Product with no offerings",
@@ -51,17 +54,19 @@ const kinds: Record<string, string> = {
   program_without_area: "Program with no program area",
   revenue_account_differs: "Revenue account ignored",
   short_of_boats: "Too few boats",
-  short_of_coach_boats: "Too few coach boats",
+  short_of_powerboats: "Too few powerboats",
   short_of_staff: "Too few staff",
   trip_without_staff: "Trip with no staff",
   unallocated_activity: "Activity with no staff",
-  unknown_block: "Missing block",
+  unknown_block: "Missing activity block",
+  unknown_bonus_term: "Bonus in a missing term",
   unknown_cost_center: "Charged to something missing",
   unknown_offering: "Missing offering",
   unknown_position: "Missing position",
   unknown_product: "Missing product",
   unknown_resource: "Missing boat or equipment",
   unknown_staff_level: "Staff level with no rate",
+  unknown_term: "Missing term",
 };
 
 /** What a kind of warning is called, or its code in words for a kind the app doesn't know yet. */
@@ -80,11 +85,11 @@ const programCodes = new Set([
   "revenue_account_differs",
   "no_revenue_account",
   "product_without_offerings",
-  "no_sailboats_per_coach_boat",
+  "no_sailboats_per_powerboat",
 ]);
-// About an offering's break even or capacity, named by the offering's key.
+// About an offering's break even or allocated capacity, named by the offering's key.
 const offeringCodes = new Set(["breakeven_above_target", "never_breaks_even", "capacity_below_max"]);
-// About a block, a trip, or an activity, on its date, though they're data.
+// About an activity block, a trip, or an activity, on its date, though they're data.
 const dayCodes = new Set(["no_charter_rate", "trip_without_staff", "no_program_settings"]);
 
 export function placeOf(w: PlanWarning): WarningPlace {

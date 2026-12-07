@@ -34,7 +34,7 @@ export interface OperationsAssumptions {
     })[];
   charges: (Pick<PlanRevenueCharge, "name" | "rate" | "product_kinds" | "note"> &
     Keyed & {
-      /** Whether it counts toward MTDC. */
+      /** Whether it counts in MTDC, which its account sets. */
       in_mtdc: boolean;
       account: Account;
     })[];
@@ -68,11 +68,11 @@ export type Bonus = Pick<PlanBonusOwner, "role_name" | "bonus_rate" | "basis"> &
 
 /**
  * A budget line, with what it's charged to: a pool, an offering, a product, a program area, or CSC. Most are fixed
- * costs or G&A; one on a revenue account, such as a gala's gifts, is revenue.
+ * costs or indirect costs; one on a revenue account, such as a gala's gifts, is revenue.
  */
 export type FixedCost = Pick<PlanBudgetLine, "name" | "amount_cents" | "note"> &
   Keyed & {
-    /** Whether it counts toward MTDC. */
+    /** Whether it counts in MTDC, which its account sets. */
     in_mtdc: boolean;
     account: Account;
     charged_to: string;

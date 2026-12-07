@@ -22,6 +22,7 @@ import { reportKey } from "@/model/reports";
 /** What each table's rows are, as people call them. */
 const tableWords: Record<HeldTable, string> = {
   plan_programs: "programs",
+  plan_indirect_cost_rates: "indirect cost rates",
   plan_budget_lines: "fixed costs",
   plan_labor_lines: "staff time",
   plan_offerings: "offerings",
@@ -34,7 +35,7 @@ const reasonOf = (table: HeldTable, e: unknown) =>
   }`.trim();
 
 /**
- * The changes a Plan Writer holds on a draft program area's report, until Apply writes them and platform works out the
+ * The changes a Plan Writer holds on a draft program area's report, until Apply writes them and platform calculates the
  * numbers again. Held changes belong to one report, and leaving it with any asks first.
  */
 export function usePlanEdits(
@@ -94,9 +95,9 @@ export function usePlanEdits(
         })),
       staffLevels: (inputs?.operations?.staffLevels ?? []).map(({ id, name }) => ({ id, name })),
       can: {
-        settings: can("plan_programs", ["staff_level_id", "sailors_per_coach", "sailboats_per_coach_boat"]),
-        indirectCostRate: can("plan_programs", ["indirect_cost_rate"]),
-        fixedCosts: can("plan_budget_lines", ["amount_cents", "in_mtdc"]),
+        settings: can("plan_programs", ["staff_level_id", "sailors_per_coach", "sailboats_per_powerboat"]),
+        indirectCostRate: can("plan_indirect_cost_rates", ["indirect_cost_rate"]),
+        fixedCosts: can("plan_budget_lines", ["amount_cents"]),
         staffTime: can("plan_labor_lines", ["staff_level_id", "hours"]),
         offerings: can("plan_offerings", ["capacity", "target_enrollment", "price_cents"]),
       },

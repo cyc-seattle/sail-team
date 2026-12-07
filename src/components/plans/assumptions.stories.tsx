@@ -28,7 +28,7 @@ export const Bonus: Story = {
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByRole("button", { name: "10%" }));
     await waitFor(async () =>
-      expect(await screen.findByText("Program Director: 10% of net, after shared costs")).toBeVisible(),
+      expect(await screen.findByText("Program Director: 10% of net, after indirect costs")).toBeVisible(),
     );
   },
 };
@@ -38,7 +38,7 @@ export const Bonuses: Story = {
   play: async ({ canvas }) => {
     const table = canvas.getByRole("table", { name: "Bonuses" });
     await expect(within(table).getByRole("row", { name: /Summer Director/ })).toHaveTextContent(
-      "5030Summer Director5%Before shared costsGuppies, Opti Camp—",
+      "5030Summer Director5%Before indirect costsGuppies, Opti Camp—",
     );
   },
 };
@@ -61,13 +61,13 @@ export const BonusAmounts: Story = {
 /** Fixed costs under what they're charged to, and the other inputs with no rate of their own. */
 export const CostsAndDays: Story = {
   play: async ({ canvas }) => {
-    const costs = canvas.getByRole("table", { name: "Fixed costs and G&A" });
-    // The audit is left out of MTDC; insurance counts.
+    const costs = canvas.getByRole("table", { name: "Fixed costs" });
+    // The audit's account is left out of MTDC; insurance's counts.
     await expect(within(within(costs).getByRole("row", { name: /Audit/ })).getByRole("checkbox")).not.toBeChecked();
     await expect(within(within(costs).getByRole("row", { name: /Insurance/ })).getByRole("checkbox")).toBeChecked();
     await expect(costs).toHaveTextContent("Program admin");
     await expect(costs).not.toHaveTextContent("Spring gala gifts");
-    await expect(canvas.getByRole("table", { name: "Other revenue" })).toHaveTextContent("Spring gala gifts");
+    await expect(canvas.getByRole("table", { name: "Revenue" })).toHaveTextContent("Spring gala gifts");
     await expect(canvas.getByRole("row", { name: /Winter boat repairs/ })).toHaveTextContent("120");
     await expect(canvas.getByRole("row", { name: /Labor Day/ })).toHaveTextContent("Sep 6, 2027");
     const hours = canvas.getByRole("table", { name: "Salaried hours on programs" });
