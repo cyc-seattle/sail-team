@@ -297,8 +297,11 @@ function operations(plan: string): Copy {
   level("Junior Instructor", 0);
   level("Instructor", 2_200);
   level("Coach", 3_200);
-  const ga = c.add("plan_pools", "Management and general", { name: "Management and general" });
-  const admin = c.add("plan_pools", "Program admin", { name: "Program admin" });
+  const ga = c.add("plan_pools", "Management and general", {
+    name: "Management and general",
+    function: "management",
+  });
+  const admin = c.add("plan_pools", "Program admin", { name: "Program admin", function: "program" });
   // The board's indirect cost rates: none for boat storage.
   for (const [p, rate] of [
     ...[

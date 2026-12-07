@@ -341,7 +341,7 @@ export class Club {
 
   /** The office, in an Operations Plan's plan: `cents` a year, an indirect cost pool of its own. */
   async office(operations: string, cents: number): Promise<void> {
-    const pool = await this.inPlan("plan_pools", operations, { name: "Office" });
+    const pool = await this.inPlan("plan_pools", operations, { name: "Office", function: "management" });
     await this.inPlan("plan_budget_lines", operations, {
       name: "Office rent",
       account_id: this.accounts["office"],
