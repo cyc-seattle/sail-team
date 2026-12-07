@@ -53,10 +53,10 @@ export const AShortActivity: Story = {
 export const AnOvernight: Story = {
   args: { day: "2027-06-30" },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText(/4:30 PM–9:00 AM/)).toBeVisible();
+    await expect(canvas.getByText(/4:00 PM–9:00 AM/)).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: /^Thu 1/ }));
     await expect(canvas.getByText("· Continued", { exact: false })).toBeVisible();
-    await expect(canvas.getByText(/4:30 PM–9:00 AM/)).toBeVisible();
+    await expect(canvas.getByText(/4:00 PM–9:00 AM/)).toBeVisible();
   },
 };
 

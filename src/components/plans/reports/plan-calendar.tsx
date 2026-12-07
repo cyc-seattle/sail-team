@@ -53,12 +53,49 @@ export interface PlanCalendarProps {
 const HOUR = 56;
 const hourName = (h: number) => (h === 0 ? "12 AM" : h === 12 ? "12 PM" : h > 12 ? `${h - 12} PM` : `${h} AM`);
 
-/** A block on the chosen day: its times, and the column it takes beside the blocks it overlaps. */
+/** A block on the chosen day: its times, and its place across the day, as fractions of its width. */
 interface Placed {
   block: DayBlock;
   start: number;
   end: number;
-  column: number;
+  left: number;
+  width: number;
+  /** It starts in the last or first minutes of another block, so it's drawn over that block, a little in. */
+  over: boolean;
+}
+
+/** Blocks that overlap by this many minutes or fewer don't share the day's width. */
+const BRIEF = 60;
+/** How far in a block drawn over another starts, as a share of its column, so the one under it shows its name. */
+const INDENT = 0.1;
+
+/**
+ * Each block's place across the day. Blocks that run at the same time sit side by side, but one that only touches
+ * another for a few minutes, such as an evening that starts during the camps' clean up, keeps its column and is drawn
+ * over it, a little in, so the camps aren't halved.
+ */
+function placeBlocks(blocks: DayBlock[]): Placed[] {
+  const placed: (Placed & { column: number; indent: number })[] = [];
+  const timed = blocks
+    .map((block) => ({
+      block,
+      start: Math.min(...block.activities.map((a) => a.from)),
+      end: Math.max(...block.activities.map((a) => a.to)),
+    }))
+    .sort((a, b) => a.start - b.start || a.block.key.localeCompare(b.block.key));
+  for (const p of timed) {
+    const overlap = (q: { start: number; end: number }) => Math.min(p.end, q.end) - Math.max(p.start, q.start);
+    let column = 0;
+    while (placed.some((q) => q.column === column && overlap(q) > BRIEF)) {
+      column++;
+    }
+    const under = placed.filter((q) => q.column === column && overlap(q) > 0);
+    // In from the one it's drawn over, so each one under it still shows its name.
+    const indent = under.length === 0 ? 0 : Math.max(...under.map((q) => q.indent)) + INDENT;
+    placed.push({ ...p, column, indent, over: under.length > 0, left: 0, width: 0 });
+  }
+  const columns = Math.max(1, ...placed.map((p) => p.column + 1));
+  return placed.map((p) => ({ ...p, left: (p.column + p.indent) / columns, width: (1 - p.indent) / columns }));
 }
 
 /** Shorter than this, an activity's staff and boats don't fit in it, so they open from it instead. */
@@ -183,22 +220,7 @@ export function PlanCalendar({ areas, closedDays, day, onDayChange, warnings = [
 
   const days = weekDays(weekOf(today));
   const closedOn = (d: string) => closedDays.find((c) => c.date === d);
-  const placed: Placed[] = [];
-  for (const p of blocksOn(all, today)
-    .map((block) => ({
-      block,
-      start: Math.min(...block.activities.map((a) => a.from)),
-      end: Math.max(...block.activities.map((a) => a.to)),
-      column: 0,
-    }))
-    .sort((a, b) => a.start - b.start || a.block.key.localeCompare(b.block.key))) {
-    let column = 0;
-    while (placed.some((q) => q.column === column && q.start < p.end && p.start < q.end)) {
-      column++;
-    }
-    placed.push({ ...p, column });
-  }
-  const columns = Math.max(1, ...placed.map((p) => p.column + 1));
+  const placed = placeBlocks(blocksOn(all, today));
   // An hour more when a block's name, above it, would be cut off.
   const first = Math.max(
     0,
@@ -290,12 +312,16 @@ export function PlanCalendar({ areas, closedDays, day, onDayChange, warnings = [
                   key={p.block.key}
                   role="group"
                   aria-label={framed ? title : undefined}
-                  className={cn("absolute text-xs", framed && "rounded-md border bg-background shadow-xs")}
+                  className={cn(
+                    "absolute text-xs",
+                    framed && "rounded-md border bg-background shadow-xs",
+                    p.over && "rounded-md shadow-md ring-2 ring-card",
+                  )}
                   style={{
                     top: top(p.start) - inset,
                     height: top(p.end) - top(p.start) + 2 * inset,
-                    left: `calc(${(p.column / columns) * 100}% + 2px)`,
-                    width: `calc(${100 / columns}% - 4px)`,
+                    left: `calc(${p.left * 100}% + 2px)`,
+                    width: `calc(${p.width * 100}% - 4px)`,
                   }}
                 >
                   {framed && (
