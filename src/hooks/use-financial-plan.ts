@@ -4,8 +4,8 @@ import { financialPlanQuery, planStampQuery } from "@/directus/financial-plans";
 import { changedSince, refreshEvery, stuckAfterMs } from "@/model/financial-plans";
 
 /**
- * A Financial Plan, read again, with its inputs, whenever platform works out its numbers again, and whether they've
- * been missing long enough to say they couldn't be calculated. Only when they were worked out is checked every few
+ * A Financial Plan, read again, with its inputs, whenever platform calculates its numbers again, and whether they've
+ * been missing long enough to say they couldn't be calculated. Only when they were calculated is checked every few
  * seconds (cyc-seattle/platform#426).
  */
 export function useFinancialPlan(setId: string) {

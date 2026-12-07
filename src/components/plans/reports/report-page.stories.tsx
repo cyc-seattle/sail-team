@@ -10,14 +10,13 @@ import {
   doublehandedNotes,
   doublehandedTotal,
   doublehandedStatement,
-  functions,
   fundraising,
   operationsNotes,
   overviewRows,
   products,
   reportAssumptions,
   reports,
-  sharedCosts,
+  indirectCosts,
   storageCosts,
   summerOfferings,
   summerPrograms,
@@ -26,14 +25,14 @@ import {
   summerStaffTime,
   summerTotal,
   summerStatement,
-  totals,
+  year,
   warnings,
   rowWarnings,
   closedDays,
   doublehandedSchedule,
   summerSchedule,
 } from "./fixtures";
-import { NonProgramReport } from "./non-program-report";
+import { OperationsReport } from "./operations-report";
 import { OverviewReport } from "./overview-report";
 import { ProgramAreaReport } from "./program-area-report";
 import { RatesReport } from "./rates-report";
@@ -73,8 +72,7 @@ export const Overview: Story = {
         rows={overviewRows}
         offerings={areaOfferings}
         warnings={warnings}
-        totals={totals}
-        functions={functions}
+        year={year}
       />
     ),
   },
@@ -139,14 +137,14 @@ export const Doublehanded: Story = {
   },
 };
 
-export const NonProgram: Story = {
+export const OtherRevenue: Story = {
   args: {
     current: "non-program",
     warnings: everyWarning,
     children: (
-      <NonProgramReport
+      <OperationsReport
         products={products}
-        shared={sharedCosts}
+        indirect={indirectCosts}
         fundraising={fundraising}
         capital={capital}
         warnings={everyWarning}

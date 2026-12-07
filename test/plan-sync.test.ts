@@ -318,20 +318,20 @@ describe("the sync's activity blocks", () => {
       [
         "Guppies Monday, Mon, Jun 21",
         [
-          { action: "Add", what: "New block: Guppies Week 1, 9 am" },
-          { action: "Check", what: "The plan has activities in this block on another day: Wed, Jun 23." },
+          { action: "Add", what: "New activity block: Guppies Week 1, 9 am" },
+          { action: "Check", what: "The plan has activities in this activity block on another day: Wed, Jun 23." },
         ],
       ],
       [
         "Guppies Tuesday, Tue, Jun 22",
         [
-          { action: "Bring back", what: "Block the plan in force still has" },
+          { action: "Bring back", what: "Activity block the plan in force still has" },
           { action: "Change", what: "Name: Tuesday to Guppies Tuesday" },
           { action: "Add", what: "Guppies Week 1, Tue, Jun 22, 9 am" },
           { action: "Remove", what: "Guppies Week 2, Wed, Jun 23, 9 am" },
         ],
       ],
-      ["Fri, Jun 25", [{ action: "Archive", what: "Block not in the plan in force." }]],
+      ["Fri, Jun 25", [{ action: "Archive", what: "Activity block not in the plan in force." }]],
     ]);
   });
 

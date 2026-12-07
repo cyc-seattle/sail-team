@@ -6,7 +6,7 @@ import { accountRow } from "./account-row";
 export interface StatementSection {
   title: string;
   accounts: AccountAmount[];
-  /** For a cost section, the name of what's left after it, such as Gross or Net. */
+  /** For a cost section, the name of what's left after it, such as Gross margin or Net. */
   leaves?: string;
 }
 

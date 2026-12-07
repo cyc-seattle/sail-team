@@ -45,7 +45,7 @@ export type StorageAreaInput = Pick<StorageArea, "name" | "area_sq_ft" | "note">
 export interface BoatClass {
   id: string;
   name: string;
-  /** The most sailors one boat takes. 0 for a coach boat. */
+  /** The most sailors one boat takes. 0 for a powerboat. */
   max_capacity: number;
   /** Dry-storage area one boat takes, in square feet. */
   footprint_sq_ft: number | null;

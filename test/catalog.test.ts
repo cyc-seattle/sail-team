@@ -43,8 +43,8 @@ describe("accounts", () => {
     number,
     name: number,
     type: "expense",
-    form_990_part: part,
-    form_990_line: line,
+    included_in_mtdc: true,
+    form_990_line_id: part && line ? { part, line, name: "Other salaries and wages" } : null,
     default_function: null,
     parent_id: null,
     contra_account_id: null,
@@ -60,7 +60,6 @@ describe("accounts", () => {
 
   it("says where an account goes on Form 990", () => {
     expect(form990(account("5010", "IX", "7"))).toBe("Part IX, line 7");
-    expect(form990(account("5010", "IX", null))).toBe("Part IX");
     expect(form990(account("5010", null, null))).toBe("");
   });
 });

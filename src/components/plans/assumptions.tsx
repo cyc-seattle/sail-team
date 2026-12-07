@@ -18,7 +18,7 @@ import type { PlanWarning } from "@/model/reports";
 import { about } from "@/model/warnings";
 import { cn } from "@/lib/utils";
 import { AccountTable, type AccountTableGroup } from "./account-table";
-import { HeldCheck, HeldNumber, HeldSelect } from "./held-field";
+import { HeldNumber, HeldSelect } from "./held-field";
 import { usePlanEditing } from "./plan-editing";
 import { Money } from "./money";
 import { NoteInfo } from "./note-info";
@@ -30,7 +30,7 @@ const none = <span className="text-muted-foreground">—</span>;
 const money = (cents: number | null, whole = false) => (cents === null ? none : formatCents(cents, whole));
 const share = (value: number | null | undefined) => (value === null || value === undefined ? none : formatShare(value));
 const count = (value: number | null) => (value === null ? none : value.toLocaleString("en-US"));
-/** Whether a cost counts toward MTDC. */
+/** Whether a cost counts in MTDC, which its account sets. */
 const inMtdc = (counts: boolean) => <BooleanCheck checked={counts} label="In MTDC" />;
 const mtdc = "MTDC";
 
@@ -42,7 +42,7 @@ const byAccount = <T extends { account: Account; name: string }>(rows: T[]) =>
       a.name.localeCompare(b.name),
   );
 
-/** Rows grouped under what they're charged to, such as G&A, in alphabetical order. */
+/** Rows grouped under what they're charged to, such as Management and general, in alphabetical order. */
 const byChargedTo = <T extends { charged_to: string }>(rows: T[]) =>
   [...new Set(rows.map((r) => r.charged_to))]
     .sort((a, b) => a.localeCompare(b))
@@ -123,9 +123,9 @@ function NameCell({ children, warnings }: { children: ReactNode; warnings: PlanW
   );
 }
 
-/** What a bonus is, in words: "Summer Director: 10% of net, after shared costs". */
+/** What a bonus is, in words: "Summer Director: 10% of net, after indirect costs". */
 const bonusTerms = (b: Bonus) =>
-  `${b.role_name}: ${formatShare(b.bonus_rate)} of net, ${b.basis === "before_shared_costs" ? "before" : "after"} shared costs`;
+  `${b.role_name}: ${formatShare(b.bonus_rate)} of net, ${b.basis === "before_indirect_costs" ? "before" : "after"} indirect costs`;
 
 /** A position's bonuses as their shares of net, each bonus's role and basis on hover, or on a tap on a phone. */
 function BonusCell({ bonuses }: { bonuses: Bonus[] }) {
@@ -201,7 +201,7 @@ function SalariedStaff({ a, warnings }: { a: OperationsAssumptions; warnings: Pl
   const pools = new Set(a.positions.map((p) => p.remainder_pool));
   // Where the rest of each salary goes is said once when it's the same for every position.
   const samePool = pools.size === 1 ? [...pools][0] : undefined;
-  const head = ["Position", "Salary", "Paid hours", "Coaching rate", "G&A share", "Bonus"];
+  const head = ["Position", "Salary", "Paid hours", "Coaching rate", "Management and general share", "Bonus"];
   return (
     <TableSection title="Salaried staff" level={2}>
       <RateTable
@@ -308,7 +308,7 @@ export function OperationsAssumptionsView({
                   warnings: about(warnings, b.key),
                   values: [
                     share(b.bonus_rate),
-                    b.basis === "before_shared_costs" ? "Before shared costs" : "After shared costs",
+                    b.basis === "before_indirect_costs" ? "Before indirect costs" : "After indirect costs",
                     b.products.length > 0 ? <span className="whitespace-normal">{b.products.join(", ")}</span> : none,
                     b.position ?? none,
                   ],
@@ -355,7 +355,7 @@ export function OperationsAssumptionsView({
           </RateTable>
         </TableSection>
       )}
-      <BudgetLines costsTitle="Fixed costs and G&A" lines={a.fixedCosts} level={2} warnings={warnings} />
+      <BudgetLines costsTitle="Fixed costs" lines={a.fixedCosts} level={2} warnings={warnings} />
       {a.staffTime.length > 0 && <StaffTimeTable lines={a.staffTime} level={2} warnings={warnings} />}
       {a.closedDays.length > 0 && (
         <TableSection title="Closed days" level={2}>
@@ -374,8 +374,8 @@ export function OperationsAssumptionsView({
 }
 
 /**
- * A plan's budget lines: its fixed costs, then any revenue, each under what it's charged to, such as G&A. Leaving MTDC
- * out applies only to a cost.
+ * A plan's budget lines: its fixed costs, then any revenue, each under what it's charged to, such as Management and
+ * general. Whether a cost counts in MTDC is set on its account, so it's shown, not changed, here.
  */
 export function BudgetLines({
   costsTitle,
@@ -392,7 +392,7 @@ export function BudgetLines({
     <>
       <BudgetTable title={costsTitle} lines={lines.filter((l) => !l.revenue)} cost level={level} warnings={warnings} />
       <BudgetTable
-        title="Other revenue"
+        title="Revenue"
         lines={lines.filter((l) => l.revenue)}
         cost={false}
         level={level}
@@ -438,9 +438,7 @@ function BudgetTable({
               kind="dollars"
               label={`${c.name} amount`}
             />,
-            ...(cost
-              ? [<HeldCheck key="mtdc" refTo={line(c, "in_mtdc")} was={c.in_mtdc} label={`${c.name} in MTDC`} />]
-              : []),
+            ...(cost ? [inMtdc(c.in_mtdc)] : []),
           ]
         : [money(c.amount_cents, true), ...(cost ? [inMtdc(c.in_mtdc)] : [])],
     })),

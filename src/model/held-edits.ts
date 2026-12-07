@@ -1,5 +1,6 @@
 /** The plan tables whose values a Program Plan's report changes, held until Apply. */
-export type HeldTable = "plan_programs" | "plan_budget_lines" | "plan_labor_lines" | "plan_offerings";
+export type HeldTable =
+  "plan_programs" | "plan_indirect_cost_rates" | "plan_budget_lines" | "plan_labor_lines" | "plan_offerings";
 
 export type HeldValue = string | number | boolean | null;
 

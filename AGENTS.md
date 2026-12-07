@@ -55,7 +55,9 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   Financial Plan Actions, and the Plan Details Dialog. `src/components/plans/reports/` holds Planning itself: the
   Planning Page that lists every Financial Plan, and a Financial Plan's reports, each on a Report Page with its Report
   Nav: Overview, Calendar (Plan Calendar), Assumptions (Rates Report, with Storage), one Program Area Report for each
-  area, and Non-program, with Fundraising and Capital ([#63](https://github.com/cyc-seattle/sail-team/issues/63)).
+  program area, and Operations (Operations Report), with other revenue, Indirect costs, Fundraising and Capital purchases
+  ([#63](https://github.com/cyc-seattle/sail-team/issues/63)). Their words are platform's planning glossary
+  (`docs/glossary.md`, cyc-seattle/platform#478), and the style guide's Words.
   `src/components/teams/` holds Teams: the Teams List, and a race team's Team Page, with its Overview and its Roster
   (`src/components/roster/`).
   `src/components/home/` holds the home page's Announcement List, and `src/components/links/` the Links page's Link
@@ -81,19 +83,22 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   `access.ts` reads `/permissions/me` to decide what to show; Directus still checks every request.
 - `src/directus/financial-plans.ts` reads Financial Plans (`financial_plans`): the organization's plan for a year,
   holding an Operations Plan and a Program Plan for each of its program areas (`plans`, by `financial_plan_id`). Every
-  one shows the results platform worked out (`plan_results`, `plan_result_*`): a frozen one's once, when it was
+  one shows the results platform calculated (`plan_results`, `plan_result_*`): a frozen one's once, when it was
   frozen, and a draft's about a second after every change to it, wherever it's made. The app never calculates them.
-  Each result row names the plan it's charged in (`plan_id`), so one plan's full P&L, with its wages and its share of
-  the shared costs, is one filter. An open draft checks only its results' `calculated_at` every five seconds, and a plan with no results yet every two,
+  Each result row names the plan it's charged in (`plan_id`), so one plan's full P&L, with its wages and its indirect
+  costs, is one filter. An open draft checks only its results' `calculated_at` every five seconds, and a plan with no results yet every two,
   until they arrive, and reads its inputs and results again when it changes, since platform reruns a draft after every
   change to it (cyc-seattle/platform#426); after 30 seconds without results the page says they couldn't be calculated
-  (`src/hooks/use-financial-plan.ts`). Platform never works a draft's out again when its engine changes (cyc-seattle/platform#284), so a draft whose
+  (`src/hooks/use-financial-plan.ts`). Platform never calculates a draft's again when its engine changes (cyc-seattle/platform#284), so a draft whose
   results record another engine hash in `platform_version` than `GET /frozen-plans/engine` says it was calculated
   with an older engine, though a new release with the same engine doesn't, and someone who can edit it can recalculate it (`POST /frozen-plans/drafts/<id>/results`). The reports
   also read what planners entered in its plans (`src/directus/plan-inputs.ts`): each plan's notes, each program's
   settings, each offering with its activities, and the Operations Plan's rates, with each bonus on the position it
-  pays. `src/model/reports.ts` makes each report from those and the results: shares of a pool (`pool:` lines) are a
-  plan's indirect costs, and everything else of its own is direct. `/plans` lists every Financial Plan under its year,
+  pays. `src/model/reports.ts` makes each report from those and the results: an offering's part of a pool (`pool:`
+  lines) is a plan's indirect costs, under the pool its line names in `pool_id`, and everything else of its own is
+  direct. Nothing is read from a line's name. The Overview's Year is revenue by source, by the top line of each revenue account's Form
+  990 line (platform's `revenueSource`, over every `form_990_lines` row), with the organization's cost of goods sold
+  account netted from other revenue, then expenses by function, then the change in net assets less capital purchases (`yearOf`). `/plans` lists every Financial Plan under its year,
   newest first, with the day each is active from: a plan is active from its `effective_from`, and the one in force on a day is its year's
   with the latest date on or before it (`inForce` in `src/model/financial-plans.ts`, cyc-seattle/platform#251). Its
   note, at most 280 characters of inline Markdown (`src/components/inline-markdown.tsx`), shows behind its ⓘ, with the release that calculated its results, from their `platform_version`. Show drafts and
@@ -101,23 +106,24 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   a Plan Admin sets or clears the date it's active from in its Active column. Its ⋯ menu freezes a draft (`status`) for
   good and archives it (`archived_at`), for a Plan Admin, and deletes a draft, for a Plan Writer. The menus follow `/permissions/me`: `canAdminPlans` in `access.ts`. `/plans/financial/<set>` is its Overview, and
   `/plans/financial/<set>/<report>` its other reports: `calendar`, `rates` (Assumptions), a Program Plan's
-  program area id, the same in every Financial Plan, or `non-program`. The Overview's
+  program area id, the same in every Financial Plan, or `non-program`, Operations'. The Overview's
   Notes, closed at first, show the Financial Plan's note, then the Operations Plan's notes. Storage, on Assumptions, lists the lines on the Storage account, 7351 under 7350 Occupancy/Rent:
-  what each area pays, then what every program shares. A program area's report groups offerings by term: one of the
+  what each program area pays, then what every product pays as indirect costs. A program area's report groups offerings by term: one of the
   Operations Plan's `plan_terms`, which an offering names by `term_id` (cyc-seattle/platform#457). A term's name
   leaves out the year; the one with no name covers the whole year, and the reports head it with the year. Under its
   term and program, an offering is named by its session. Elsewhere, such as on the Calendar, it's labelled by platform's
   `offeringNames`: "J-Pod · Spring", "Guppies · Week 3". The Calendar shows every program area, and it and each area's
   report keep their day in the address (`?day=<date>`). The engine's warnings and errors show where they apply (`placeOf` in `src/model/warnings.ts`): on a calendar
-  day and its block, a program, or an offering's Enrollment row. Each program area's report lists its own in a table,
+  day and its activity block, a program, or an offering's Enrollment row. Each program area's report lists its own in a table,
   and the Overview those about no area, with each area's count beside it. The count beside a plan's status on every
   report links there. Each report's header is where a
   Plan Writer renames it, changes its note, or duplicates it, and a Plan Admin freezes a draft or makes it active
   from a date. On a draft's program area report, a Plan Writer changes its assumptions in place
   (`src/hooks/use-plan-edits.ts`, `src/directus/plan-edits.ts`): its notes and its programs' notes save as they're
-  written, and its programs' settings, fixed costs, staff time, and its offerings' max, target and fee are held until
-  Apply, which writes each table's rows in one request and waits for platform's new numbers. Only a Plan Admin changes
-  a program's indirect cost rate (platform's `ADMIN_ONLY_FIELDS`). A club plan's
+  written, and its programs' settings, fixed costs, staff time, and its offerings' capacity, target and fee are held
+  until Apply, which writes each table's rows in one request and waits for platform's new numbers. Only a Plan Admin
+  changes a program's indirect cost rate, its row in the Operations Plan's `plan_indirect_cost_rates`. Whether a cost
+  counts in MTDC is its account's (`included_in_mtdc`), so it shows but doesn't change there. A club plan's
   old address, `/plans/club/<set>`, sends people to its
   Financial Plan.
 - `src/directus/inventory.ts` reads and writes Inventory: `assets`, each with its `boats` row when it's a sailboat or
@@ -128,7 +134,7 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
 - `src/directus/catalog.ts` reads the catalog for `/catalog`, read only, for anyone who reads `accounts`: Programs
   (each product under its program area, with the revenue account it's booked to, and a program's color, its program
   group, whether that's a race team, and the race team's Google Group), Offerings (below), Accounts (the chart of accounts by type, and
-  where each cost the planning engine works out is booked, `organization_cost_accounts`), and Qualifications, each with
+  where each cost the planning engine calculates is booked, `organization_cost_accounts`), and Qualifications, each with
   the others it also meets. It reads only the tables the person can read.
 - `src/directus/sessions.ts` reads Offerings and Clubspot ([cyc-seattle/platform#430](https://github.com/cyc-seattle/platform/issues/430)).
   A session (`sessions`) is what a family signs up for, such as Week 8, with its dates: one Clubspot session
@@ -198,7 +204,7 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   time. Every other journey gives its visitor a password and signs in to Directus directly, three scenarios at a
   time. A plans scenario also makes a made-up organization (`test/features/club.ts`): its accounts, a program area and
   product, and Financial Plans, each holding an Operations Plan and an area's plan with its program's settings and
-  blocks, frozen the way a Plan Admin freezes them, so platform works out their results. A teams scenario makes a race team, its pods and programs, its crew, and
+  blocks, frozen the way a Plan Admin freezes them, so platform calculates their results. A teams scenario makes a race team, its pods and programs, its crew, and
   households (`test/features/squad.ts`), with the Clubspot rows
   clubspot-sync would read them from, and waits for platform's hook to move a parent on a team to the Team role. The CI stack's `backend:frozenPlansDeletable` lets its admin delete them afterwards; prod refuses it.
   Everything is deleted when the scenario ends, and a later run on the same stack deletes what an earlier one left.

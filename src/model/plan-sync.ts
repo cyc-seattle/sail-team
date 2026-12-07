@@ -635,22 +635,22 @@ export function describeRow(row: SyncRow, names?: SyncNames): { action: string; 
     case "make-block":
       return {
         action: "Add",
-        what: `New block: ${row.activities.map((a) => blockActivityText(a, names, row.date)).join("; ")}`,
+        what: `New activity block: ${row.activities.map((a) => blockActivityText(a, names, row.date)).join("; ")}`,
       };
     case "block-name":
       return { action: "Change", what: `Name: ${row.catalog ?? "none"} to ${row.plan}` };
     case "restore-block":
-      return { action: "Bring back", what: "Block the plan in force still has" };
+      return { action: "Bring back", what: "Activity block the plan in force still has" };
     case "join-block":
       return { action: "Add", what: blockActivityText(row.activity, names) };
     case "leave-block":
       return { action: "Remove", what: blockActivityText(row.activity, names) };
     case "archive-block":
-      return { action: "Archive", what: "Block not in the plan in force." };
+      return { action: "Archive", what: "Activity block not in the plan in force." };
     case "block-warning":
       return {
         action: "Check",
-        what: `The plan has activities in this block on another day: ${row.dates.map(day).join(", ")}.`,
+        what: `The plan has activities in this activity block on another day: ${row.dates.map(day).join(", ")}.`,
       };
   }
 }

@@ -57,15 +57,17 @@ function Marked({ children, warnings }: { children: ReactNode; warnings: PlanWar
   );
 }
 
-/** Its capacity: the most sailors its blocks can take. */
-function Room({ offering: o, warnings }: { offering: ReportOffering; warnings: PlanWarning[] }) {
-  if (o.room == null) return <Num>{none}</Num>;
-  return <Marked warnings={offeringWarnings(warnings, o, ["capacity_below_max"])}>{count(o.room)}</Marked>;
+/** Its allocated capacity: the most participants its allocated boats can seat. */
+function AllocatedCapacity({ offering: o, warnings }: { offering: ReportOffering; warnings: PlanWarning[] }) {
+  if (o.allocated_capacity == null) return <Num>{none}</Num>;
+  return (
+    <Marked warnings={offeringWarnings(warnings, o, ["capacity_below_max"])}>{count(o.allocated_capacity)}</Marked>
+  );
 }
 
-/** The fewest sailors at which the offering pays for itself. */
+/** The fewest enrollments at which the offering pays for itself. */
 function Breakeven({ offering: o, warnings }: { offering: ReportOffering; warnings: PlanWarning[] }) {
-  if (!o.max_set) return <Num>{none}</Num>;
+  if (!o.capacity_set) return <Num>{none}</Num>;
   return (
     <Marked warnings={offeringWarnings(warnings, o, ["breakeven_above_target", "never_breaks_even"])}>
       {o.breakeven == null ? "Never" : count(o.breakeven)}
@@ -75,14 +77,14 @@ function Breakeven({ offering: o, warnings }: { offering: ReportOffering; warnin
 
 /** An offering's own value, as the plan sets it. */
 const offeringFields = {
-  capacity: { name: "max", kind: "count" },
+  capacity: { name: "capacity", kind: "count" },
   target_enrollment: { name: "target", kind: "count" },
   price_cents: { name: "fee", kind: "dollars" },
 } as const;
 
 /**
- * An offering's max, target or fee: changed in place, held until Apply, when the report can change it. A max left
- * blank takes the target.
+ * An offering's capacity, target or fee: changed in place, held until Apply, when the report can change it. A capacity
+ * left blank takes the target.
  */
 function OfferingNumber({
   offering: o,
@@ -99,7 +101,13 @@ function OfferingNumber({
   }
   const { name, kind } = offeringFields[field];
   const was =
-    field === "capacity" ? (o.max_set ? o.max : null) : field === "target_enrollment" ? o.estimated : o.fee_cents;
+    field === "capacity"
+      ? o.capacity_set
+        ? o.capacity
+        : null
+      : field === "target_enrollment"
+        ? o.estimated
+        : o.fee_cents;
   return (
     <TableCell className="py-1 text-right">
       <HeldNumber
@@ -118,8 +126,8 @@ const per = (cents: number, by: number) => (by > 0 ? Math.round(cents / by) : nu
 const hoursOf = (n: number) => count(Math.round(n * 10) / 10);
 
 /**
- * The area's notes, then each program's settings and notes, closed until someone opens them. The planning agent reads
- * the notes; the engine checks only the settings.
+ * The program area's notes, then each program's settings and notes, closed until someone opens them. The planning
+ * agent reads the notes; the engine checks only the settings.
  */
 function AreaAssumptions({
   area,
@@ -190,7 +198,8 @@ function ProgramSettingsList({ program: p }: { program: ProgramSettings }) {
   const editing = usePlanEditing();
   const row = (field: string) => ({ table: "plan_programs" as const, id: p.id!, field });
   const settings = !!editing?.can.settings && !!p.id;
-  const rate = !!editing?.can.indirectCostRate && !!p.id;
+  // The rate is the Operations Plan's, so a program with no row there has none to change here.
+  const rate = !!editing?.can.indirectCostRate && !!p.indirect_cost_rate_id;
   return (
     <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1 text-sm">
       <dt className="text-muted-foreground">Staff level</dt>
@@ -220,28 +229,27 @@ function ProgramSettingsList({ program: p }: { program: ProgramSettings }) {
           (p.sailors_per_coach ?? none)
         )}
       </dd>
-      <dt className="text-muted-foreground">Sailboats per coach boat</dt>
+      <dt className="text-muted-foreground">Sailboats per powerboat</dt>
       <dd className="tabular-nums">
         {settings ? (
           <HeldNumber
-            refTo={row("sailboats_per_coach_boat")}
-            was={p.sailboats_per_coach_boat}
+            refTo={row("sailboats_per_powerboat")}
+            was={p.sailboats_per_powerboat}
             kind="decimal"
             optional
-            label={`${p.name} sailboats per coach boat`}
+            label={`${p.name} sailboats per powerboat`}
           />
         ) : (
-          (p.sailboats_per_coach_boat ?? none)
+          (p.sailboats_per_powerboat ?? none)
         )}
       </dd>
       <dt className="text-muted-foreground">Indirect cost rate</dt>
       <dd className="tabular-nums">
         {rate ? (
           <HeldNumber
-            refTo={row("indirect_cost_rate")}
+            refTo={{ table: "plan_indirect_cost_rates", id: p.indirect_cost_rate_id!, field: "indirect_cost_rate" }}
             was={p.indirect_cost_rate ?? null}
             kind="percent"
-            optional
             label={`${p.name} indirect cost rate`}
           />
         ) : p.indirect_cost_rate == null ? (
@@ -265,9 +273,9 @@ interface Column {
 }
 
 const enrollmentHead: Column[] = [
-  { name: "Break even" },
-  { name: "Max", help: "The most sailors planned for this offering" },
-  { name: "Capacity", help: "The most sailors the coaches and boats given to its blocks can take" },
+  { name: "Break even", help: "The fewest enrollments at which its net is zero or more" },
+  { name: "Capacity", help: "The most enrollments it takes" },
+  { name: "Allocated capacity", help: "The most participants the boats allocated to its activity blocks can seat" },
   { name: "Target" },
   { name: "Sailor-days" },
   { name: "Sailor-hours" },
@@ -372,14 +380,17 @@ function InOut({ money }: { money: InAndOut }) {
   );
 }
 
-/** Max, capacity, target, sailor-days and sailor-hours added up; capacity only over the offerings that have one. */
+/**
+ * Capacity, allocated capacity, target, sailor-days and sailor-hours added up; allocated capacity only over the
+ * offerings that have one.
+ */
 function EnrollmentSums({ offerings }: { offerings: ReportOffering[] }) {
-  const rooms = offerings.flatMap((o) => (o.room == null ? [] : [o.room]));
+  const allocated = offerings.flatMap((o) => (o.allocated_capacity == null ? [] : [o.allocated_capacity]));
   return (
     <>
       <TableCell />
-      <Num>{count(offerings.reduce((t, o) => t + o.max, 0))}</Num>
-      <Num>{rooms.length === 0 ? none : count(rooms.reduce((t, n) => t + n, 0))}</Num>
+      <Num>{count(offerings.reduce((t, o) => t + o.capacity, 0))}</Num>
+      <Num>{allocated.length === 0 ? none : count(allocated.reduce((t, n) => t + n, 0))}</Num>
       <Num>{count(offerings.reduce((t, o) => t + o.estimated, 0))}</Num>
       <Num>{count(offerings.reduce((t, o) => t + o.estimated * o.days, 0))}</Num>
       <Num>{hoursOf(offerings.reduce((t, o) => t + o.estimated * o.hours, 0))}</Num>
@@ -392,16 +403,16 @@ const totalRow = "border-t-2 font-semibold";
 export interface ProgramAreaReportProps {
   /** The program area's name, such as Summer. */
   area: string;
-  /** The area's own notes, for what spans its programs. */
+  /** The program area's own notes, for what spans its programs. */
   notes: string[] | null;
   /** Every warning in the Financial Plan: its own are listed and on its calendar, and any about one of its rows show there. */
   warnings: PlanWarning[];
   statement: { revenue: AccountAmount[]; direct: AccountAmount[]; indirect: AccountAmount[] };
-  /** Its total revenue and expenses, which its offerings' and what's charged to the area itself add up to. */
+  /** Its total revenue and expenses, which its offerings' and what's charged to the program area itself add up to. */
   total: InAndOut | null;
   programs: ProgramSettings[];
   offerings: ReportOffering[];
-  /** This area's report key. */
+  /** This program area's report key. */
   areaKey: string;
   /** Its activity blocks, for its calendar, and the days CSC is closed. */
   schedule: ScheduleBlock[];
@@ -409,7 +420,7 @@ export interface ProgramAreaReportProps {
   /** The calendar's day. Kept by the report when not given. */
   day?: string | null;
   onDayChange?: (day: string) => void;
-  /** The area plan's own fixed costs and staff time outside its programs. */
+  /** The Program Plan's own fixed costs and staff time outside its programs. */
   fixedCosts: FixedCost[];
   staffTime: StaffTime[];
   /** The Financial Plan's year, which heads the term that covers the whole year. */
@@ -469,7 +480,7 @@ export function ProgramAreaReport({
           label="Revenue and expenses"
           sections={[
             { title: "Revenue", accounts: statement.revenue },
-            { title: "Direct costs", accounts: statement.direct, leaves: "Gross" },
+            { title: "Direct costs", accounts: statement.direct, leaves: "Gross margin" },
             { title: "Indirect costs", accounts: statement.indirect, leaves: "Net" },
           ]}
         />
@@ -488,7 +499,7 @@ export function ProgramAreaReport({
             <>
               {charged && (
                 <TableRow highlight={false} className="border-t-2">
-                  <TableCell className={pinned}>Charged to the area</TableCell>
+                  <TableCell className={pinned}>Charged to the program area</TableCell>
                   <InOut money={charged} />
                 </TableRow>
               )}
@@ -511,9 +522,9 @@ export function ProgramAreaReport({
             <>
               <Breakeven offering={o} warnings={warnings} />
               <OfferingNumber offering={o} field="capacity">
-                {count(o.max)}
+                {count(o.capacity)}
               </OfferingNumber>
-              <Room offering={o} warnings={warnings} />
+              <AllocatedCapacity offering={o} warnings={warnings} />
               <OfferingNumber offering={o} field="target_enrollment">
                 {count(o.estimated)}
               </OfferingNumber>

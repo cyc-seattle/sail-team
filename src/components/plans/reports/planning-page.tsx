@@ -430,7 +430,7 @@ export function PlanningPage({ plans, actions }: { plans: ListedPlan[]; actions:
               <TableHead>Plan</TableHead>
               <TableHead className="text-right">Revenue</TableHead>
               <TableHead className="text-right">Expenses</TableHead>
-              <TableHead className="text-right">Net</TableHead>
+              <TableHead className="text-right">Change in net assets</TableHead>
               <TableHead>
                 <span className="sr-only">Actions</span>
               </TableHead>

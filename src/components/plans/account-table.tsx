@@ -16,7 +16,7 @@ export interface AccountColumn {
 export interface AccountLine {
   key: string;
   name: string;
-  /** How it was worked out, under its name. */
+  /** How it was calculated, under its name. */
   detail?: string | null;
   values: ReactNode[];
 }
@@ -24,7 +24,7 @@ export interface AccountLine {
 /** One account's row: its number, its name, then a value for each column. */
 export interface AccountTableRow {
   key: string;
-  /** Its number in the chart of accounts. None for a share of a pool, such as G&A. */
+  /** Its number in the chart of accounts. None for an indirect cost pool, such as Management and general. */
   number: string | null;
   name: string;
   note?: string | null;
@@ -44,7 +44,7 @@ export interface AccountTableFooter {
 }
 
 export interface AccountTableGroup {
-  /** Its heading, such as Revenue or G&A. */
+  /** Its heading, such as Revenue or Management and general. */
   title?: string;
   rows: AccountTableRow[];
   footers?: AccountTableFooter[];

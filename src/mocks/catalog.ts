@@ -6,31 +6,20 @@ type Row = Record<string, unknown>;
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
-/** Where each account goes on Form 990, by number. */
-const form990: Record<string, [string, string]> = {
-  "4100": ["VIII", "2a"],
-  "4200": ["VIII", "2a"],
-  "4500": ["VIII", "1f"],
-  "5010": ["IX", "7"],
-  "5030": ["IX", "7"],
-  "5020": ["IX", "10"],
-  "6110": ["IX", "23"],
-  "6310": ["IX", "16"],
-};
-
+// Each account with its Form 990 line, as the catalog reads it.
 const accounts: Row[] = [
-  ...tables["accounts"]!.map((a) => {
-    const [part, line] = form990[a["number"] as string] ?? [null, null];
-    return { ...a, form_990_part: part, form_990_line: line };
-  }),
+  ...tables["accounts"]!.map((a) => ({
+    ...a,
+    form_990_line_id: tables["form_990_lines"]!.find((l) => l["id"] === a["form_990_line_id"]) ?? null,
+  })),
   {
     id: id(37),
     number: "4110",
     name: "Summer camp refunds",
     type: "revenue",
-    form_990_part: null,
-    form_990_line: null,
+    form_990_line_id: null,
     default_function: "program",
+    included_in_mtdc: true,
     parent_id: null,
     contra_account_id: id(21),
     retired: false,
@@ -40,9 +29,9 @@ const accounts: Row[] = [
     number: "5120",
     name: "Launch fuel",
     type: "expense",
-    form_990_part: null,
-    form_990_line: null,
+    form_990_line_id: null,
     default_function: "program",
+    included_in_mtdc: true,
     parent_id: null,
     contra_account_id: null,
     retired: true,

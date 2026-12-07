@@ -1,16 +1,16 @@
 import { Loader2Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-/** Where held changes are: waiting, being applied, applied while platform works out the numbers, or refused. */
+/** Where held changes are: waiting, being applied, applied while platform calculates the numbers, or refused. */
 export type ApplyStatus =
   | { kind: "idle" }
   | { kind: "applying" }
-  /** `before` is the numbers' time when Apply began: newer ones mean platform has worked them out again. */
+  /** `before` is the numbers' time when Apply began: newer ones mean platform has calculated them again. */
   | { kind: "recalculating" | "stuck"; before?: string | null | undefined }
   | { kind: "failed"; reason: string };
 
 /**
- * The bar at the foot of the window while a Program Plan's report has changes to apply, or while platform works out
+ * The bar at the foot of the window while a Program Plan's report has changes to apply, or while platform calculates
  * the numbers again after Apply. Nothing shows otherwise.
  */
 export function ApplyBar({

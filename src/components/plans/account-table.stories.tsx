@@ -9,12 +9,12 @@ const amount = (cents: number) => [<Money key="amount" cents={cents} whole />];
 const meta = {
   component: AccountTable,
   args: {
-    label: "Fixed costs and G&A",
+    label: "Fixed costs",
     nameHead: "Cost",
     columns: [{ head: "Amount" }, { head: "MTDC", text: true }],
     groups: [
       {
-        title: "G&A",
+        title: "Management and general",
         rows: [
           {
             key: "insurance",
@@ -56,7 +56,7 @@ export const FixedCosts: Story = {
   },
 };
 
-/** An account opens to its lines, each with how it was worked out; one without lines doesn't open. */
+/** An account opens to its lines, each with how it was calculated; one without lines doesn't open. */
 export const Lines: Story = {
   args: {
     label: "Costs",

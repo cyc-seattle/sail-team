@@ -28,7 +28,7 @@ export const WrongValue: Story = {
 
 export const Applying: Story = { args: { status: { kind: "applying" } } };
 
-/** Applied, while platform works out the numbers again. */
+/** Applied, while platform calculates the numbers again. */
 export const Recalculating: Story = { args: { count: 0, status: { kind: "recalculating" } } };
 
 export const Stuck: Story = { args: { count: 0, status: { kind: "stuck" } } };
@@ -38,7 +38,7 @@ export const Refused: Story = {
   args: { count: 1, status: { kind: "failed", reason: "You don't have permission to access this." } },
 };
 
-/** With nothing to apply and nothing being worked out, there's no bar. */
+/** With nothing to apply and nothing being calculated, there's no bar. */
 export const Nothing: Story = {
   args: { count: 0 },
   play: async ({ canvas }) => {
