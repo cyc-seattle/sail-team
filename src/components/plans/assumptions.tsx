@@ -125,9 +125,11 @@ function NameCell({ children, warnings }: { children: ReactNode; warnings: PlanW
   );
 }
 
+const shareText = (value: number | null) => (value === null ? "—" : formatShare(value));
+
 /** What a bonus is, in words: "Summer Director: 10% of net, after indirect costs". */
 const bonusTerms = (b: Bonus) =>
-  `${b.role_name}: ${formatShare(b.bonus_rate)} of net, ${b.basis === "before_indirect_costs" ? "before" : "after"} indirect costs`;
+  `${b.role_name}: ${shareText(b.bonus_rate)} of net, ${b.basis === "before_indirect_costs" ? "before" : "after"} indirect costs`;
 
 /** A position's bonuses as their shares of net, each bonus's role and basis on hover, or on a tap on a phone. */
 function BonusCell({ bonuses }: { bonuses: Bonus[] }) {
@@ -142,7 +144,7 @@ function BonusCell({ bonuses }: { bonuses: Bonus[] }) {
           delay={100}
           className="cursor-default underline decoration-dotted underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
-          {bonuses.map((b) => formatShare(b.bonus_rate)).join(", ")}
+          {bonuses.map((b) => shareText(b.bonus_rate)).join(", ")}
         </PopoverTrigger>
         <PopoverContent side="top" className="w-auto" aria-label="Bonus">
           {bonuses.map((b) => (
