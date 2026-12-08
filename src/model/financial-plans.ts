@@ -139,6 +139,15 @@ export interface Totals {
   net_change_in_cash_cents: number;
 }
 
+/** The year's indirect costs, allocated to the program offerings by their share of MTDC (cyc-seattle/platform#498). */
+export interface IndirectTotals {
+  indirect_cents: number;
+  /** Every program offering's MTDC. */
+  program_mtdc_cents: number;
+  /** Indirect costs ÷ programs' MTDC, as platform calculated it. Null with no program MTDC. */
+  indirect_cost_rate: number | null;
+}
+
 /** One plan in a Financial Plan: its Operations Plan, or a program area's Program Plan. */
 export interface Plan {
   id: string;
@@ -207,6 +216,8 @@ export interface PnlRow extends ResultTerm {
   name: string;
   revenue_cents: number;
   expense_cents: number;
+  /** Its MTDC, which its share of indirect costs is by. */
+  mtdc_cents?: number;
   enrollment: number;
   days: number;
   sailor_days: number;
@@ -257,27 +268,13 @@ export interface Results {
   /** The engine that calculated them. None in results from before platform recorded it. */
   platform_version: string | null;
   totals: Totals;
+  /** The year's indirect costs and the programs' MTDC they're allocated by. None in results from before platform stored them. */
+  indirect: IndirectTotals | null;
   pnl: PnlRow[];
   lines: PlanLine[];
   warnings: ResultWarning[];
   /** None in results calculated before capital was ranked. */
   capital: CapitalResult[];
-  bonuses: BonusResult[];
-}
-
-/** What a bonus pays on its products' net in one term, or on the year for its offerings in no term. */
-export interface BonusResult {
-  bonus_owner_id: string;
-  role_name: string;
-  /** Its term, null for its offerings in no term. A term that covers the whole year has an id and no name. */
-  term_id?: string | null;
-  term_name: string | null;
-  term_starts_on: string | null;
-  /** Below zero when its products lose money, and then it pays nothing. */
-  net_cents: number;
-  bonus_cents: number;
-  /** How the bonus is calculated, the result first, one step a line. None in results from before platform explained it. */
-  bonus_explanation?: string | null;
 }
 
 /**

@@ -40,6 +40,7 @@ import {
   reportName,
   reportsOf,
   statementOf,
+  mtdcRows,
   withResults,
   areaTotal,
   storageOf,
@@ -155,18 +156,30 @@ function Report({ plan, inputs, report }: { plan: FinancialPlan; inputs: PlanInp
   const operations = plans.find((p) => p.kind === "operations");
   if (report === "overview") {
     const rows = overviewRows(plans, results.lines, inputs.offerings);
+    const offerings = Object.fromEntries(
+      Object.entries(inputs.offerings).map(([key, own]) => [key, withResults(own, results.pnl)]),
+    );
     return (
       <OverviewReport
         setId={set.id}
         note={set.note}
         notes={inputs.notes["rates"] ?? null}
         rows={rows}
-        offerings={Object.fromEntries(
-          Object.entries(inputs.offerings).map(([key, own]) => [key, withResults(own, results.pnl)]),
-        )}
+        offerings={offerings}
         warnings={warnings}
         explained={pnlRows(results.pnl)}
         year={yearOf(results.lines)}
+        indirect={results.indirect}
+        mtdc={
+          results.indirect
+            ? Object.fromEntries(
+                Object.entries(offerings).map(([key, own]) => [
+                  key,
+                  mtdcRows(own, results.lines, results.indirect!.program_mtdc_cents),
+                ]),
+              )
+            : {}
+        }
       />
     );
   }
@@ -188,12 +201,7 @@ function Report({ plan, inputs, report }: { plan: FinancialPlan; inputs: PlanInp
   }
   if (report === "rates") {
     return inputs.operations ? (
-      <RatesReport
-        assumptions={inputs.operations}
-        storage={storageOf(results.lines, plans)}
-        bonusAmounts={results.bonuses}
-        warnings={warnings}
-      />
+      <RatesReport assumptions={inputs.operations} storage={storageOf(results.lines, plans)} warnings={warnings} />
     ) : (
       <p className="text-sm text-muted-foreground">This Financial Plan has no Operations Plan yet.</p>
     );
@@ -205,7 +213,7 @@ function Report({ plan, inputs, report }: { plan: FinancialPlan; inputs: PlanInp
           results.lines.filter((l) => l.plan === operations?.id),
           inputs.products,
         )}
-        indirect={indirectCostsOf(results.lines, operations?.id ?? null)}
+        indirect={indirectCostsOf(results.lines)}
         fundraising={fundraisingOf(results.lines)}
         capital={capitalList(results, inputs.capital)}
         warnings={warnings}

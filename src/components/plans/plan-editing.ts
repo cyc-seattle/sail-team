@@ -13,12 +13,13 @@ export interface PlanEditing {
   /** Which values the person may change. */
   can: {
     settings: boolean;
-    indirectCostRate: boolean;
     fixedCosts: boolean;
     staffTime: boolean;
     offerings: boolean;
     /** The Operations Plan's rates, on Assumptions. */
     rates: boolean;
+    /** Each bonus's rates for each program, on Assumptions. */
+    bonuses: boolean;
   };
   /** Saves the area's notes, or a program's by its row's id, as soon as they're written; absent when they can't be. */
   saveAreaNotes?: ((notes: string[]) => Promise<void>) | undefined;

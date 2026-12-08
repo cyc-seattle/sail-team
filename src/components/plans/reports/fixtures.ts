@@ -2,7 +2,7 @@
 import type { Bonus, FixedCost, OperationsAssumptions, StaffTime } from "@/model/assumptions";
 import { formatCents } from "@/model/money";
 import type { ScheduleBlock, ScheduledActivity } from "@/model/schedule";
-import type { BonusResult, ListedPlan } from "@/model/financial-plans";
+import type { IndirectTotals, ListedPlan } from "@/model/financial-plans";
 import type {
   StorageCost,
   AccountAmount,
@@ -10,6 +10,7 @@ import type {
   CapitalItem,
   IndirectCost,
   LineAmount,
+  MtdcRow,
   OverviewRow,
   PlanWarning,
   Product,
@@ -114,7 +115,6 @@ export const summerPrograms: ProgramSettings[] = [
     staff_level: "Instructor",
     sailors_per_coach: 10,
     sailboats_per_powerboat: 3,
-    indirect_cost_rate: 0.15,
     notes: [
       "If there are more than 12 Guppies, add a **Junior Instructor**.",
       "Guppies sail Sailqubes. The Harpoon can take up to 10 instead.",
@@ -125,7 +125,6 @@ export const summerPrograms: ProgramSettings[] = [
     staff_level: "Senior Instructor",
     sailors_per_coach: 8,
     sailboats_per_powerboat: 6,
-    indirect_cost_rate: 0.15,
     notes: ["About a third bring their own Optis.", "Never fewer than 2 coaches on the water."],
   },
   {
@@ -134,7 +133,6 @@ export const summerPrograms: ProgramSettings[] = [
     staff_level: "Coach",
     sailors_per_coach: 10,
     sailboats_per_powerboat: null,
-    indirect_cost_rate: null,
     notes: null,
   },
 ];
@@ -337,7 +335,6 @@ export const doublehandedPrograms: ProgramSettings[] = [
     staff_level: "Coach",
     sailors_per_coach: 8,
     sailboats_per_powerboat: 8,
-    indirect_cost_rate: 0.2,
     notes: ["Travel regattas take two coaches."],
   },
   { name: "K-Pod", staff_level: "Coach", sailors_per_coach: 10, sailboats_per_powerboat: 8, notes: null },
@@ -346,7 +343,6 @@ export const doublehandedPrograms: ProgramSettings[] = [
     staff_level: "Head Coach",
     sailors_per_coach: 12,
     sailboats_per_powerboat: 10,
-    indirect_cost_rate: 0.2,
     notes: ["Most sailors bring their own 420s."],
   },
 ];
@@ -481,38 +477,33 @@ export const indirectCosts: IndirectCost[] = [
     name: "Director's salary",
     pool: "Management and general",
     total_cents: 5_400_000,
-    recovered_cents: 4_900_000,
   },
   {
     number: "6110",
     name: "Insurance",
     pool: "Management and general",
     total_cents: 1_800_000,
-    recovered_cents: 1_600_000,
   },
   {
     number: "6210",
     name: "Accounting",
     pool: "Management and general",
     total_cents: 600_000,
-    recovered_cents: 550_000,
   },
   {
     number: "6220",
     name: "Clubspot and QuickBooks",
     pool: "Management and general",
     total_cents: 450_000,
-    recovered_cents: 400_000,
   },
   {
     number: "6020",
     name: "Program Director",
     pool: "Program admin",
     total_cents: 3_300_000,
-    recovered_cents: 3_300_000,
   },
-  { number: "6310", name: "Clubhouse fee", pool: "Space", total_cents: 1_200_000, recovered_cents: 900_000 },
-  { number: "6320", name: "Dinghy floats", pool: "Space", total_cents: 800_000, recovered_cents: 600_000 },
+  { number: "6310", name: "Clubhouse fee", pool: "Space", total_cents: 1_200_000 },
+  { number: "6320", name: "Dinghy floats", pool: "Space", total_cents: 800_000 },
 ];
 
 export const fundraising = {
@@ -563,53 +554,14 @@ export const capital: { items: CapitalItem[]; available_cents: number } = {
 const programDirectorBonus: Bonus = {
   key: "pd-bonus",
   role_name: "Program Director",
-  bonus_rate: 0.1,
-  basis: "after_indirect_costs",
-  products: ["Guppies", "J-Pod", "Opti Camp"],
+  programs: [
+    { key: "pd-guppies", program: "Guppies", bonus_rate: 0.1, shared_cost_rate: 0.15 },
+    { key: "pd-j-pod", program: "J-Pod", bonus_rate: 0.1, shared_cost_rate: 0.15 },
+    { key: "pd-opti-camp", program: "Opti Camp", bonus_rate: 0.05, shared_cost_rate: 0.2 },
+  ],
   account: { number: "5030", name: "Salaries" },
   position: "Program Director",
 };
-
-/** What each bonus pays: Summer Director's on a loss in Fall pays nothing, and Program Director's on its offerings in no term. */
-export const bonusAmounts: BonusResult[] = [
-  {
-    bonus_owner_id: "summer",
-    role_name: "Summer Director",
-    term_name: "Fall",
-    term_starts_on: "2027-09-01",
-    net_cents: -120_050,
-    bonus_cents: 0,
-  },
-  {
-    bonus_owner_id: "pd-bonus",
-    role_name: "Program Director",
-    term_name: null,
-    term_starts_on: null,
-    net_cents: 1_800_000,
-    bonus_cents: 180_000,
-    bonus_explanation: [
-      "$1,800.00 = 10% × $18,000.00 bonus base",
-      "$18,000.00 bonus base = $52,000.00 revenue − $27,500.00 direct costs − $6,500.00 indirect costs",
-      "$6,500.00 indirect costs = 25% indirect cost rate × ($24,000.00 MTDC + $2,000.00 bonus and its payroll tax)",
-    ].join("\n"),
-  },
-  {
-    bonus_owner_id: "pd-bonus",
-    role_name: "Program Director",
-    term_name: "Summer",
-    term_starts_on: "2027-06-16",
-    net_cents: 4_512_340,
-    bonus_cents: 451_234,
-  },
-  {
-    bonus_owner_id: "summer",
-    role_name: "Summer Director",
-    term_name: "Summer",
-    term_starts_on: "2027-06-16",
-    net_cents: 3_100_000,
-    bonus_cents: 155_000,
-  },
-];
 
 const fixedCost = (
   key: string,
@@ -675,7 +627,6 @@ export const reportAssumptions: OperationsAssumptions = {
       ga_share: 0.6,
       hourly_coaching_rate_cents: null,
       remainder_pool: "Management and general",
-      bonuses: [],
     },
     {
       key: "pd",
@@ -685,7 +636,6 @@ export const reportAssumptions: OperationsAssumptions = {
       ga_share: 0.1,
       hourly_coaching_rate_cents: 3_500,
       remainder_pool: "Program admin",
-      bonuses: [programDirectorBonus],
     },
   ],
   charges: [
@@ -753,9 +703,7 @@ export const reportAssumptions: OperationsAssumptions = {
     {
       key: "summer",
       role_name: "Summer Director",
-      bonus_rate: 0.05,
-      basis: "before_indirect_costs",
-      products: ["Guppies", "Opti Camp"],
+      programs: [{ key: "summer-opti-camp", program: "Opti Camp", bonus_rate: 0.08, shared_cost_rate: 0.2 }],
       account: { number: "5030", name: "Salaries" },
       position: null,
     },
@@ -1189,3 +1137,46 @@ export const rowWarnings: PlanWarning[] = [
   ),
   rowWarning("r7", "capital_unranked", "capital-Trailer", "non-program", "Add Trailer to the capital list to rank it."),
 ];
+
+/** Each program's MTDC, its share, and the indirect costs it takes: four fifths of its area's direct costs, split evenly. */
+export const mtdc: Record<string, MtdcRow[]> = (() => {
+  const programs = overviewRows
+    .filter((r) => (areaOfferings[r.report] ?? []).length > 0)
+    .flatMap((r) => {
+      const names = [...new Set((areaOfferings[r.report] ?? []).map((o) => o.program))].sort();
+      return names.map((name) => ({
+        report: r.report,
+        name,
+        mtdc_cents: Math.round((r.direct_cents * 0.8) / names.length),
+      }));
+    });
+  const total = programs.reduce((t, p) => t + p.mtdc_cents, 0);
+  const indirect = overviewRows.filter((r) => r.report !== "non-program").reduce((t, r) => t + r.indirect_cents, 0);
+  let left = indirect;
+  const rows = programs.map((p, i) => {
+    const cents = i === programs.length - 1 ? left : Math.round((indirect * p.mtdc_cents) / total);
+    left -= cents;
+    return {
+      report: p.report,
+      row: { name: p.name, mtdc_cents: p.mtdc_cents, share: p.mtdc_cents / total, indirect_cents: cents },
+    };
+  });
+  return Object.fromEntries(
+    [...new Set(rows.map((r) => r.report))].map((report) => [
+      report,
+      rows.filter((r) => r.report === report).map((r) => r.row),
+    ]),
+  );
+})();
+
+/** The year's indirect costs and programs' MTDC, as platform stores them, adding up to `mtdc`. */
+export const indirectTotals: IndirectTotals = (() => {
+  const every = Object.values(mtdc).flat();
+  const indirect_cents = every.reduce((t, r) => t + r.indirect_cents, 0);
+  const program_mtdc_cents = every.reduce((t, r) => t + r.mtdc_cents, 0);
+  return {
+    indirect_cents,
+    program_mtdc_cents,
+    indirect_cost_rate: Math.round((indirect_cents / program_mtdc_cents) * 10_000) / 10_000,
+  };
+})();

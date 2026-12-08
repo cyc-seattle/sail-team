@@ -19,12 +19,12 @@ Feature: Seeing the Financial Plans
   Planning is where planners, and anyone else who can read plans, see the Financial Plans as a set of reports: an
   Overview, the Assumptions, one for each program area, and Operations, with other revenue, the indirect costs,
   contributions and grants, and capital purchases. A program area's report includes its coaches' wages, its powerboats, and its indirect
-  costs, such as the office: each program's indirect cost rate times its offerings' MTDC. A Plan Writer can rename any Financial Plan, change its note,
+  costs, such as the office: its offerings' share of every program's MTDC, times the year's indirect costs. A Plan Writer can rename any Financial Plan, change its note,
   duplicate one, and delete a draft here. A Plan Admin can also freeze a draft, make one active from a date,
   and archive one, from its report or right in Planning's list. In a draft, a Plan Writer also changes a program area's
   assumptions on its report: its notes and its programs' notes save as they're written, and its programs' settings,
   fixed costs, staff time, and its offerings' capacity, target and fee wait for Apply, which calculates the numbers
-  again. A Plan Admin also changes a program's indirect cost rate there. Everything else about a plan is changed
+  again. On Assumptions, a Plan Writer changes the year's rates and each bonus's rates for each program. Everything else about a plan is changed
   through their AI. Every plan and number here is made up for the run.
 
   Rule: Planning lists every Financial Plan in one table, under its year, newest first
@@ -80,7 +80,7 @@ Feature: Seeing the Financial Plans
 
     Scenario: A Program Plan in a frozen Financial Plan
       Given I'm a planner who can read plans
-      And a frozen Financial Plan whose Youth Racing offering took in $10,000, paid $3,000 of coaches' wages, and pays 50% of them toward the office
+      And a frozen Financial Plan whose Youth Racing offering took in $10,000, paid $3,000 of coaches' wages, and has the office's $1,500 to itself
       And I've signed in
       When I open Youth Racing's report in that Financial Plan
       Then it shows $10,000 of revenue, $3,000 of coaches' wages, and $1,500 of the office
@@ -90,11 +90,10 @@ Feature: Seeing the Financial Plans
       Given I'm a planner who can read plans
       And a draft Financial Plan whose Operations Plan pays coaches $30 an hour and has $1,000 of office costs
       And its only Program Plan has an offering with a coach on every practice, 100 hours in all
-      And its program pays 50% of its MTDC as indirect costs
       And I've signed in
       When I open Youth Racing's report in the draft
       Then it shows $3,000 of coaches' wages
-      And it shows $1,500 of the office
+      And it shows $1,000 of the office
 
   Rule: A program area's budget shows revenue, expenses and net for each term, and each program within it
 
@@ -110,8 +109,8 @@ Feature: Seeing the Financial Plans
 
     Scenario: A Financial Plan started from it doesn't change its numbers
       Given I'm a planner who can read plans
-      And a frozen Financial Plan named "Budget" whose Youth Racing offering spent $5,000 and paid 20% of it toward the office
-      And a Financial Plan started from "Budget" whose program pays 40%
+      And a frozen Financial Plan named "Budget" whose Youth Racing offering spent $5,000, with $1,000 of office costs
+      And a Financial Plan started from "Budget" whose office costs $2,000
       And I've signed in
       When I open Youth Racing's report in "Budget"
       Then it shows $1,000 of the office
@@ -196,7 +195,7 @@ Feature: Seeing the Financial Plans
 
     Scenario: A frozen Financial Plan's assumptions can't be changed
       Given I'm a Plan Writer
-      And a frozen Financial Plan whose Youth Racing offering took in $10,000, paid $3,000 of coaches' wages, and pays 50% of them toward the office
+      And a frozen Financial Plan whose Youth Racing offering took in $10,000, paid $3,000 of coaches' wages, and has the office's $1,500 to itself
       And I've signed in
       When I open Youth Racing's report in that Financial Plan
       And I open its assumptions

@@ -4,7 +4,7 @@ export interface CatalogAccount {
   number: string;
   name: string;
   type: "revenue" | "expense" | "asset" | "liability" | "net_assets";
-  /** Whether its costs count in MTDC, which indirect cost rates apply to. */
+  /** Whether its costs count in MTDC, which indirect costs are allocated by. */
   included_in_mtdc: boolean;
   /** Its line on Form 990, from the catalog's `form_990_lines`, or none. */
   form_990_line_id: { part: string; line: string; name: string } | null;

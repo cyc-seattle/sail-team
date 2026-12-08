@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
 import { withRouter } from "../../../../.storybook/with-router";
-import { areaOfferings, operationsNotes, overviewRows, warnings, year } from "./fixtures";
+import { areaOfferings, indirectTotals, mtdc, operationsNotes, overviewRows, warnings, year } from "./fixtures";
 import { OverviewReport } from "./overview-report";
 
 const meta = {
@@ -17,6 +17,8 @@ const meta = {
     offerings: areaOfferings,
     warnings,
     year,
+    indirect: indirectTotals,
+    mtdc,
   },
 } satisfies Meta<typeof OverviewReport>;
 export default meta;
@@ -120,5 +122,28 @@ export const NoNotes: Story = {
   args: { note: null, notes: null },
   play: async ({ canvas }) => {
     await expect(canvas.queryByText("Notes", { selector: "h2" })).toBeNull();
+  },
+};
+
+/**
+ * The year's indirect costs, the programs' MTDC and the indirect cost rate, as platform stored them, then each
+ * program's MTDC, its share, and the indirect costs it takes, adding up to them.
+ */
+export const IndirectCostsByMtdc: Story = {
+  play: async ({ canvas }) => {
+    const section = canvas.getByRole("region", { name: "Indirect costs by MTDC" });
+    await expect(section).toHaveTextContent(/Indirect cost rate\d+\.\d%/);
+    const table = within(section).getByRole("table", { name: "Indirect costs by MTDC" });
+    await expect(table.querySelector("tfoot")).toHaveTextContent("All programs");
+    await expect(table.querySelector("tfoot")).toHaveTextContent("100.0%");
+    await expect(within(table).getByRole("row", { name: /^Opti Green/ })).toBeVisible();
+  },
+};
+
+/** Results calculated before platform stored the year's indirect costs show no section for them. */
+export const IndirectCostsNotStored: Story = {
+  args: { indirect: null, mtdc: {} },
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByRole("region", { name: "Indirect costs by MTDC" })).toBeNull();
   },
 };

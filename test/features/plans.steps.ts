@@ -197,23 +197,20 @@ Then("I can switch to Assumptions, Youth Racing, Adult Sailing, and Operations",
 
 // A program area's report.
 /** A Financial Plan whose camp has a coach at $30 an hour on ten 10-hour practices, and $1,000 of office costs. */
-async function coachedCamp(club: Club): Promise<{ set: string; youth: string }> {
+async function coachedCamp(club: Club, office = 100_000): Promise<{ set: string; youth: string }> {
   const { set, operations, youth } = await draftWithPlans(club, "Budget");
   const level = await club.coachRate(operations, 3_000);
-  await club.office(operations, 100_000);
+  await club.office(operations, office);
   const camp = await club.offering(youth, OFFERING, 10, 100_000);
   await club.practices(youth, camp["id"] as string, campDays(club), "08:00:00", "18:00:00", level);
   return { set, youth };
 }
 
-/** The Youth Racing plan of the draft a scenario made with `coachedCamp`. */
-let campPlan: string | undefined;
-
 Given(
-  "a frozen Financial Plan whose Youth Racing offering took in $10,000, paid $3,000 of coaches' wages, and pays 50% of them toward the office",
+  "a frozen Financial Plan whose Youth Racing offering took in $10,000, paid $3,000 of coaches' wages, and has the office's $1,500 to itself",
   async ({ club }) => {
-    const { set, youth } = await coachedCamp(club);
-    await club.indirectCostRate(youth, 0.5);
+    // Its only program, so it takes every indirect cost by its share of MTDC.
+    const { set } = await coachedCamp(club, 150_000);
     opened.set = set;
     await club.freeze(opened.set);
   },
@@ -222,13 +219,9 @@ Given(
 Given(
   "a draft Financial Plan whose Operations Plan pays coaches $30 an hour and has $1,000 of office costs",
   async ({ club }) => {
-    ({ set: opened.set, youth: campPlan } = await coachedCamp(club));
+    ({ set: opened.set } = await coachedCamp(club));
   },
 );
-
-Given("its program pays 50% of its MTDC as indirect costs", async ({ club }) => {
-  await club.indirectCostRate(campPlan!, 0.5);
-});
 
 Given("its only Program Plan has an offering with a coach on every practice, 100 hours in all", async () => {
   // Ten days of camp from 8am to 6pm, each in a block with one coach, made with the Financial Plan above.
@@ -317,21 +310,20 @@ Then(/^it shows (\$[\d,]+) of the office$/, async ({ page }, amount: string) => 
 
 // A frozen Financial Plan keeps its P&L.
 Given(
-  "a frozen Financial Plan named {string} whose Youth Racing offering spent $5,000 and paid 20% of it toward the office",
+  "a frozen Financial Plan named {string} whose Youth Racing offering spent $5,000, with $1,000 of office costs",
   async ({ club }, name: string) => {
     named.clear();
     const { set, operations, youth } = await draftWithPlans(club, name);
     await club.office(operations, 100_000);
     await club.offering(youth, OFFERING, 10, 100_000, 500_000);
-    await club.indirectCostRate(youth, 0.2);
     await club.freeze(set);
     named.set(name, set);
   },
 );
 
-Given("a Financial Plan started from {string} whose program pays 40%", async ({ club }, name: string) => {
+Given("a Financial Plan started from {string} whose office costs $2,000", async ({ club }, name: string) => {
   const { set, plans } = await club.startFrom(named.get(name)!, `After ${name}`);
-  await club.indirectCostRate(plans.get(club.areaId!)!, 0.4);
+  await club.setLine(plans.get("operations")!, "Office rent", 200_000);
   await club.freeze(set);
 });
 

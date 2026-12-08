@@ -18,8 +18,8 @@ column too narrow.
 - "Enrollment", not "Sailors and days" or "Sailors by session".
 - "Staff levels", not "Coach and staff pay".
 - "Duplicate", not "Start a draft from this".
-- For indirect costs, "Recovered", "Under-recovered" and "Over-recovered" everywhere, never "Allocated", "Unallocated"
-  or "Not recovered": "Under-recovered indirect costs".
+- For indirect costs, "Allocated" and "Unallocated" everywhere, never "Recovered", "Under-recovered" or
+  "Over-recovered": the programs' offerings are allocated the year's indirect costs by their share of MTDC.
 
 No parentheticals in a label or a line's name. "Card fees", not "Card fees paid (ASSUMPTIONS)". If the bracket repeats
 the name, drop it. If it says something new, it belongs in a note.
@@ -135,8 +135,8 @@ instructor and a coach are different staff levels. Offerings are numbered the wa
     </tr>
     <tr>
       <td>Direct costs, Indirect costs</td>
-      <td>Overhead, Shared costs, Shared share</td>
-      <td>The two kinds of cost on a P&amp;L</td>
+      <td>Overhead, Shared share</td>
+      <td>The two kinds of cost on a P&amp;L. "Shared costs" means only what a bonus base takes for them</td>
     </tr>
     <tr>
       <td>Gross margin</td>
@@ -146,7 +146,20 @@ instructor and a coach are different staff levels. Offerings are numbered the wa
     <tr>
       <td>Indirect cost rate</td>
       <td>G&amp;A %, Overhead rate, Allocation rate</td>
-      <td>The share of its MTDC a product pays as indirect costs, fixed for the year</td>
+      <td>The year's indirect costs ÷ every program offering's MTDC. Platform works it out; no one sets it</td>
+    </tr>
+    <tr>
+      <td>Bonus rate</td>
+      <td>Share of net, Bonus %</td>
+      <td>The share of a program's bonus base its bonus owner earns, set for each owner and program</td>
+    </tr>
+    <tr>
+      <td>Shared cost rate</td>
+      <td>Indirect cost rate (in a bonus base)</td>
+      <td>
+        A set charge on a program's MTDC that its bonus base takes for shared costs, in place of its indirect costs, set
+        for each bonus owner and program
+      </td>
     </tr>
     <tr>
       <td>Management and general</td>

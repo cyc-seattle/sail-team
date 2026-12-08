@@ -300,22 +300,6 @@ function operations(plan: string): Copy {
     function: "management",
   });
   const admin = c.add("plan_pools", "Program admin", { name: "Program admin", function: "program" });
-  // The board's indirect cost rates: none for boat storage.
-  for (const [p, rate] of [
-    ...[
-      products.guppies,
-      products.opti,
-      products.otters,
-      products.sailqube,
-      products.c420,
-      products.keelboat,
-      products.adventure,
-    ].map((p) => [p, 0.15] as const),
-    [products.jpod, 0.2] as const,
-    [products.storage, 0] as const,
-  ]) {
-    c.add("plan_indirect_cost_rates", `${p.name} rate`, { product_id: p.id, indirect_cost_rate: rate });
-  }
   const position = (name: string, salary: number, share: number, pool: string, coaching: number | null = null) =>
     c.add("plan_salaried_positions", name, {
       name,
@@ -356,13 +340,20 @@ function operations(plan: string): Copy {
   });
   const bonus = c.add("plan_bonus_owners", "Program Director bonus", {
     role_name: "Program Director",
-    bonus_rate: 0.05,
     account_id: accounts.salaries.id,
-    basis: "after_indirect_costs",
     position_id: c.id("Program Director"),
   });
-  for (const p of [products.guppies, products.opti, products.jpod]) {
-    c.add("plan_bonus_owner_products", `bonus ${p.name}`, { bonus_owner_id: bonus, product_id: p.id });
+  for (const [p, rate, shared] of [
+    [products.guppies, 0.05, 0.15],
+    [products.opti, 0.05, 0.15],
+    [products.jpod, 0.1, 0.2],
+  ] as const) {
+    c.add("plan_bonus_owner_products", `bonus ${p.name}`, {
+      bonus_owner_id: bonus,
+      product_id: p.id,
+      bonus_rate: rate,
+      shared_cost_rate: shared,
+    });
   }
   const line = (name: string, a: { id: string }, cents: number, type: string, center: string | null, more: Row = {}) =>
     budgetLine(c, name, a, cents, type, center, more);
@@ -819,7 +810,6 @@ const rowTables = [
   "plan_salaried_bookings",
   "plan_boat_rates",
   "plan_pools",
-  "plan_indirect_cost_rates",
   "plan_bonus_owners",
   "plan_bonus_owner_products",
   "plan_closed_dates",
@@ -882,6 +872,10 @@ function results(setRow: Row, calculatedAt: string, platformVersion: string | nu
         change_in_net_assets_cents: out.organization.change_in_net_assets_cents,
         capital_purchases_cents: out.organization.capital_purchases_cents,
         net_change_in_cash_cents: out.organization.net_change_in_cash_cents,
+        indirect_cents: out.organization.indirect.indirect_cents,
+        program_mtdc_cents: out.organization.indirect.program_mtdc_cents,
+        // A decimal, which Directus returns as a string.
+        indirect_cost_rate: out.organization.indirect.indirect_cost_rate?.toString() ?? null,
       },
     ],
     plan_result_lines: out.lines.map((l) => ({
@@ -905,6 +899,7 @@ function results(setRow: Row, calculatedAt: string, platformVersion: string | nu
       name: p.subject_id,
       revenue_cents: p.revenue_cents,
       expense_cents: p.expense_cents,
+      mtdc_cents: p.mtdc_cents,
       enrollment: p.enrollment,
       days: p.days,
       sailor_days: p.sailor_days,

@@ -3,7 +3,6 @@ import { expect, screen, userEvent, within } from "storybook/test";
 
 import {
   areaOfferings,
-  bonusAmounts,
   capital,
   doublehandedOfferings,
   doublehandedPrograms,
@@ -158,14 +157,7 @@ export const Assumptions: Story = {
   args: {
     current: "rates",
     warnings: everyWarning,
-    children: (
-      <RatesReport
-        assumptions={reportAssumptions}
-        storage={storageCosts}
-        bonusAmounts={bonusAmounts}
-        warnings={everyWarning}
-      />
-    ),
+    children: <RatesReport assumptions={reportAssumptions} storage={storageCosts} warnings={everyWarning} />,
   },
 };
 
@@ -232,17 +224,5 @@ export const StatementLineExplained: Story = {
     await expect(await screen.findByRole("dialog", { name: "How Insurance is calculated" })).toHaveTextContent(
       "$6,000.00 = $24,000.00 indirect costs × $45,000.00 Insurance ÷ $180,000.00 indirect costs",
     );
-  },
-};
-
-/** A bonus opens to its bonus base. */
-export const BonusExplained: Story = {
-  args: { ...Assumptions.args },
-  play: async ({ canvas }) => {
-    const bonuses = canvas.getByRole("table", { name: "Bonus amounts" });
-    await userEvent.click(within(bonuses).getByRole("button", { name: /^\$1,800/ }));
-    await expect(
-      await screen.findByRole("dialog", { name: "How Program Director's bonus is calculated" }),
-    ).toHaveTextContent("$1,800.00 = 10% × $18,000.00 bonus base");
   },
 };

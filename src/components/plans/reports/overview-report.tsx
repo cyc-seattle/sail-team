@@ -20,6 +20,7 @@ import {
   sortRows,
   totalOf,
   type EnrollmentRow,
+  type MtdcRow,
   type Explained,
   type Fee,
   type InAndOut,
@@ -30,6 +31,7 @@ import {
   type SortKey,
   type YearTotals,
 } from "@/model/reports";
+import type { IndirectTotals } from "@/model/financial-plans";
 import { distinct } from "@/model/warnings";
 import { cn } from "@/lib/utils";
 import { Figure } from "../figure";
@@ -262,6 +264,10 @@ export interface OverviewReportProps {
   year: YearTotals;
   /** Each program area's and program's P&L row, whose explanations their figures open to. */
   explained?: Map<string, Explained>;
+  /** The year's indirect costs and the programs' MTDC. None in results from before platform stored them. */
+  indirect?: IndirectTotals | null;
+  /** Each program's MTDC and the indirect costs it takes, by its area's report's key. */
+  mtdc?: Record<string, MtdcRow[]>;
 }
 
 const percent = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 0 });
@@ -442,6 +448,78 @@ function Year({ setId, year }: { setId: string; year: YearTotals }) {
   );
 }
 
+const exactPercent = new Intl.NumberFormat("en-US", {
+  style: "percent",
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+const exactShare = (share: number | null) => (share === null ? "—" : exactPercent.format(share));
+
+/**
+ * The year's indirect costs, the programs' MTDC they're allocated by, and the indirect cost rate, as platform stored
+ * them, then each program's MTDC, its share, and the indirect costs it takes, by program area.
+ */
+function IndirectByMtdc({
+  setId,
+  indirect,
+  areas,
+}: {
+  setId: string;
+  indirect: IndirectTotals;
+  areas: { row: OverviewRow; programs: MtdcRow[] }[];
+}) {
+  const every = areas.flatMap((a) => a.programs);
+  return (
+    <ReportSection id="indirect-costs-by-mtdc" title="Indirect costs by MTDC">
+      <dl className="grid w-fit grid-cols-[auto_auto] gap-x-8 gap-y-1 text-sm">
+        <dt className="text-muted-foreground">Indirect costs</dt>
+        <dd className="text-right tabular-nums">
+          <Money cents={indirect.indirect_cents} whole />
+        </dd>
+        <dt className="text-muted-foreground">Program MTDC</dt>
+        <dd className="text-right tabular-nums">
+          <Money cents={indirect.program_mtdc_cents} whole />
+        </dd>
+        <dt className="text-muted-foreground">Indirect cost rate</dt>
+        <dd className="text-right tabular-nums">{exactShare(indirect.indirect_cost_rate)}</dd>
+      </dl>
+      <Table aria-label="Indirect costs by MTDC">
+        <TableHeader>
+          <TableRow>
+            <TableHead className={pinned}>Program</TableHead>
+            <TableHead className="text-right">MTDC</TableHead>
+            <TableHead className="text-right">Share of MTDC</TableHead>
+            <TableHead className="text-right">Indirect costs</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {areas.map(({ row, programs }) => (
+            <Fragment key={row.report}>
+              <AreaRow setId={setId} row={row} span={3} />
+              {programs.map((p) => (
+                <TableRow key={p.name}>
+                  <TableCell className={cn(pinned, "pl-6")}>{p.name}</TableCell>
+                  <Amount cents={p.mtdc_cents} />
+                  <Count>{exactShare(p.share)}</Count>
+                  <Amount cents={p.indirect_cents} />
+                </TableRow>
+              ))}
+            </Fragment>
+          ))}
+        </TableBody>
+        <TableFooter className="bg-transparent">
+          <TableRow>
+            <TableCell className={pinned}>All programs</TableCell>
+            <Amount cents={every.reduce((t, p) => t + p.mtdc_cents, 0)} />
+            <Count>{exactShare(every.reduce((t, p) => t + (p.share ?? 0), 0))}</Count>
+            <Amount cents={every.reduce((t, p) => t + p.indirect_cents, 0)} />
+          </TableRow>
+        </TableFooter>
+      </Table>
+    </ReportSection>
+  );
+}
+
 /** The Financial Plan's note, then the notes every program follows, closed at first. Nothing when there are none. */
 function Notes({ note, notes }: { note: string | null; notes: string[] | null }) {
   if (!note?.trim() && notesOf(notes).length === 0) {
@@ -464,7 +542,7 @@ function Notes({ note, notes }: { note: string | null; notes: string[] | null })
 /**
  * A Financial Plan's year: its notes, closed at first, and the engine's warnings about no program area, then each
  * program area from revenue to net, sortable, then each program's budget, other revenue on its own, the year's revenue
- * by source, expenses by function and cash, then each program's enrollment and fees, in the order a program area's
+ * by source, expenses by function and cash, then indirect costs by MTDC, then each program's enrollment and fees, in the order a program area's
  * report shows them. Budget, enrollment and fees list program areas A to Z.
  */
 export function OverviewReport({
@@ -476,6 +554,8 @@ export function OverviewReport({
   warnings,
   year,
   explained = new Map(),
+  indirect = null,
+  mtdc = {},
 }: OverviewReportProps) {
   const [sort, setSort] = useState<Sort>(defaultSort);
   const nonProgram = rows.find((r) => r.report === "non-program");
@@ -562,6 +642,14 @@ export function OverviewReport({
       {nonProgram && <OtherRevenue setId={setId} row={nonProgram} />}
 
       <Year setId={setId} year={year} />
+
+      {indirect && (
+        <IndirectByMtdc
+          setId={setId}
+          indirect={indirect}
+          areas={areas.map(({ row }) => ({ row, programs: mtdc[row.report] ?? [] }))}
+        />
+      )}
 
       <ReportSection id="enrollment" title="Enrollment">
         <Table aria-label="Enrollment">

@@ -487,19 +487,10 @@ describe("productsOf", () => {
     ]);
   });
 
-  it("puts the unallocated indirect costs in a row of their own, last", () => {
-    const products = (cents: number) =>
-      productsOf([line("salary", null, 500), line("unrecovered:ga:insurance", null, cents)], []).map((p) => [
-        p.name,
-        p.direct_cents,
-      ]);
-    expect(products(700)).toEqual([
-      ["Organization", 500],
-      ["Under-recovered indirect costs", 700],
-    ]);
-    expect(products(-200)).toEqual([
-      ["Organization", 500],
-      ["Over-recovered indirect costs", -200],
+  it("leaves out what the organization keeps of the pools, which is in the indirect costs", () => {
+    const lines = [line("salary", null, 500), line("unallocated:ga:insurance", null, 700)];
+    expect(productsOf([...lines, line("unrecovered:ga:audit", null, -200)], [])).toEqual([
+      { name: "Organization", revenue_cents: 0, direct_cents: 500 },
     ]);
   });
 });
