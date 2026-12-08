@@ -40,6 +40,14 @@ async function rowsOf<T>(table: string, planIds: string[], fields = ["*"]): Prom
   return engineRows(table, await readAll(table, { plan_id: { _in: planIds } }, fields)) as T[];
 }
 
+/** No rows, when Directus refuses the table, as it does one that isn't there. */
+function noneIfForbidden(e: unknown): never[] {
+  if ((e as { errors?: { extensions?: { code?: string } }[] })?.errors?.[0]?.extensions?.code === "FORBIDDEN") {
+    return [];
+  }
+  throw e;
+}
+
 const byName = <T extends { name: string }>(rows: T[]) => [...rows].sort((a, b) => a.name.localeCompare(b.name));
 
 type Account = { number: string | null; name: string };
@@ -75,9 +83,10 @@ type StaffLevelRow = Pick<PlanStaffLevel, "hourly_rate_cents"> & {
   };
 };
 
-type BonusRow = Pick<PlanBonusOwner, "id" | "role_name" | "bonus_rate" | "basis" | "position_id"> & {
-  account_id: Account;
-};
+type BonusRow = Pick<PlanBonusOwner, "id" | "role_name" | "position_id"> &
+  Partial<Pick<PlanBonusOwner, "bonus_rate" | "basis">> & {
+    account_id: Account;
+  };
 
 /** The plan's staff levels with their rates, by role, then grade, as planning lists them. */
 function staffLevelsInOrder(rows: StaffLevelRow[]): OperationsAssumptions["staffLevels"] {
@@ -132,14 +141,9 @@ async function operationsAssumptions(
         fuel_per_hour_cents?: number | null;
         charter_per_day_cents?: number | null;
       }>("plan_boat_rates", [operations], ["*", "boat_class_id.id", "boat_class_id.name"]),
-      rowsOf<BonusRow>("plan_bonus_owners", planIds, [
-        "id",
-        "role_name",
-        "bonus_rate",
-        "basis",
-        "position_id",
-        ...accountFields,
-      ]),
+      // Every field, since platform moves the bonus rate to each program and drops the basis
+      // (cyc-seattle/platform#498).
+      rowsOf<BonusRow>("plan_bonus_owners", planIds, ["*", ...accountFields]),
       rowsOf<{ bonus_owner_id: string; product_id: { name: string } }>("plan_bonus_owner_products", planIds, [
         "bonus_owner_id",
         "product_id.name",
@@ -162,7 +166,7 @@ async function operationsAssumptions(
     .map((b) => ({
       key: b.id,
       role_name: b.role_name,
-      bonus_rate: b.bonus_rate,
+      bonus_rate: b.bonus_rate ?? null,
       basis: b.basis ?? null,
       products: bonusProducts
         .filter((p) => p.bonus_owner_id === b.id)
@@ -374,11 +378,12 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id">, plans: Pl
           "sailboats_per_powerboat",
           "notes",
         ]),
+        // Platform drops the table, and Directus refuses one it doesn't have (cyc-seattle/platform#498).
         rowsOf<PlanIndirectCostRate>("plan_indirect_cost_rates", ops ? [ops.id] : [], [
           "id",
           "product_id",
           "indirect_cost_rate",
-        ]),
+        ]).catch(noneIfForbidden),
         ops ? operationsAssumptions(ops.id, planIds) : null,
         rowsOf<BudgetRow>("plan_budget_lines", planIds, [
           "plan_id",

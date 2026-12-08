@@ -191,6 +191,42 @@ describe("reading a Financial Plan's inputs from Directus", () => {
     ]);
   });
 
+  it("reads a plan once platform drops the indirect cost rates and each bonus's one rate (cyc-seattle/platform#498)", async () => {
+    const directus = "https://directus.example.org";
+    server.use(
+      http.get(`${directus}/items/plan_indirect_cost_rates`, () =>
+        HttpResponse.json({ errors: [{ message: "Forbidden", extensions: { code: "FORBIDDEN" } }] }, { status: 403 }),
+      ),
+      http.get(`${directus}/items/plan_bonus_owners`, () =>
+        HttpResponse.json({
+          data: [
+            {
+              id: "bonus",
+              plan_id: ids.opsBudget,
+              role_name: "Program Director",
+              position_id: null,
+              account_id: { number: "5030", name: "Salaries" },
+            },
+          ],
+        }),
+      ),
+    );
+    try {
+      const { programs, operations } = await inputs(ids.budget);
+      expect(
+        Object.values(programs)
+          .flat()
+          .find((p) => p.name === "Guppies"),
+      ).toMatchObject({
+        indirect_cost_rate: null,
+        indirect_cost_rate_id: null,
+      });
+      expect(operations?.bonuses[0]).toMatchObject({ bonus_rate: null, basis: null });
+    } finally {
+      server.resetHandlers();
+    }
+  });
+
   it("reads the Operations Plan's other inputs, naming the accounts, pools and positions their rows point at", async () => {
     const { operations } = await inputs(ids.budget);
     expect(operations?.positions.find((p) => p.name === "Program Director")).toMatchObject({

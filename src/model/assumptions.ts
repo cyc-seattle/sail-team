@@ -91,8 +91,10 @@ export interface OperationsAssumptions {
 }
 
 /** A bonus on the net of some products, from the Operations Plan or a program area's plan. */
-export type Bonus = Pick<PlanBonusOwner, "role_name" | "bonus_rate" | "basis"> &
+export type Bonus = Pick<PlanBonusOwner, "role_name" | "basis"> &
   Keyed & {
+    /** Null once platform sets it for each program instead (cyc-seattle/platform#498). */
+    bonus_rate: number | null;
     /** The products whose net it's a share of. */
     products: string[];
     account: Account;
