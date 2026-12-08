@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { withPlanEditing } from "../../../.storybook/with-plan-editing";
 import { OperationsAssumptionsView } from "./assumptions";
-import { bonusAmounts, reportAssumptions } from "./reports/fixtures";
+import { reportAssumptions } from "./reports/fixtures";
 
 const meta = {
   component: OperationsAssumptionsView,
@@ -40,38 +40,33 @@ export const EditingRates: Story = {
   },
 };
 
-/** A position's bonus shows its share of net, and its role and basis on hover or a tap. */
-export const Bonus: Story = {
-  play: async ({ canvas }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "10%" }));
-    await waitFor(async () =>
-      expect(await screen.findByText("Program Director: 10% of net, after indirect costs")).toBeVisible(),
-    );
-  },
-};
-
-/** Every bonus, by account, with the products it's on and the position it pays, if any. */
+/** Every bonus, under the position it pays, with each of its programs' bonus rate and shared cost rate. */
 export const Bonuses: Story = {
   play: async ({ canvas }) => {
-    const table = canvas.getByRole("table", { name: "Bonuses" });
-    await expect(within(table).getByRole("row", { name: /Summer Director/ })).toHaveTextContent(
-      "5030Summer Director5%Before indirect costsGuppies, Opti Camp—",
-    );
+    const rows = within(canvas.getByRole("table", { name: "Bonuses" })).getAllByRole("row");
+    await expect(rows.map((r) => r.textContent)).toEqual([
+      "PositionProgramBonus rateShared cost rate",
+      "5030Program Director",
+      "Guppies10%15%",
+      "J-Pod10%15%",
+      "Opti Camp5%20%",
+      "5030Summer Director",
+      "Opti Camp8%20%",
+    ]);
   },
 };
 
-/** What each bonus pays in each term, in term order, then on its offerings in no term. A loss pays nothing. */
-export const BonusAmounts: Story = {
-  args: { bonusAmounts },
+/** A Plan Writer changes each program's bonus rate and shared cost rate in place, held until Apply. */
+export const EditingBonuses: Story = {
+  decorators: [
+    withPlanEditing({ settings: false, fixedCosts: false, staffTime: false, offerings: false, bonuses: true }),
+  ],
   play: async ({ canvas }) => {
-    const rows = within(canvas.getByRole("table", { name: "Bonus amounts" })).getAllByRole("row");
-    await expect(rows.map((r) => r.textContent)).toEqual([
-      "RoleTermNetBonus",
-      "Program DirectorSummer$45,123.40$4,512.34",
-      "Summer DirectorSummer$31,000.00$1,550.00",
-      "Summer DirectorFall−$1,200.50$0.00",
-      "Program DirectorNo term$18,000.00$1,800.00, how it's calculated",
-    ]);
+    const shared = canvas.getByRole("textbox", { name: "Guppies shared cost rate" });
+    await expect(shared).toHaveValue("15");
+    await userEvent.clear(shared);
+    await userEvent.type(shared, "18{Enter}");
+    await expect(canvas.getByText(/1 change/)).toBeVisible();
   },
 };
 

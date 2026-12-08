@@ -289,33 +289,6 @@ export class Club {
     });
   }
 
-  /**
-   * The camp's product's indirect cost rate in the Financial Plan that holds `plan`, such as 0.5 to pay half its MTDC as
-   * indirect costs. The rate is its Operations Plan's.
-   */
-  async indirectCostRate(plan: string, rate: number): Promise<void> {
-    const { financial_plan_id: set }: { financial_plan_id: string } = await asAdmin(
-      "GET",
-      `/items/plans/${plan}?fields=financial_plan_id`,
-    );
-    const [operations]: { id: string }[] = await asAdmin(
-      "GET",
-      `/items/plans?filter[financial_plan_id][_eq]=${set}&filter[kind][_eq]=operations&fields=id`,
-    );
-    const [row]: { id: string }[] = await asAdmin(
-      "GET",
-      `/items/plan_indirect_cost_rates?filter[plan_id][_eq]=${operations!.id}&filter[product_id][_eq]=${this.productId}&fields=id`,
-    );
-    if (row) {
-      await asAdmin("PATCH", `/items/plan_indirect_cost_rates/${row.id}`, { indirect_cost_rate: rate });
-    } else {
-      await this.inPlan("plan_indirect_cost_rates", operations!.id, {
-        product_id: this.productId,
-        indirect_cost_rate: rate,
-      });
-    }
-  }
-
   /** A plan's notes, in the planner's own words. */
   async notes(plan: string, notes: string[]): Promise<void> {
     await asAdmin("PATCH", `/items/plans/${plan}`, { notes });

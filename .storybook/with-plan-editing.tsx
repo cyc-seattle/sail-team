@@ -26,7 +26,7 @@ export function withPlanEditing(can: Partial<PlanEditing["can"]> = {}): Decorato
       staffLevels: storyStaffLevels,
       can: {
         settings: true,
-        indirectCostRate: false,
+        bonuses: false,
         fixedCosts: true,
         staffTime: true,
         offerings: true,

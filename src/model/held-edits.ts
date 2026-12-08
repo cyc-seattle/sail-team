@@ -1,7 +1,7 @@
-/** The plan tables whose values a report changes, held until Apply: a Program Plan's, or Assumptions' rates. */
+/** The plan tables whose values a report changes, held until Apply: a Program Plan's, or Assumptions' rates and bonuses. */
 export type HeldTable =
   | "plan_programs"
-  | "plan_indirect_cost_rates"
+  | "plan_bonus_owner_products"
   | "plan_budget_lines"
   | "plan_labor_lines"
   | "plan_offerings"

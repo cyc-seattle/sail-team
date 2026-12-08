@@ -63,8 +63,6 @@ export interface OperationsAssumptions {
       hourly_coaching_rate_cents: number | null;
       /** The pool that takes the salary its hours don't charge to programs. */
       remainder_pool: string | null;
-      /** The bonuses that pay it, which name it in `position_id`. */
-      bonuses: Bonus[];
     })[];
   charges: (Pick<PlanRevenueCharge, "name" | "rate" | "product_kinds" | "note"> &
     Keyed & {
@@ -90,17 +88,21 @@ export interface OperationsAssumptions {
   closedDays: (Pick<PlanClosedDate, "date" | "name"> & Keyed)[];
 }
 
-/** A bonus on the net of some products, from the Operations Plan or a program area's plan. */
-export type Bonus = Pick<PlanBonusOwner, "role_name" | "basis"> &
+/** A bonus on some programs' bonus bases, each with its own rates (cyc-seattle/platform#498). */
+export type Bonus = Pick<PlanBonusOwner, "role_name"> &
   Keyed & {
-    /** Null once platform sets it for each program instead (cyc-seattle/platform#498). */
-    bonus_rate: number | null;
-    /** The products whose net it's a share of. */
-    products: string[];
+    programs: BonusProgram[];
     account: Account;
     /** The salaried position it pays, if any. */
     position: string | null;
   };
+
+/** One of a bonus's programs: its share of the program's bonus base, and the set charge on its MTDC for shared costs. */
+export interface BonusProgram extends Keyed {
+  program: string;
+  bonus_rate: number;
+  shared_cost_rate: number;
+}
 
 /**
  * A budget line, with what it's charged to: a pool, an offering, a product, a program area, or CSC. Most are fixed

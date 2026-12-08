@@ -1,5 +1,5 @@
 import { Fragment, useState, type ReactNode } from "react";
-import { formatShare, type FixedCost, type StaffTime } from "@/model/assumptions";
+import type { FixedCost, StaffTime } from "@/model/assumptions";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { ScheduleBlock } from "@/model/schedule";
 import {
@@ -203,8 +203,6 @@ function ProgramSettingsList({ program: p }: { program: ProgramSettings }) {
   const editing = usePlanEditing();
   const row = (field: string) => ({ table: "plan_programs" as const, id: p.id!, field });
   const settings = !!editing?.can.settings && !!p.id;
-  // The rate is the Operations Plan's, so a program with no row there has none to change here.
-  const rate = !!editing?.can.indirectCostRate && !!p.indirect_cost_rate_id;
   return (
     <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1 text-sm">
       <dt className="text-muted-foreground">Staff level</dt>
@@ -246,21 +244,6 @@ function ProgramSettingsList({ program: p }: { program: ProgramSettings }) {
           />
         ) : (
           (p.sailboats_per_powerboat ?? none)
-        )}
-      </dd>
-      <dt className="text-muted-foreground">Indirect cost rate</dt>
-      <dd className="tabular-nums">
-        {rate ? (
-          <HeldNumber
-            refTo={{ table: "plan_indirect_cost_rates", id: p.indirect_cost_rate_id!, field: "indirect_cost_rate" }}
-            was={p.indirect_cost_rate ?? null}
-            kind="percent"
-            label={`${p.name} indirect cost rate`}
-          />
-        ) : p.indirect_cost_rate == null ? (
-          none
-        ) : (
-          formatShare(p.indirect_cost_rate)
         )}
       </dd>
     </dl>

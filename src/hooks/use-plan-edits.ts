@@ -22,7 +22,7 @@ import { reportKey } from "@/model/reports";
 /** What each table's rows are, as people call them. */
 const tableWords: Record<HeldTable, string> = {
   plan_programs: "programs",
-  plan_indirect_cost_rates: "indirect cost rates",
+  plan_bonus_owner_products: "bonuses",
   plan_budget_lines: "fixed costs",
   plan_labor_lines: "staff time",
   plan_offerings: "offerings",
@@ -99,11 +99,12 @@ export function usePlanEdits(
       staffLevels: (inputs?.operations?.staffLevels ?? []).map(({ id, name }) => ({ id, name })),
       can: {
         settings: can("plan_programs", ["staff_level_id", "sailors_per_coach", "sailboats_per_powerboat"]),
-        indirectCostRate: can("plan_indirect_cost_rates", ["indirect_cost_rate"]),
         fixedCosts: can("plan_budget_lines", ["amount_cents"]),
         staffTime: can("plan_labor_lines", ["staff_level_id", "hours"]),
         offerings: can("plan_offerings", ["capacity", "target_enrollment", "price_cents"]),
         rates: assumptions && canUpdateFields(permissions, "plan_rates", ["name", "amount_cents", "unit"]),
+        bonuses:
+          assumptions && canUpdateFields(permissions, "plan_bonus_owner_products", ["bonus_rate", "shared_cost_rate"]),
       },
       saveAreaNotes:
         area && can("plans", ["notes"])

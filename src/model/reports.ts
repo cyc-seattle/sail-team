@@ -120,10 +120,6 @@ export interface ProgramSettings {
   sailors_per_coach: number | null;
   /** How many of its sailboats on the water one powerboat can watch, or none when it needs no powerboats. */
   sailboats_per_powerboat: number | null;
-  /** The share of its MTDC it pays as indirect costs, fixed for the year, from the Operations Plan. */
-  indirect_cost_rate?: number | null;
-  /** The Operations Plan's row that holds the rate, which a Plan Admin changes. None when it has no rate. */
-  indirect_cost_rate_id?: string | null;
   /** Short notes the planning agent reads, each in inline markdown. */
   notes: string[] | null;
 }
@@ -164,6 +160,8 @@ export interface ReportOffering {
   /** What it takes in and spends, from the results. */
   revenue_cents?: number;
   expense_cents?: number;
+  /** Its MTDC, which its share of indirect costs is by, from the results. */
+  mtdc_cents?: number;
   /** How its revenue, expenses and break even are calculated, from the results. None in older results. */
   revenue_explanation?: string | null;
   expense_explanation?: string | null;
@@ -337,6 +335,36 @@ export function chargedToArea(offerings: ReportOffering[], area: InAndOut | null
 function groupsOf(offerings: ReportOffering[]): { name: string; offerings: ReportOffering[] }[] {
   const sorted = byStart(offerings);
   return programsOf(sorted).map((name) => ({ name, offerings: sorted.filter((o) => o.program === name) }));
+}
+
+/** A program's MTDC, its share of every program's, and the indirect costs allocated to it by that share. */
+export interface MtdcRow {
+  name: string;
+  mtdc_cents: number;
+  /** Its MTDC ÷ every program's. Null when no program has any. */
+  share: number | null;
+  indirect_cents: number;
+}
+
+/**
+ * Each program's MTDC and the indirect costs its offerings take, from their results, A to Z. The share is of
+ * `programMtdc`, every program offering's, as platform stored it.
+ */
+export function mtdcRows(
+  offerings: ReportOffering[],
+  lines: Pick<PlanLine, "key" | "cost_center_id" | "amount_cents" | "revenue">[],
+  programMtdc: number,
+): MtdcRow[] {
+  return groupsOf(offerings).map(({ name, offerings: own }) => {
+    const keys = new Set(own.map((o) => o.key));
+    const mtdc = own.reduce((total, o) => total + (o.mtdc_cents ?? 0), 0);
+    return {
+      name,
+      mtdc_cents: mtdc,
+      share: programMtdc === 0 ? null : mtdc / programMtdc,
+      indirect_cents: sum(lines.filter((l) => !l.revenue && isShare(l) && keys.has(l.cost_center_id ?? ""))),
+    };
+  });
 }
 
 /** What a sailor pays in a program, on average: for an offering, for a day, and for an hour on the water. */
@@ -655,32 +683,28 @@ export function overviewRows(
   });
 }
 
-/** One indirect cost, such as Management and general's insurance: what it costs, and how much the rates recover. */
+/** One indirect cost, such as Management and general's insurance, and what it costs. */
 export interface IndirectCost {
   number: string | null;
   name: string;
   /** Its pool, such as Management and general. */
   pool: string;
   total_cents: number;
-  /**
-   * The part the indirect cost rates recover from offerings. The rest is under-recovered, and stays with the
-   * organization, or is a credit there when they over-recover.
-   */
-  recovered_cents: number;
 }
 
 /**
- * What the organization keeps of a pooled line: what the rates under- or over-recover (`unrecovered:`), or, in results
- * from before cyc-seattle/platform#296, what other revenue covered (`offset:`).
+ * What the organization keeps of a pooled line: what no program takes when none has MTDC (`unallocated:`), or, in
+ * older results, what the indirect cost rates under- or over-recovered (`unrecovered:`, before
+ * cyc-seattle/platform#498) or other revenue covered (`offset:`, before cyc-seattle/platform#296).
  */
-const KEPT = ["unrecovered:", "offset:"];
+const KEPT = ["unallocated:", "unrecovered:", "offset:"];
 const keptPrefix = (line: Pick<PlanLine, "key">) => KEPT.find((p) => line.key.startsWith(p));
 
 /**
  * Each pool's lines at their full amount, added back up from every offering's indirect costs and the part the
  * organization keeps, by pool and account. A line takes the name of an offering's part, where there is one.
  */
-export function indirectCostsOf(lines: (Line & Pick<PlanLine, "plan">)[], operations: string | null): IndirectCost[] {
+export function indirectCostsOf(lines: Line[]): IndirectCost[] {
   const costs = new Map<string, IndirectCost>();
   for (const line of operating(lines).filter((l) => !l.revenue && (isShare(l) || keptPrefix(l)))) {
     const kept = keptPrefix(line);
@@ -691,7 +715,6 @@ export function indirectCostsOf(lines: (Line & Pick<PlanLine, "plan">)[], operat
       name: cost && kept ? cost.name : line.name,
       pool: poolName(line),
       total_cents: (cost?.total_cents ?? 0) + line.amount_cents,
-      recovered_cents: (cost?.recovered_cents ?? 0) + (kept || line.plan === operations ? 0 : line.amount_cents),
     });
   }
   return [...costs.values()].sort(
@@ -708,13 +731,10 @@ export interface Product {
   direct_cents: number;
 }
 
-/** The row for what the indirect cost rates leave with the organization (cyc-seattle/platform#296). */
-const UNDER_RECOVERED = "Under-recovered indirect costs";
-
 /**
  * What the Operations Plan sells, by product, from its offerings' lines, leaving out their indirect costs. Its costs
- * that are no offering's, such as a salary's rest charged to the organization, are a row of their own, and what the
- * indirect cost rates under-recover is one more, last.
+ * that are no offering's, such as a salary's rest charged to the organization, are a row of their own, last. What the
+ * organization keeps of the pools is in the indirect costs, not here.
  */
 export function productsOf(
   lines: (Line & Pick<PlanLine, "cost_center_id">)[],
@@ -723,10 +743,8 @@ export function productsOf(
   const productOf = new Map(offerings.map((o) => [o.key, o.product]));
   const idOf = new Map(offerings.flatMap((o) => (o.product_id ? [[o.product, o.product_id] as const] : [])));
   const products = new Map<string, Product>();
-  for (const line of operating(lines).filter((l) => !isShare(l))) {
-    const name = line.key.startsWith("unrecovered:")
-      ? UNDER_RECOVERED
-      : ((line.cost_center_id && productOf.get(line.cost_center_id)) ?? "Organization");
+  for (const line of operating(lines).filter((l) => !isShare(l) && !keptPrefix(l))) {
+    const name = (line.cost_center_id && productOf.get(line.cost_center_id)) ?? "Organization";
     const id = idOf.get(name);
     const product = products.get(name) ?? { name, ...(id && { id }), revenue_cents: 0, direct_cents: 0 };
     products.set(name, {
@@ -735,12 +753,8 @@ export function productsOf(
       direct_cents: product.direct_cents + (line.revenue ? 0 : line.amount_cents),
     });
   }
-  const last = (p: Product) => (p.name === UNDER_RECOVERED ? 2 : p.name === "Organization" ? 1 : 0);
-  return [...products.values()]
-    .sort((a, b) => last(a) - last(b) || a.name.localeCompare(b.name))
-    .map((p) =>
-      p.name === UNDER_RECOVERED && p.direct_cents < 0 ? { ...p, name: "Over-recovered indirect costs" } : p,
-    );
+  const last = (p: Product) => (p.name === "Organization" ? 1 : 0);
+  return [...products.values()].sort((a, b) => last(a) - last(b) || a.name.localeCompare(b.name));
 }
 
 /** Contributions and grants by account, and fundraising expenses by account. */
@@ -906,7 +920,7 @@ export function withResults(
     PnlRow,
     "level" | "subject_id" | "revenue_cents" | "expense_cents" | "allocated_capacity" | "breakeven_enrollment"
   > &
-    Partial<Pick<PnlRow, "revenue_explanation" | "expense_explanation" | "breakeven_explanation">>)[],
+    Partial<Pick<PnlRow, "mtdc_cents" | "revenue_explanation" | "expense_explanation" | "breakeven_explanation">>)[],
 ): ReportOffering[] {
   const rows = new Map(pnl.filter((p) => p.level === "offering").map((p) => [p.subject_id, p]));
   return offerings.map((o) => {
@@ -917,6 +931,7 @@ export function withResults(
       breakeven: row?.breakeven_enrollment ?? null,
       revenue_cents: row?.revenue_cents ?? 0,
       expense_cents: row?.expense_cents ?? 0,
+      mtdc_cents: row?.mtdc_cents ?? 0,
       revenue_explanation: row?.revenue_explanation ?? null,
       expense_explanation: row?.expense_explanation ?? null,
       breakeven_explanation: row?.breakeven_explanation ?? null,
@@ -960,7 +975,11 @@ export function storageOf(lines: (Line & Pick<PlanLine, "plan">)[], plans: Plan[
     add(
       area
         ? { payer: area, kind: "area", name: line.name }
-        : { payer: keptPrefix(line) ? "Under-recovered" : "Organization", kind: "organization", name: line.name },
+        : {
+            payer: line.key.startsWith("unrecovered:") ? "Under-recovered" : "Organization",
+            kind: "organization",
+            name: line.name,
+          },
       line.amount_cents,
     );
   }

@@ -93,12 +93,15 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   results record another engine hash in `platform_version` than `GET /frozen-plans/engine` says it was calculated
   with an older engine, though a new release with the same engine doesn't, and someone who can edit it can recalculate it (`POST /frozen-plans/drafts/<id>/results`). The reports
   also read what planners entered in its plans (`src/directus/plan-inputs.ts`): each plan's notes, each program's
-  settings, each offering with its activities, and the Operations Plan's rates, with each bonus on the position it
-  pays. `src/model/reports.ts` makes each report from those and the results: an offering's part of a pool (`pool:`
+  settings, each offering with its activities, and the Operations Plan's rates, with each bonus's bonus rate and
+  shared cost rate for each program (`plan_bonus_owner_products`). `src/model/reports.ts` makes each report from those and the results: an offering's part of a pool (`pool:`
   lines) is a plan's indirect costs, under the pool its line names in `pool_id`, and everything else of its own is
   direct. Nothing is read from a line's name. The Overview's Year is revenue by source, by the top line of each revenue account's Form
   990 line (platform's `revenueSource`, over every `form_990_lines` row), with the organization's cost of goods sold
-  account netted from other revenue, then expenses by function, then the change in net assets less capital purchases (`yearOf`). `/plans` lists every Financial Plan under its year,
+  account netted from other revenue, then expenses by function, then the change in net assets less capital purchases (`yearOf`). Below it, Indirect costs by MTDC shows the
+  year's indirect costs, the programs' MTDC and the indirect cost rate, all as platform stored them in `plan_results`
+  (cyc-seattle/platform#498), then each program's MTDC, its share, and the indirect costs its offerings take
+  (`mtdcRows`). The app never calculates the rate. `/plans` lists every Financial Plan under its year,
   newest first, with the day each is active from: a plan is active from its `effective_from`, and the one in force on a day is its year's
   with the latest date on or before it (`inForce` in `src/model/financial-plans.ts`, cyc-seattle/platform#251). Its
   note, at most 280 characters of inline Markdown (`src/components/inline-markdown.tsx`), shows behind its ⓘ, with the release that calculated its results, from their `platform_version`. Show drafts and
@@ -121,8 +124,8 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   from a date. On a draft's program area report, a Plan Writer changes its assumptions in place
   (`src/hooks/use-plan-edits.ts`, `src/directus/plan-edits.ts`): its notes and its programs' notes save as they're
   written, and its programs' settings, fixed costs, staff time, and its offerings' capacity, target and fee are held
-  until Apply, which writes each table's rows in one request and waits for platform's new numbers. Only a Plan Admin
-  changes a program's indirect cost rate, its row in the Operations Plan's `plan_indirect_cost_rates`. Whether a cost
+  until Apply, which writes each table's rows in one request and waits for platform's new numbers. On a draft's
+  Assumptions, the year's rates and each bonus's rates for each program are held until Apply the same way. Whether a cost
   counts in MTDC is its account's (`included_in_mtdc`), so it shows but doesn't change there. A club plan's
   old address, `/plans/club/<set>`, sends people to its
   Financial Plan.

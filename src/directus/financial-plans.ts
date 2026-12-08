@@ -4,7 +4,6 @@ import {
   inForce,
   platformRelease,
   today,
-  type BonusResult,
   type CapitalResult,
   type FinancialPlanSummary,
   type InForce,
@@ -118,10 +117,21 @@ async function readPlans(setId: string): Promise<Plan[]> {
  */
 async function readResults(setId: string, organizationId: string): Promise<Results | null> {
   const bySet = { financial_plan_id: { _eq: setId } };
-  const [totals, pnl, lines, warnings, capital, bonuses, pools, form990Lines, cogsAccounts] = await Promise.all([
-    readAll<Totals & { calculated_at: string | null; platform_version: string | null }>("plan_results", bySet, [
+  const [totals, pnl, lines, warnings, capital, pools, form990Lines, cogsAccounts] = await Promise.all([
+    readAll<
+      Totals & {
+        calculated_at: string | null;
+        platform_version: string | null;
+        indirect_cents: number | null;
+        program_mtdc_cents: number | null;
+        indirect_cost_rate: string | null;
+      }
+    >("plan_results", bySet, [
       ...totalFields,
       "platform_version",
+      "indirect_cents",
+      "program_mtdc_cents",
+      "indirect_cost_rate",
     ]),
     readAll<Omit<PnlRow, "plan"> & { plan_id: string | null }>("plan_result_pnl", bySet, [
       "level",
@@ -129,6 +139,7 @@ async function readResults(setId: string, organizationId: string): Promise<Resul
       "name",
       "revenue_cents",
       "expense_cents",
+      "mtdc_cents",
       "enrollment",
       "days",
       "sailor_days",
@@ -186,16 +197,6 @@ async function readResults(setId: string, organizationId: string): Promise<Resul
       "running_cents",
       "funded",
     ]),
-    readAll<Omit<BonusResult, "role_name"> & { name: string }>("plan_result_bonuses", bySet, [
-      "bonus_owner_id",
-      "name",
-      "term_id",
-      "term_name",
-      "term_starts_on",
-      "net_cents",
-      "bonus_cents",
-      "bonus_explanation",
-    ]),
     // A result line names its pool by id alone, so a draft's pool can go without changing its results.
     readAll<{ id: string; name: string }>("plan_pools", { plan_id: { financial_plan_id: { _eq: setId } } }, [
       "id",
@@ -212,7 +213,8 @@ async function readResults(setId: string, organizationId: string): Promise<Resul
   if (!totals[0]) {
     return null;
   }
-  const { calculated_at, platform_version, ...total } = totals[0];
+  const { calculated_at, platform_version, indirect_cents, program_mtdc_cents, indirect_cost_rate, ...total } =
+    totals[0];
   const poolNames = new Map(pools.map((p) => [p.id, p.name]));
   // Lines in results from before cyc-seattle/platform#475 explain themselves in another form, which isn't shown.
   const explained = pnl.some((p) => p.revenue_explanation !== null);
@@ -220,6 +222,14 @@ async function readResults(setId: string, organizationId: string): Promise<Resul
     calculated_at,
     platform_version: platform_version ?? null,
     totals: total,
+    indirect:
+      indirect_cents === null || program_mtdc_cents === null
+        ? null
+        : {
+            indirect_cents,
+            program_mtdc_cents,
+            indirect_cost_rate: indirect_cost_rate === null ? null : Number(indirect_cost_rate),
+          },
     pnl: pnl.map(({ plan_id, ...row }) => ({ ...row, plan: plan_id })),
     lines: lines.map((l) => ({
       key: l.line,
@@ -241,7 +251,6 @@ async function readResults(setId: string, organizationId: string): Promise<Resul
     })),
     warnings: warnings.map(({ plan_id, ...w }) => ({ ...w, plan: plan_id })),
     capital: capital.map(({ item_id, ...c }) => ({ ...c, key: item_id })).sort((a, b) => a.rank - b.rank),
-    bonuses: bonuses.map(({ name, ...b }) => ({ ...b, role_name: name })),
   };
 }
 

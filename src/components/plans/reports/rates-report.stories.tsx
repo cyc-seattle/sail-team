@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
-import { bonusAmounts, reportAssumptions, storageCosts } from "./fixtures";
+import { reportAssumptions, storageCosts } from "./fixtures";
 import { RatesReport } from "./rates-report";
 
 const meta = {
   component: RatesReport,
-  args: { assumptions: reportAssumptions, storage: storageCosts, bonusAmounts },
+  args: { assumptions: reportAssumptions, storage: storageCosts },
 } satisfies Meta<typeof RatesReport>;
 export default meta;
 type Story = StoryObj<typeof meta>;

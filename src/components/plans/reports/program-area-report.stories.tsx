@@ -81,9 +81,6 @@ export const AssumptionsOpen: Story = {
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByText("Assumptions", { selector: "h2" }));
     await expect(canvas.getByRole("list", { name: "J-Pod notes" })).toBeVisible();
-    // Each program's indirect cost rate, or none for a program without one.
-    await expect(canvas.getByRole("region", { name: "J-Pod" })).toHaveTextContent("Indirect cost rate20%");
-    await expect(canvas.getByRole("region", { name: "K-Pod" })).toHaveTextContent("Indirect cost rate—");
   },
 };
 
@@ -176,32 +173,8 @@ export const Editing: Story = {
     await userEvent.clear(sailboats);
     await userEvent.type(sailboats, "4{Enter}");
     await expect(canvas.getByRole("region", { name: "Changes" })).toHaveTextContent("2 changes to apply.");
-    // A Plan Writer reads the indirect cost rate, which only a Plan Admin sets.
-    await expect(canvas.queryByRole("textbox", { name: "Guppies indirect cost rate" })).toBeNull();
     await userEvent.click(canvas.getByRole("button", { name: "Discard" }));
     await expect(sailors).toHaveValue("10");
     await expect(sailboats).toHaveValue("3");
-  },
-};
-
-/** A Plan Admin changes a program's indirect cost rate, the Operations Plan's, where it has one. */
-export const EditingRates: Story = {
-  decorators: [withPlanEditing({ indirectCostRate: true })],
-  args: {
-    ...Summer.args,
-    programs: summerPrograms.map((p) => ({
-      ...p,
-      id: p.name,
-      indirect_cost_rate_id: p.indirect_cost_rate == null ? null : `${p.name} rate`,
-    })),
-  },
-  play: async ({ canvas }) => {
-    await userEvent.click(canvas.getByText("Assumptions", { selector: "h2" }));
-    const rate = canvas.getByRole("textbox", { name: "Guppies indirect cost rate" });
-    await userEvent.clear(rate);
-    await userEvent.type(rate, "20{Enter}");
-    await expect(canvas.getByRole("region", { name: "Changes" })).toHaveTextContent("1 change to apply.");
-    // Race Camp has no rate in the Operations Plan to change.
-    await expect(canvas.queryByRole("textbox", { name: "Race Camp indirect cost rate" })).toBeNull();
   },
 };

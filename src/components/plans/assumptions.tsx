@@ -1,19 +1,18 @@
 import { BooleanCheck } from "@/components/boolean-check";
-import type { ReactNode } from "react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Fragment, type ReactNode } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   appliesTo,
   formatShare,
   type Account,
   type Bonus,
+  type BonusProgram,
   type FixedCost,
   type OperationsAssumptions,
   type Rate,
   type StaffTime,
 } from "@/model/assumptions";
 import { formatDay } from "@/model/dates";
-import type { BonusResult } from "@/model/financial-plans";
 import { formatCents, formatExactCents } from "@/model/money";
 import type { PlanWarning } from "@/model/reports";
 import { about } from "@/model/warnings";
@@ -21,8 +20,6 @@ import { cn } from "@/lib/utils";
 import { AccountTable, type AccountTableGroup } from "./account-table";
 import { HeldNumber, HeldSelect, HeldText } from "./held-field";
 import { usePlanEditing } from "./plan-editing";
-import { Figure } from "./figure";
-import { Money } from "./money";
 import { NoteInfo } from "./note-info";
 import { WarningMark } from "./warning-mark";
 import { reportSections, SectionPair } from "./reports/report-page";
@@ -125,66 +122,6 @@ function NameCell({ children, warnings }: { children: ReactNode; warnings: PlanW
   );
 }
 
-const shareText = (value: number | null) => (value === null ? "—" : formatShare(value));
-
-/** What a bonus is, in words: "Summer Director: 10% of net, after indirect costs". */
-const bonusTerms = (b: Bonus) =>
-  `${b.role_name}: ${shareText(b.bonus_rate)} of net, ${b.basis === "before_indirect_costs" ? "before" : "after"} indirect costs`;
-
-/** A position's bonuses as their shares of net, each bonus's role and basis on hover, or on a tap on a phone. */
-function BonusCell({ bonuses }: { bonuses: Bonus[] }) {
-  if (bonuses.length === 0) {
-    return <Num>{none}</Num>;
-  }
-  return (
-    <Num>
-      <Popover>
-        <PopoverTrigger
-          openOnHover
-          delay={100}
-          className="cursor-default underline decoration-dotted underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        >
-          {bonuses.map((b) => shareText(b.bonus_rate)).join(", ")}
-        </PopoverTrigger>
-        <PopoverContent side="top" className="w-auto" aria-label="Bonus">
-          {bonuses.map((b) => (
-            <p key={b.key}>{bonusTerms(b)}</p>
-          ))}
-        </PopoverContent>
-      </Popover>
-    </Num>
-  );
-}
-
-/** Each bonus in term order, then on its offerings in no term. */
-const byTerm = (rows: BonusResult[]) =>
-  [...rows].sort(
-    (a, b) =>
-      (a.term_starts_on ?? "￿").localeCompare(b.term_starts_on ?? "￿") || a.role_name.localeCompare(b.role_name),
-  );
-
-/** What each bonus pays in each term, on its products' net there. */
-function BonusAmounts({ bonuses }: { bonuses: BonusResult[] }) {
-  return (
-    <RateTable label="Bonus amounts" head={["Role", "Term", "Net", "Bonus"]} text={["Term"]}>
-      {byTerm(bonuses).map((b) => (
-        <TableRow key={`${b.bonus_owner_id} ${b.term_name ?? ""}`}>
-          <TableCell>{b.role_name}</TableCell>
-          <TableCell>{b.term_name ?? (b.term_id ? b.term_starts_on?.slice(0, 4) : "No term")}</TableCell>
-          <Num>
-            <Money cents={b.net_cents} colored />
-          </Num>
-          <Num>
-            <Figure how={b.bonus_explanation} label={`${b.role_name}'s bonus`}>
-              <Money cents={b.bonus_cents} />
-            </Figure>
-          </Num>
-        </TableRow>
-      ))}
-    </RateTable>
-  );
-}
-
 /** A salary, with what it comes to an hour over its paid hours behind an info icon. */
 function SalaryCell({ cents, hours }: { cents: number; hours: number | null }) {
   return (
@@ -202,12 +139,58 @@ function SalaryCell({ cents, hours }: { cents: number; hours: number | null }) {
   );
 }
 
+/**
+ * Each bonus, by the position it pays, with each of its programs' bonus rate and shared cost rate, which a Plan Writer
+ * changes in place.
+ */
+function BonusesTable({ bonuses, warnings }: { bonuses: Bonus[]; warnings: PlanWarning[] }) {
+  const editable = !!usePlanEditing()?.can.bonuses;
+  const field = (p: BonusProgram, name: string) => ({
+    table: "plan_bonus_owner_products" as const,
+    id: p.key,
+    field: name,
+  });
+  const rate = (p: BonusProgram, name: "bonus_rate" | "shared_cost_rate", words: string) =>
+    editable ? (
+      <HeldNumber refTo={field(p, name)} was={p[name]} kind="percent" label={`${p.program} ${words}`} />
+    ) : (
+      formatShare(p[name])
+    );
+  return (
+    <TableSection title="Bonuses" level={2}>
+      <RateTable label="Bonuses" head={["Position", "Program", "Bonus rate", "Shared cost rate"]} text={["Program"]}>
+        {byAccount(bonuses.map((b) => ({ ...b, name: b.position ?? b.role_name }))).map((b) => (
+          <Fragment key={b.key}>
+            <TableRow className="bg-muted/50 font-medium">
+              <TableCell colSpan={4}>
+                <span className="inline-flex items-center gap-2">
+                  {b.account.number && <span className="text-muted-foreground tabular-nums">{b.account.number}</span>}
+                  {b.name}
+                  <WarningMark warnings={about(warnings, b.key)} />
+                </span>
+              </TableCell>
+            </TableRow>
+            {b.programs.map((p) => (
+              <TableRow key={p.key}>
+                <TableCell />
+                <NameCell warnings={about(warnings, p.key)}>{p.program}</NameCell>
+                <Num>{rate(p, "bonus_rate", "bonus rate")}</Num>
+                <Num>{rate(p, "shared_cost_rate", "shared cost rate")}</Num>
+              </TableRow>
+            ))}
+          </Fragment>
+        ))}
+      </RateTable>
+    </TableSection>
+  );
+}
+
 /** The salaried positions: what each is paid, and the hours booked to programs. */
 function SalariedStaff({ a, warnings }: { a: OperationsAssumptions; warnings: PlanWarning[] }) {
   const pools = new Set(a.positions.map((p) => p.remainder_pool));
   // Where the rest of each salary goes is said once when it's the same for every position.
   const samePool = pools.size === 1 ? [...pools][0] : undefined;
-  const head = ["Position", "Salary", "Paid hours", "Coaching rate", "Management and general share", "Bonus"];
+  const head = ["Position", "Salary", "Paid hours", "Coaching rate", "Management and general share"];
   return (
     <TableSection title="Salaried staff" level={2}>
       <RateTable
@@ -222,7 +205,6 @@ function SalariedStaff({ a, warnings }: { a: OperationsAssumptions; warnings: Pl
             <Num>{count(p.paid_hours_per_year)}</Num>
             <Num>{money(p.hourly_coaching_rate_cents)}</Num>
             <Num>{share(p.ga_share)}</Num>
-            <BonusCell bonuses={p.bonuses} />
             {samePool === undefined && <TableCell>{p.remainder_pool ?? none}</TableCell>}
           </TableRow>
         ))}
@@ -237,12 +219,9 @@ function SalariedStaff({ a, warnings }: { a: OperationsAssumptions; warnings: Pl
  */
 export function OperationsAssumptionsView({
   assumptions: a,
-  bonusAmounts = [],
   warnings = [],
 }: {
   assumptions: OperationsAssumptions;
-  /** What each bonus pays, from the results. None until platform has worked them out. */
-  bonusAmounts?: BonusResult[];
   /** Every warning in the Financial Plan; each shows on the row it names. */
   warnings?: PlanWarning[];
 }) {
@@ -282,6 +261,7 @@ export function OperationsAssumptionsView({
         </TableSection>
       )}
       {a.positions.length > 0 && <SalariedStaff a={a} warnings={warnings} />}
+      {a.bonuses.length > 0 && <BonusesTable bonuses={a.bonuses} warnings={warnings} />}
       {a.salariedHours.length > 0 && (
         <TableSection title="Salaried hours on programs" level={2}>
           <RateTable label="Salaried hours on programs" head={["Position", "Program", "Hours"]} text={["Program"]}>
@@ -293,37 +273,6 @@ export function OperationsAssumptionsView({
               </TableRow>
             ))}
           </RateTable>
-        </TableSection>
-      )}
-      {a.bonuses.length > 0 && (
-        <TableSection title="Bonuses" level={2}>
-          <AccountTable
-            label="Bonuses"
-            nameHead="Role"
-            columns={[
-              { head: "Share of net" },
-              { head: "Counted", text: true },
-              { head: "On the net of", text: true },
-              { head: "Pays", text: true },
-            ]}
-            groups={[
-              {
-                rows: byAccount(a.bonuses.map((b) => ({ ...b, name: b.role_name }))).map((b) => ({
-                  key: b.key,
-                  number: b.account.number,
-                  name: b.role_name,
-                  warnings: about(warnings, b.key),
-                  values: [
-                    share(b.bonus_rate),
-                    b.basis === "before_indirect_costs" ? "Before indirect costs" : "After indirect costs",
-                    b.products.length > 0 ? <span className="whitespace-normal">{b.products.join(", ")}</span> : none,
-                    b.position ?? none,
-                  ],
-                })),
-              },
-            ]}
-          />
-          {bonusAmounts.length > 0 && <BonusAmounts bonuses={bonusAmounts} />}
         </TableSection>
       )}
       {a.charges.length > 0 && (

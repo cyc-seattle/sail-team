@@ -12,12 +12,12 @@ function Fields() {
       <HeldSelect refTo={row("staff_level_id")} was="instructor" options={storyStaffLevels} label="Staff level" />
       <span>Sailors per coach</span>
       <HeldNumber refTo={row("sailors_per_coach")} was={6} kind="decimal" optional label="Sailors per coach" />
-      <span>Indirect cost rate</span>
+      <span>Bonus rate</span>
       <HeldNumber
-        refTo={{ table: "plan_indirect_cost_rates", id: "guppies-rate", field: "indirect_cost_rate" }}
+        refTo={{ table: "plan_bonus_owner_products", id: "guppies-bonus", field: "bonus_rate" }}
         was={0.3737}
         kind="percent"
-        label="Indirect cost rate"
+        label="Bonus rate"
       />
       <span>Fee</span>
       <HeldNumber
@@ -37,7 +37,7 @@ type Story = StoryObj<typeof meta>;
 export const Saved: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByRole("textbox", { name: "Fee" })).toHaveValue("675");
-    await expect(canvas.getByRole("textbox", { name: "Indirect cost rate" })).toHaveValue("37.37");
+    await expect(canvas.getByRole("textbox", { name: "Bonus rate" })).toHaveValue("37.37");
   },
 };
 

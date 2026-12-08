@@ -17,19 +17,13 @@ function Amount({ cents, colored = false }: { cents: number; colored?: boolean }
   );
 }
 
-/** An indirect cost's recovered and under-recovered parts, and its total. */
-const amounts = (c: Pick<IndirectCost, "recovered_cents" | "total_cents">) => [
-  <Money key="recovered" cents={c.recovered_cents} whole />,
-  <Money key="under-recovered" cents={c.total_cents - c.recovered_cents} whole />,
-  <Money key="total" cents={c.total_cents} whole />,
-];
+const amount = (cents: number) => [<Money key="amount" cents={cents} whole />];
 
 const add = <T,>(rows: T[], of: (row: T) => number) => rows.reduce((total, r) => total + of(r), 0);
 
 /**
- * What CSC sells outside the programs, with its direct costs, then each indirect cost by pool and account: the part
- * the indirect cost rates recover, the part they under-recover, and its total. Then contributions and grants with
- * fundraising, and capital purchases.
+ * What CSC sells outside the programs, with its direct costs, then each indirect cost by pool and account. Then
+ * contributions and grants with fundraising, and capital purchases.
  */
 export function OperationsReport({
   products,
@@ -91,33 +85,31 @@ export function OperationsReport({
       <ReportSection
         id="indirect-costs"
         title="Indirect costs"
-        warnings={warnings.filter((w) => w.code === "no_indirect_costs" || w.code === "pool_without_offerings")}
+        warnings={warnings.filter((w) =>
+          ["no_indirect_costs", "pool_without_offerings", "no_program_mtdc"].includes(w.code),
+        )}
       >
         <AccountTable
           label="Indirect costs"
-          columns={[{ head: "Recovered" }, { head: "Under-recovered" }, { head: "Total" }]}
-          groups={pools.map((pool, i) => ({
-            title: pool,
-            rows: indirect
-              .filter((c) => c.pool === pool)
-              .map((c) => ({
+          columns={[{ head: "Amount" }]}
+          groups={pools.map((pool, i) => {
+            const own = indirect.filter((c) => c.pool === pool);
+            return {
+              title: pool,
+              rows: own.map((c) => ({
                 key: `${c.number} ${c.name}`,
                 number: c.number,
                 name: c.name,
-                values: amounts(c),
+                values: amount(c.total_cents),
               })),
-            ...(i === pools.length - 1 && {
               footers: [
-                {
-                  name: "Total",
-                  values: amounts({
-                    recovered_cents: add(indirect, (c) => c.recovered_cents),
-                    total_cents: add(indirect, (c) => c.total_cents),
-                  }),
-                },
+                { name: pool, values: amount(add(own, (c) => c.total_cents)) },
+                ...(i === pools.length - 1
+                  ? [{ name: "Total", values: amount(add(indirect, (c) => c.total_cents)) }]
+                  : []),
               ],
-            }),
-          }))}
+            };
+          })}
         />
       </ReportSection>
 
