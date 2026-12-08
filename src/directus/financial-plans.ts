@@ -80,13 +80,13 @@ export const financialPlansQuery = queryOptions({
         warnings: warnings.filter((w) => w.financial_plan_id === set.id).length,
         revenue_cents: total ? total.revenue_cents : null,
         expense_cents: total ? total.expenses_cents : null,
-        net_cents: total ? total.change_in_net_assets_cents : null,
+        cash_cents: total ? total.net_change_in_cash_cents : null,
       };
     });
   },
   // Until every plan's numbers are in, so a draft that's just been frozen or started shows them when they are.
   refetchInterval: (query) =>
-    query.state.status !== "error" && query.state.data?.some((p) => p.net_cents === null) ? 5_000 : false,
+    query.state.status !== "error" && query.state.data?.some((p) => p.cash_cents === null) ? 5_000 : false,
 });
 
 /** A Financial Plan's plans: its Operations Plan, and a Program Plan for each of its program areas. */

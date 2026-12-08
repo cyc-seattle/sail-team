@@ -972,7 +972,7 @@ export const year: YearTotals = (() => {
 })();
 
 const planSummary = (
-  fields: Partial<Omit<ListedPlan, "net_cents">> & Pick<ListedPlan, "id" | "name" | "status">,
+  fields: Partial<Omit<ListedPlan, "cash_cents">> & Pick<ListedPlan, "id" | "name" | "status">,
 ): ListedPlan => ({
   year: 2027,
   in_force: null,
@@ -986,7 +986,7 @@ const planSummary = (
   revenue_cents: 49_900_000,
   expense_cents: 44_600_000,
   ...fields,
-  net_cents: (fields.revenue_cents ?? 49_900_000) - (fields.expense_cents ?? 44_600_000),
+  cash_cents: (fields.revenue_cents ?? 49_900_000) - (fields.expense_cents ?? 44_600_000),
 });
 
 /**

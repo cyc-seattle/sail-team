@@ -430,7 +430,7 @@ export function PlanningPage({ plans, actions }: { plans: ListedPlan[]; actions:
               <TableHead>Plan</TableHead>
               <TableHead className="text-right">Revenue</TableHead>
               <TableHead className="text-right">Expenses</TableHead>
-              <TableHead className="text-right">Change in net assets</TableHead>
+              <TableHead className="text-right">Net change in cash</TableHead>
               <TableHead>
                 <span className="sr-only">Actions</span>
               </TableHead>
@@ -468,7 +468,7 @@ export function PlanningPage({ plans, actions }: { plans: ListedPlan[]; actions:
                     </TableCell>
                     <Amount cents={p.revenue_cents} />
                     <Amount cents={p.expense_cents} />
-                    <Amount cents={p.net_cents} colored />
+                    <Amount cents={p.cash_cents} colored />
                     <TableCell className="text-right">
                       <PlanMenu plan={p} actions={actions} />
                     </TableCell>

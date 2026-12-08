@@ -116,10 +116,10 @@ export interface ListedPlan {
   /** The release that calculated its results, draft or frozen, such as "3.0.0". Null until it has some that record one. */
   platform: string | null;
   warnings: number;
-  /** Null until platform has calculated them. Revenue, expenses and the change in net assets, leaving out capital. */
+  /** Null until platform has calculated them. Revenue, expenses, and the net change in cash, after capital purchases. */
   revenue_cents: number | null;
   expense_cents: number | null;
-  net_cents: number | null;
+  cash_cents: number | null;
 }
 
 /**
