@@ -39,12 +39,12 @@ Feature: Seeing the Financial Plans
       And "Budget" shows its note and the day it was frozen
       And "Two coaches" shows it was started from "Budget"
 
-    Scenario: Each Financial Plan shows its revenue, expenses, and change in net assets, donations included
+    Scenario: Each Financial Plan shows its revenue, expenses, and net change in cash, donations included
       Given I'm a planner who can read plans
       And a frozen Financial Plan for 2027 whose camp takes in $10,000 and spends $5,000 running it, with $2,000 of donations
       And I've signed in
       When I open Planning
-      Then "Budget" shows revenue of $12,000, expenses of $5,000, and a change in net assets of $7,000
+      Then "Budget" shows revenue of $12,000, expenses of $5,000, and a net change in cash of $7,000
 
     Scenario: A note links to the spreadsheet a plan came from
       Given I'm a planner who can read plans

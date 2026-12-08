@@ -127,7 +127,7 @@ Given(
 );
 
 Then(
-  "{string} shows revenue of $12,000, expenses of $5,000, and a change in net assets of $7,000",
+  "{string} shows revenue of $12,000, expenses of $5,000, and a net change in cash of $7,000",
   async ({ page }, name: string) => {
     const cells = planRow(page, name).getByRole("cell");
     await expect(cells.nth(3)).toHaveText("$12,000");

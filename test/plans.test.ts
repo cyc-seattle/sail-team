@@ -43,22 +43,21 @@ describe("reading Financial Plans from Directus", () => {
     expect([budget!.archived, first!.archived]).toEqual([false, true]);
     // A draft can be active from a later date. Which is in force depends on today, which tests of inForce pin.
     expect([budget, two, three].map((p) => p!.in_force?.from ?? null)).toEqual(["2026-07-01", "2027-09-01", null]);
-    expect(budget!.net_cents).toBe(budget!.revenue_cents! - budget!.expense_cents!);
-    // The change in net assets, without capital purchases.
+    // The net change in cash, after capital purchases.
     const { results } = await plan(ids.budget);
     const t = results!.totals;
     expect(t.capital_purchases_cents).toBeGreaterThan(0);
     expect(budget).toMatchObject({
       revenue_cents: t.revenue_cents,
       expense_cents: t.expenses_cents,
-      net_cents: t.change_in_net_assets_cents,
+      cash_cents: t.net_change_in_cash_cents,
     });
     expect(budget!.warnings).toBeGreaterThan(0);
     expect(two!.note).toBe("A fourth instructor on every **summer morning**.");
     expect([budget!.frozen_by, two!.frozen_by]).toEqual(["Morgan Keel", null]);
     // Every plan with results shows the release that calculated them, draft or frozen.
     expect([budget!.platform, two!.platform, three!.platform]).toEqual(["1.38.1", "1.38.1", null]);
-    expect(three).toMatchObject({ revenue_cents: null, expense_cents: null, net_cents: null, warnings: 0 });
+    expect(three).toMatchObject({ revenue_cents: null, expense_cents: null, cash_cents: null, warnings: 0 });
   });
 
   it("lists them without who froze them when Directus won't say", async () => {

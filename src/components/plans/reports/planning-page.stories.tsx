@@ -250,7 +250,7 @@ export const ReadOnly: Story = {
 export const NumbersPending: Story = {
   args: {
     plans: planningPlans.map((p) =>
-      p.id === "two-coaches" ? { ...p, revenue_cents: null, expense_cents: null, net_cents: null } : p,
+      p.id === "two-coaches" ? { ...p, revenue_cents: null, expense_cents: null, cash_cents: null } : p,
     ),
   },
   play: async ({ canvas }) => {
