@@ -976,7 +976,7 @@ export function storageOf(lines: (Line & Pick<PlanLine, "plan">)[], plans: Plan[
       area
         ? { payer: area, kind: "area", name: line.name }
         : {
-            payer: line.key.startsWith("unrecovered:") ? "Under-recovered" : "Organization",
+            payer: keptPrefix(line) ? "Unallocated" : "Organization",
             kind: "organization",
             name: line.name,
           },

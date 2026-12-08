@@ -103,7 +103,7 @@ export function OperationsReport({
                 values: amount(c.total_cents),
               })),
               footers: [
-                { name: pool, values: amount(add(own, (c) => c.total_cents)) },
+                { name: `Total ${pool.toLowerCase()}`, values: amount(add(own, (c) => c.total_cents)) },
                 ...(i === pools.length - 1
                   ? [{ name: "Total", values: amount(add(indirect, (c) => c.total_cents)) }]
                   : []),

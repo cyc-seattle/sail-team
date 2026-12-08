@@ -7,6 +7,7 @@ const kinds: Record<string, string> = {
   area_on_non_program: "Not a program, but in a program area",
   block_date_mismatch: "Activity block on another day",
   bonus_outside_area: "Bonus outside its program area",
+  bonus_program_twice: "Program named twice in a bonus",
   bonus_without_offerings: "Bonus with no offerings",
   bonus_without_revenue: "Bonus with no revenue",
   booking_cost_center: "Booking with no product or program area",
@@ -26,11 +27,13 @@ const kinds: Record<string, string> = {
   // Saved before platform counted boats from its asset list (cyc-seattle/platform#126).
   no_fleet_quantity: "No boat count",
   no_hourly_rate: "No hourly rate",
+  // Saved before platform worked out the indirect cost rate for the year (cyc-seattle/platform#498).
   no_indirect_cost_rate: "No indirect cost rate",
   no_max_capacity: "No capacity",
   no_mtdc: "Nothing in MTDC",
   no_paid_hours: "No paid hours",
   no_paid_hours_for_tax: "No paid hours for a tax",
+  no_program_mtdc: "No program with MTDC",
   no_program_settings: "No staff level or sailors per coach",
   no_rate: "No trip rate",
   no_sailboats_per_powerboat: "No sailboats per powerboat",
