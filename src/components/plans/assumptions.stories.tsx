@@ -145,3 +145,19 @@ export const EditingAsPlanAdmin: Story = {
     await expect(canvas.getByText(/2 changes/)).toBeVisible();
   },
 };
+
+/** A Plan Admin chooses the kinds of product a charge applies to; none chosen applies it to everything. */
+export const EditingWhatAChargeAppliesTo: Story = {
+  decorators: [withPlanEditing({ settings: false, offerings: false, charges: true })],
+  play: async ({ canvas }) => {
+    const kinds = canvas.getByRole("combobox", { name: "Card fees applies to" });
+    await expect(kinds).toHaveTextContent("programs and charters");
+    await userEvent.click(kinds);
+    await userEvent.click(await screen.findByRole("option", { name: "Merchandise" }));
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+    await expect(kinds).toHaveTextContent("programs, charters, and merchandise");
+    await expect(kinds).toHaveAttribute("title", "Was programs and charters");
+    await expect(canvas.getByText(/1 change/)).toBeVisible();
+  },
+};

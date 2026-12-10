@@ -30,6 +30,13 @@ describe("hold", () => {
     const wrong = hold({}, sailors, 6, "six", "Enter a number");
     expect(heldErrors(wrong)).toBe(1);
   });
+
+  it("lets go of a set of choices chosen again in another order", () => {
+    const kinds = { table: "plan_revenue_charges" as const, id: "card", field: "product_kinds" };
+    const once = hold({}, kinds, ["program", "charter"], ["program"]);
+    expect(countHeld(once)).toBe(1);
+    expect(hold(once, kinds, ["program"], ["charter", "program"])).toEqual({});
+  });
 });
 
 describe("batchesOf", () => {

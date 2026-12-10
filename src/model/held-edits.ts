@@ -13,7 +13,14 @@ export type HeldTable =
   | "plan_salaried_bookings"
   | "plan_staff_levels";
 
-export type HeldValue = string | number | boolean | null;
+/** A field's value; a list is a set of choices, such as the kinds of product a charge applies to. */
+export type HeldValue = string | number | boolean | null | string[];
+
+/** Whether two values are the same: lists by what they hold, in any order. */
+const same = (a: HeldValue, b: HeldValue) =>
+  Array.isArray(a) && Array.isArray(b)
+    ? a.length === b.length && [...a].sort().join("\n") === [...b].sort().join("\n")
+    : Object.is(a, b);
 
 /** One field of one row. */
 export interface FieldRef {
@@ -44,7 +51,7 @@ export function hold(edits: HeldEdits, ref: FieldRef, was: HeldValue, value: Hel
   const key = heldKey(ref);
   const first = edits[key]?.was ?? was;
   const next = { ...edits };
-  if (!error && Object.is(first, value)) {
+  if (!error && same(first, value)) {
     delete next[key];
   } else {
     next[key] = { ref, was: first, value, ...(error && { error }) };

@@ -118,7 +118,7 @@ export function usePlanEdits(
         levelRates: ops("plan_staff_levels", ["hourly_rate_cents"]),
         salariedHours: ops("plan_salaried_bookings", ["hours"]),
         payrollTaxes: ops("plan_payroll_taxes", ["wage_share", "hourly_cents"]),
-        charges: ops("plan_revenue_charges", ["rate"]),
+        charges: ops("plan_revenue_charges", ["rate", "product_kinds"]),
         boatRates: ops("plan_boat_rates", [
           "fuel_per_hour_cents",
           "maintenance_per_boat_hour_cents",
