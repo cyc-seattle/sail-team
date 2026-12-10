@@ -350,6 +350,28 @@ describe("activityOf", () => {
     ]);
   });
 
+  it("puts what's on a parent account itself on its heading, not in a group of its own as well", () => {
+    const rent = activityOf([
+      line({ account_number: "7350", account_name: "Occupancy/Rent", account_parent: null, amount_cents: 300 }),
+      line({
+        account_number: "7351",
+        account_name: "Storage",
+        account_parent: { number: "7350", name: "Occupancy/Rent" },
+        amount_cents: 40,
+      }),
+    ]);
+    expect(rent.administrative).toEqual({
+      groups: [
+        {
+          parent: { number: "7350", name: "Occupancy/Rent" },
+          own: 300,
+          accounts: [{ number: "7351", name: "Storage", cents: 40 }],
+        },
+      ],
+      cents: 340,
+    });
+  });
+
   it("nets fundraising from contributions as outside support, so net operating income leaves both out", () => {
     expect(activity.outside.cents).toBe(430);
     expect(netOperatingIncomeOf(activity)).toBe(1_000 - 90 - 130);

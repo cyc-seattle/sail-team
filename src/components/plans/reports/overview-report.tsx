@@ -445,13 +445,16 @@ function ActivityRows({ title, section, total }: { title: string; section: Activ
         <Fragment
           key={g.parent ? `${g.parent.number} ${g.parent.name}` : `${g.accounts[0]?.number} ${g.accounts[0]?.name}`}
         >
-          {g.parent && (
-            <TableRow highlight={false}>
-              <TableCell colSpan={2} className={cn(pinned, "pl-6 text-muted-foreground")}>
-                {accountName(g.parent)}
-              </TableCell>
-            </TableRow>
-          )}
+          {g.parent &&
+            (g.own === undefined ? (
+              <TableRow highlight={false}>
+                <TableCell colSpan={2} className={cn(pinned, "pl-6 text-muted-foreground")}>
+                  {accountName(g.parent)}
+                </TableCell>
+              </TableRow>
+            ) : (
+              <ActivityRow name={accountName(g.parent)} cents={g.own} indent={1} />
+            ))}
           {g.accounts.map((a) => (
             <ActivityRow
               key={`${a.number} ${a.name}`}

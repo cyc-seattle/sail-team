@@ -406,6 +406,8 @@ export interface ActivityAccount {
 /** Accounts under one parent in the chart of accounts, or on their own when they name none. */
 export interface ActivityGroup {
   parent: { number: string | null; name: string } | null;
+  /** What's on the parent account itself, such as rent on 7350 Occupancy/Rent above 7351 Storage. */
+  own?: number;
   accounts: ActivityAccount[];
 }
 
@@ -453,8 +455,20 @@ function sectionOf(lines: Line[], sign: (line: Line) => number): ActivitySection
     group.accounts.push(account);
     groups.set(key, group);
   }
-  const list = [...groups.values()].filter((g) => g.accounts.some((a) => a.cents !== 0));
-  return { groups: list, cents: list.reduce((t, g) => t + g.accounts.reduce((s, a) => s + a.cents, 0), 0) };
+  // A parent with lines of its own is one group, its own amount on its heading, not a group of its own as well.
+  for (const [key, group] of groups) {
+    const account = group.parent === null && group.accounts.length === 1 ? group.accounts[0]! : null;
+    const under = account && [...groups.values()].find((g) => g.parent?.number === account.number);
+    if (account && under) {
+      under.own = (under.own ?? 0) + account.cents;
+      groups.delete(key);
+    }
+  }
+  const list = [...groups.values()].filter((g) => (g.own ?? 0) !== 0 || g.accounts.some((a) => a.cents !== 0));
+  return {
+    groups: list,
+    cents: list.reduce((t, g) => t + (g.own ?? 0) + g.accounts.reduce((s, a) => s + a.cents, 0), 0),
+  };
 }
 
 /** Every line, into the Statement of activity's sections. Its net operating income is the operating net. */
