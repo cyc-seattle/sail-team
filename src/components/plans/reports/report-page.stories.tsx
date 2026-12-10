@@ -2,7 +2,11 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, within } from "storybook/test";
 
 import {
-  areaOfferings,
+  activity,
+  year,
+  costedOfferings,
+  operationsSplit,
+  overviewPrograms,
   capital,
   doublehandedOfferings,
   doublehandedPrograms,
@@ -24,7 +28,6 @@ import {
   summerStaffTime,
   summerTotal,
   summerStatement,
-  year,
   warnings,
   rowWarnings,
   closedDays,
@@ -32,6 +35,7 @@ import {
   summerSchedule,
 } from "./fixtures";
 import { OperationsReport } from "./operations-report";
+import { Form990Report } from "./form-990-report";
 import { OverviewReport } from "./overview-report";
 import { ProgramAreaReport } from "./program-area-report";
 import { RatesReport } from "./rates-report";
@@ -70,15 +74,17 @@ export const Overview: Story = {
         note="Reviewed with the board. From the [2027 workbook](https://example.com/workbook)."
         notes={operationsNotes}
         rows={overviewRows}
-        offerings={areaOfferings}
+        programs={overviewPrograms}
+        operations={operationsSplit}
+        offerings={costedOfferings}
         warnings={warnings}
-        year={year}
+        activity={activity}
       />
     ),
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole("heading", { level: 1, name: "Budget" })).toBeVisible();
-    await expect(canvas.getByRole("heading", { name: "Revenue and expenses" })).toBeVisible();
+    await expect(canvas.getByRole("heading", { name: "Statement of activity" })).toBeVisible();
   },
 };
 
@@ -173,7 +179,9 @@ export const WarningsCounted: Story = {
       "href",
       "/plans/financial/budget/summer#warnings",
     );
-    await expect(canvas.getByRole("table", { name: "Warnings" })).toHaveTextContent("Launch ramp repair");
+    // The Overview's one warning is about capital, so it's marked on Cash's Capital purchases row, not listed.
+    await expect(canvas.queryByRole("table", { name: "Warnings" })).toBeNull();
+    await expect(canvas.getByRole("button", { name: "1 warning" })).toBeVisible();
   },
 };
 
@@ -224,5 +232,14 @@ export const StatementLineExplained: Story = {
     await expect(await screen.findByRole("dialog", { name: "How Insurance is calculated" })).toHaveTextContent(
       "$6,000.00 = $24,000.00 indirect costs × $45,000.00 Insurance ÷ $180,000.00 indirect costs",
     );
+  },
+};
+
+/** The year as Form 990 groups it, on a tab of its own after the Overview. */
+export const Form990: Story = {
+  args: { current: "form-990", children: <Form990Report year={year} /> },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("link", { name: "Form 990", current: "page" })).toBeVisible();
+    await expect(canvas.getByRole("table", { name: "Expenses by function" })).toBeVisible();
   },
 };

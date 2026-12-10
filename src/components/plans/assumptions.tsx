@@ -54,11 +54,14 @@ function Num({ children, className }: { children: ReactNode; className?: string 
 
 /** A titled table of the assumptions, with an h3 under a part of Assumptions or a program area's assumptions. */
 export function TableSection({
+  id,
   title,
   level,
   warnings = [],
   children,
 }: {
+  /** Where a link elsewhere, such as from a warning, takes the reader. */
+  id?: string;
   title: string;
   level: 2 | 3;
   /** The engine's warnings about the whole section, such as more than one set of rates. */
@@ -67,7 +70,7 @@ export function TableSection({
 }) {
   const Heading = level === 2 ? "h2" : "h3";
   return (
-    <section aria-label={title} className={cn("grid content-start", level === 2 ? "gap-3" : "gap-1")}>
+    <section id={id} aria-label={title} className={cn("grid content-start", level === 2 ? "gap-3" : "gap-1")}>
       <Heading className={cn("flex items-center gap-1", level === 2 ? "text-lg font-medium" : "text-sm font-medium")}>
         {title}
         <WarningMark warnings={warnings} />
@@ -174,19 +177,12 @@ function BonusesTable({ bonuses, warnings }: { bonuses: Bonus[]; warnings: PlanW
  */
 function SalariedStaff({ a, warnings }: { a: OperationsAssumptions; warnings: PlanWarning[] }) {
   const editable = !!usePlanEditing()?.can.positions;
-  const pools = new Set(a.positions.map((p) => p.remainder_pool));
-  // Where the rest of each salary goes is said once when it's the same for every position.
-  const samePool = pools.size === 1 ? [...pools][0] : undefined;
   const head = ["Position", "Salary", "Hours a year", "Hourly rate", "Management and general share"];
   type Position = OperationsAssumptions["positions"][number];
   const field = (p: Position, name: string) => ({ table: "plan_salaried_positions" as const, id: p.key, field: name });
   return (
-    <TableSection title="Salaried staff" level={3}>
-      <RateTable
-        label="Salaried staff"
-        head={samePool === undefined ? [...head, "Rest goes to"] : head}
-        text={["Rest goes to"]}
-      >
+    <TableSection id="salaried-staff" title="Salaried staff" level={3}>
+      <RateTable label="Salaried staff" head={[...head, "Rest goes to"]} text={["Rest goes to"]}>
         {a.positions.map((p) => (
           <TableRow key={p.key}>
             <NameCell warnings={about(warnings, p.key)}>{p.name}</NameCell>
@@ -235,11 +231,10 @@ function SalariedStaff({ a, warnings }: { a: OperationsAssumptions; warnings: Pl
                 <Num>{share(p.ga_share)}</Num>
               </>
             )}
-            {samePool === undefined && <TableCell>{p.remainder_pool ?? none}</TableCell>}
+            <TableCell>{p.remainder_pool ?? none}</TableCell>
           </TableRow>
         ))}
       </RateTable>
-      {samePool && <p className="text-sm text-muted-foreground">The rest of each salary goes to {samePool}.</p>}
     </TableSection>
   );
 }

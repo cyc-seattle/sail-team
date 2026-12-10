@@ -6,6 +6,7 @@ import { FinancialPlanActions } from "@/components/plans/financial-plan-actions"
 import { PlanEditingProvider } from "@/components/plans/plan-editing";
 import { OlderNumbers } from "@/components/plans/older-numbers";
 import { OperationsReport } from "@/components/plans/reports/operations-report";
+import { Form990Report } from "@/components/plans/reports/form-990-report";
 import { OverviewReport } from "@/components/plans/reports/overview-report";
 import { ProgramAreaReport, type ProgramAreaReportProps } from "@/components/plans/reports/program-area-report";
 import { PlanCalendar, type PlanCalendarProps } from "@/components/plans/reports/plan-calendar";
@@ -31,6 +32,9 @@ import {
   capitalList,
   fundraisingOf,
   indirectCostsOf,
+  activityOf,
+  operationsSplit,
+  programRows,
   overviewRows,
   offeringNamesOf,
   planWarnings,
@@ -155,34 +159,36 @@ function Report({ plan, inputs, report }: { plan: FinancialPlan; inputs: PlanInp
   const results = plan.results!;
   const warnings = planWarnings(results.warnings, plans);
   const operations = plans.find((p) => p.kind === "operations");
+  // Each program area's offerings with their results, by its report's key.
+  const offerings = Object.fromEntries(
+    Object.entries(inputs.offerings).map(([key, own]) => [key, withResults(own, results.pnl)]),
+  );
+  const areaPlans = plans
+    .filter((p) => p.kind === "program_area")
+    .sort((a, b) => reportName(a).localeCompare(reportName(b)));
+  const operationsLines = results.lines.filter((l) => l.plan === operations?.id);
   if (report === "overview") {
     const rows = overviewRows(plans, results.lines, inputs.offerings);
-    const offerings = Object.fromEntries(
-      Object.entries(inputs.offerings).map(([key, own]) => [key, withResults(own, results.pnl)]),
-    );
     return (
       <OverviewReport
         setId={set.id}
         note={set.note}
         notes={inputs.notes["rates"] ?? null}
         rows={rows}
+        programs={Object.fromEntries(
+          rows.map((row) => [row.report, programRows(row, offerings[row.report] ?? [], results.lines)]),
+        )}
+        operations={operationsSplit(operationsLines)}
         offerings={offerings}
         warnings={warnings}
         explained={pnlRows(results.pnl)}
-        year={yearOf(results.lines)}
-        indirect={results.indirect}
-        mtdc={
-          results.indirect
-            ? Object.fromEntries(
-                Object.entries(offerings).map(([key, own]) => [
-                  key,
-                  mtdcRows(own, results.lines, results.indirect!.program_mtdc_cents),
-                ]),
-              )
-            : {}
-        }
+        activity={activityOf(results.lines)}
+        positions={inputs.operations?.positions.map((p) => p.key) ?? []}
       />
     );
+  }
+  if (report === "form-990") {
+    return <Form990Report year={yearOf(results.lines)} />;
   }
   if (report === "calendar") {
     return (
@@ -210,19 +216,26 @@ function Report({ plan, inputs, report }: { plan: FinancialPlan; inputs: PlanInp
   if (report === "non-program") {
     return (
       <OperationsReport
-        products={productsOf(
-          results.lines.filter((l) => l.plan === operations?.id),
-          inputs.products,
-        )}
+        products={productsOf(operationsLines, inputs.products)}
         indirect={indirectCostsOf(results.lines)}
         fundraising={fundraisingOf(results.lines)}
         capital={capitalList(results, inputs.capital)}
         warnings={warnings}
+        totals={results.indirect}
+        mtdc={
+          results.indirect
+            ? areaPlans.map((p) => ({
+                key: reportKey(p),
+                name: reportName(p),
+                programs: mtdcRows(offerings[reportKey(p)] ?? [], results.lines, results.indirect!.program_mtdc_cents),
+              }))
+            : []
+        }
       />
     );
   }
   const area = plans.find((p) => p.kind === "program_area" && reportKey(p) === report)!;
-  const offerings = withResults(inputs.offerings[report] ?? [], results.pnl);
+  const own = offerings[report] ?? [];
   return (
     <AreaReport
       area={reportName(area)}
@@ -231,11 +244,11 @@ function Report({ plan, inputs, report }: { plan: FinancialPlan; inputs: PlanInp
       warnings={warnings}
       statement={statementOf(
         results.lines.filter((l) => l.plan === area.id),
-        offeringNamesOf(offerings),
+        offeringNamesOf(own),
       )}
       total={areaTotal(results.pnl, area.program_area_id)}
       programs={inputs.programs[report] ?? []}
-      offerings={offerings}
+      offerings={own}
       areaKey={report}
       schedule={inputs.schedule[report] ?? []}
       closedDays={inputs.operations?.closedDays ?? []}
@@ -272,6 +285,7 @@ function CalendarReport(props: Pick<PlanCalendarProps, "areas" | "closedDays" | 
   return (
     <PlanCalendar
       {...props}
+      dayHeading="h2"
       day={day ?? null}
       onDayChange={(next) => void navigate({ search: (s) => ({ ...s, day: next }), replace: true, resetScroll: false })}
     />

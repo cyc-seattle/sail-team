@@ -15,8 +15,8 @@ const kinds: Record<string, string> = {
   // Saved before platform stopped warning about it.
   capacity_below_max: "Allocated capacity below capacity",
   capital_not_asset: "Capital not on an asset account",
-  capital_off_org: "Capital charged to a program area",
-  capital_unranked: "Capital not ranked",
+  // A budget line on an asset account, left out since capital goes in the capital list (cyc-seattle/platform#503).
+  capital_budget_line: "Capital entered as a budget line",
   closed_date: "On a closed day",
   closed_date_in_area_plan: "Closed day in a program area's plan",
   cost_off_programs: "Cost moved off programs",
@@ -145,3 +145,6 @@ export function warningCount(warnings: PlanWarning[]): string {
 /** The warnings about one row, which name its key as their subject. None for a row with no key. */
 export const about = (warnings: PlanWarning[], key: string | null | undefined) =>
   key ? warnings.filter((w) => w.subject === key) : [];
+
+/** A warning about a capital purchase, which shows on its row in Capital purchases, not in a list of warnings. */
+export const isCapital = (w: Pick<PlanWarning, "code">) => w.code.startsWith("capital_");

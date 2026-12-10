@@ -168,6 +168,8 @@ export interface PlanLine {
   name: string;
   account_number: string | null;
   account_name: string;
+  /** The account it's under in the chart of accounts, such as 7200 Payroll for 7220 Hourly wages, when it names one. */
+  account_parent?: { number: string | null; name: string } | null;
   /** What it's charged to: an offering's key, for most lines. */
   cost_center_id: string | null;
   cost_center_type: "offering" | "product" | "program_area" | "pool" | "org";

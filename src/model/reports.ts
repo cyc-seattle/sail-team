@@ -66,21 +66,25 @@ export interface Sort {
   descending: boolean;
 }
 
-/** The Overview opens with the largest revenue first. */
-export const defaultSort: Sort = { key: "revenue_cents", descending: true };
+/** The Overview's Programs open by name: each program under its area. */
+export const defaultSort: Sort = { key: "name", descending: false };
 
-/** Program areas in the given order. Operations, which sells no offerings, always stays last. */
-export function sortRows(rows: OverviewRow[], sort: Sort): OverviewRow[] {
-  const value = (row: OverviewRow) =>
-    sort.key === "net_cents" ? netOf(row) : sort.key === "gross_margin_cents" ? grossMarginOf(row) : row[sort.key];
-  const sorted = rows
-    .filter((r) => r.offerings > 0)
-    .sort((a, b) => {
-      const [x, y] = [value(a), value(b)];
-      const order = typeof x === "string" ? x.localeCompare(String(y)) : x - Number(y);
-      return sort.descending ? -order : order;
-    });
-  return [...sorted, ...rows.filter((r) => r.offerings === 0)];
+const valueOf = (row: Steps & { name: string }, key: SortKey): number | string =>
+  key === "net_cents"
+    ? netOf(row)
+    : key === "gross_margin_cents"
+      ? grossMarginOf(row)
+      : key === "name"
+        ? row.name
+        : row[key];
+
+/** Rows in the given order. */
+export function sortRows<T extends Steps & { name: string }>(rows: T[], sort: Sort): T[] {
+  return [...rows].sort((a, b) => {
+    const [x, y] = [valueOf(a, sort.key), valueOf(b, sort.key)];
+    const order = typeof x === "string" ? x.localeCompare(String(y)) : x - Number(y);
+    return sort.descending ? -order : order;
+  });
 }
 
 /** The next sort when a column's header is pressed: the same column turns around, another starts from the top. */
@@ -367,24 +371,171 @@ export function mtdcRows(
   });
 }
 
+/** A program on the Overview, from revenue to net, with its area's report key and name. */
+export interface ProgramRow extends Steps {
+  name: string;
+  area: string;
+  area_name: string;
+  /** Its product's id, whose P&L row explains its figures. */
+  product_id: string | null;
+}
+
+/** Each program's revenue, direct costs and indirect costs, from its offerings' lines, A to Z. */
+export function programRows(
+  area: Pick<OverviewRow, "report" | "name">,
+  offerings: ReportOffering[],
+  lines: Line[],
+): ProgramRow[] {
+  return groupsOf(offerings).map(({ name, offerings: own }) => {
+    const keys = new Set(own.map((o) => o.key));
+    return {
+      name,
+      area: area.report,
+      area_name: area.name,
+      product_id: own.find((o) => o.product_id)?.product_id ?? null,
+      ...stepsOf(lines.filter((l) => keys.has(l.cost_center_id ?? ""))),
+    };
+  });
+}
+
+/**
+ * The Operations Plan's lines in two: what it sells as offerings, which is other revenue, and what's on the
+ * organization rather than on any offering, such as scholarships or storage no program uses.
+ */
+export function operationsSplit(lines: Line[]): { other: Steps; organization: Steps } {
+  const onOffering = (l: Line) => l.cost_center_type === "offering";
+  return { other: stepsOf(lines.filter(onOffering)), organization: stepsOf(lines.filter((l) => !onOffering(l))) };
+}
+
+/** An account's amount in the Statement of activity: revenue, or a cost, as a positive amount in its section. */
+export interface ActivityAccount {
+  number: string | null;
+  name: string;
+  cents: number;
+}
+
+/** Accounts under one parent in the chart of accounts, or on their own when they name none. */
+export interface ActivityGroup {
+  parent: { number: string | null; name: string } | null;
+  /** What's on the parent account itself, such as rent on 7350 Occupancy/Rent above 7351 Storage. */
+  own?: number;
+  accounts: ActivityAccount[];
+}
+
+/** One of the Statement of activity's sections, with its accounts by parent and its total. */
+export interface ActivitySection {
+  groups: ActivityGroup[];
+  cents: number;
+}
+
+/**
+ * The year by account, as the treasurer's Statement of Activities lays it out: operating revenue, variable costs
+ * (the 6000 accounts, cost of goods sold among them), general and administrative (every other cost), then outside
+ * support, which is contributions and grants less what it costs to raise them. Capital purchases are apart.
+ */
+export interface Activity {
+  operating: ActivitySection;
+  variable: ActivitySection;
+  administrative: ActivitySection;
+  outside: ActivitySection;
+  capital_purchases_cents: number;
+}
+
+const byAccountNumber = (a: { number: string | null; name: string }, b: { number: string | null; name: string }) =>
+  (a.number ?? "￿").localeCompare(b.number ?? "￿", undefined, { numeric: true }) || a.name.localeCompare(b.name);
+
+/** Lines added up by account, under each account's parent, in the chart's order. `sign` turns a line's amount. */
+function sectionOf(lines: Line[], sign: (line: Line) => number): ActivitySection {
+  const accounts = new Map<string, ActivityAccount & { parent: ActivityGroup["parent"] }>();
+  for (const line of lines) {
+    const id = `${line.account_number ?? ""} ${line.account_name}`;
+    const account = accounts.get(id) ?? {
+      number: line.account_number,
+      name: line.account_name,
+      parent: line.account_parent ?? null,
+      cents: 0,
+    };
+    account.cents += sign(line) * line.amount_cents;
+    accounts.set(id, account);
+  }
+  const groups = new Map<string, ActivityGroup>();
+  for (const { parent, ...account } of [...accounts.values()].sort(byAccountNumber)) {
+    // An account with no parent is a group of its own, so it keeps its place in the chart's order.
+    const key = parent ? `${parent.number ?? ""} ${parent.name}` : `own ${account.number ?? ""} ${account.name}`;
+    const group = groups.get(key) ?? { parent, accounts: [] };
+    group.accounts.push(account);
+    groups.set(key, group);
+  }
+  // A parent with lines of its own is one group, its own amount on its heading, not a group of its own as well.
+  for (const [key, group] of groups) {
+    const account = group.parent === null && group.accounts.length === 1 ? group.accounts[0]! : null;
+    const under = account && [...groups.values()].find((g) => g.parent?.number === account.number);
+    if (account && under) {
+      under.own = (under.own ?? 0) + account.cents;
+      groups.delete(key);
+    }
+  }
+  const list = [...groups.values()].filter((g) => (g.own ?? 0) !== 0 || g.accounts.some((a) => a.cents !== 0));
+  return {
+    groups: list,
+    cents: list.reduce((t, g) => t + (g.own ?? 0) + g.accounts.reduce((s, a) => s + a.cents, 0), 0),
+  };
+}
+
+/** Every line, into the Statement of activity's sections. Its net operating income is the operating net. */
+export function activityOf(lines: Line[]): Activity {
+  const kept = lines.filter((l) => !l.capital);
+  const operating = kept.filter((l) => !isFundraising(l));
+  const costs = operating.filter((l) => !l.revenue);
+  const variable = (l: Line) => !!l.cogs || (l.account_number ?? "").startsWith("6");
+  return {
+    operating: sectionOf(
+      operating.filter((l) => l.revenue),
+      () => 1,
+    ),
+    variable: sectionOf(costs.filter(variable), () => 1),
+    administrative: sectionOf(
+      costs.filter((l) => !variable(l)),
+      () => 1,
+    ),
+    outside: sectionOf(kept.filter(isFundraising), (l) => (l.revenue ? 1 : -1)),
+    capital_purchases_cents: sum(lines.filter((l) => l.capital)),
+  };
+}
+
+export const netOperatingIncomeOf = (a: Activity) => a.operating.cents - a.variable.cents - a.administrative.cents;
+export const changeInNetAssetsOfActivity = (a: Activity) => netOperatingIncomeOf(a) + a.outside.cents;
+
 /** What a sailor pays in a program, on average: for an offering, for a day, and for an hour on the water. */
 export interface Fee {
   name: string;
   per_offering_cents: number;
   per_day_cents: number;
   per_hour_cents: number;
+  /** What a participant costs: the offerings' expenses, their indirect costs included, over their participants. */
+  cost_per_participant_cents: number;
+  /** The same over their participants' hours on the water. Null when they have none. */
+  cost_per_hour_cents: number | null;
 }
 
-/** Offerings' average fees, weighted by the sailors expected in each. */
+/** Offerings' average fees, weighted by the sailors expected in each, and what each participant costs. */
 export function feeOf(name: string, offerings: ReportOffering[]): Fee {
   const sum = (of: (o: ReportOffering) => number) => offerings.reduce((total, o) => total + of(o), 0);
   const paid = sum((o) => o.fee_cents * o.estimated);
-  const per = (by: number) => (by > 0 ? Math.round(paid / by) : 0);
+  const cost = sum((o) => o.expense_cents ?? 0);
+  const participants = sum((o) => o.estimated);
+  const hours = sum((o) => o.estimated * o.hours);
+  const per = (cents: number, by: number) => (by > 0 ? Math.round(cents / by) : 0);
   return {
     name,
-    per_offering_cents: per(sum((o) => o.estimated)),
-    per_day_cents: per(sum((o) => o.estimated * o.days)),
-    per_hour_cents: per(sum((o) => o.estimated * o.hours)),
+    per_offering_cents: per(paid, participants),
+    per_day_cents: per(
+      paid,
+      sum((o) => o.estimated * o.days),
+    ),
+    per_hour_cents: per(paid, hours),
+    cost_per_participant_cents: per(cost, participants),
+    cost_per_hour_cents: hours > 0 ? per(cost, hours) : null,
   };
 }
 
@@ -411,11 +562,6 @@ export function enrollment(offerings: ReportOffering[]): EnrollmentRow[] {
     capacity: own.reduce((total, o) => total + o.capacity, 0),
     sailor_days: own.reduce((total, o) => total + o.estimated * o.days, 0),
   }));
-}
-
-/** Each program's revenue and expenses, from its offerings' results, A to Z. */
-export function budget(offerings: ReportOffering[]): (InAndOut & { name: string })[] {
-  return groupsOf(offerings).map(({ name, offerings: own }) => ({ name, ...moneyOf(own) }));
 }
 
 /** The year's revenue by source, net of cost of goods sold, and its expenses by function, as Form 990 groups them. */
@@ -513,6 +659,7 @@ export function reportsOf(plans: Plan[]): { key: string; name: string }[] {
     .sort((a, b) => a.name.localeCompare(b.name));
   return [
     { key: "overview", name: "Overview" },
+    { key: "form-990", name: "Form 990" },
     { key: "calendar", name: "Calendar" },
     { key: "rates", name: "Assumptions" },
     ...areas,
@@ -524,7 +671,12 @@ type Line = Pick<
   PlanLine,
   "key" | "name" | "account_number" | "account_name" | "amount_cents" | "revenue" | "capital" | "function"
 > &
-  Partial<Pick<PlanLine, "explanation" | "cost_center_id" | "cost_center_type" | "source" | "pool" | "cogs">>;
+  Partial<
+    Pick<
+      PlanLine,
+      "explanation" | "cost_center_id" | "cost_center_type" | "source" | "pool" | "cogs" | "account_parent"
+    >
+  >;
 
 /** Contributions and grants, and what it costs to raise them. */
 const isFundraising = (line: Line) =>

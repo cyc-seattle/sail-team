@@ -5,6 +5,7 @@ import type { AccountAmount, CapitalItem, PlanWarning } from "@/model/reports";
 import { about } from "@/model/warnings";
 import { Money } from "../money";
 import { NoteInfo } from "../note-info";
+import { SubtotalRow } from "../report-table";
 import { WarningMark } from "../warning-mark";
 import { ReportSection } from "./report-page";
 import { StatementTable } from "./statement-table";
@@ -76,14 +77,14 @@ export function CapitalTable({ items, warnings = [] }: { items: CapitalItem[]; w
           </TableRow>
         )}
         {rows(unranked)}
-        <TableRow className="font-medium">
+        <SubtotalRow total>
           <TableCell />
           <TableCell colSpan={2}>Total</TableCell>
           <TableCell className="text-right">
             <Money cents={items.reduce((t, i) => t + i.amount_cents, 0)} whole />
           </TableCell>
           <TableCell />
-        </TableRow>
+        </SubtotalRow>
       </TableBody>
     </Table>
   );

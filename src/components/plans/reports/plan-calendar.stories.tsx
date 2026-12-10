@@ -27,6 +27,16 @@ type Story = StoryObj<typeof meta>;
 /** Every area's offerings over the year, and a day's blocks at their times. */
 export const Calendar: Story = {};
 
+/** Each area's row shows its participants each week, and the last row every program's. */
+export const ParticipantsPerWeek: Story = {
+  play: async ({ canvas }) => {
+    const year = canvas.getByRole("group", { name: "Year" });
+    await expect(year).toHaveTextContent("All programs");
+    // Doublehanded's eight offerings: in its first week, J-Pod, K-Pod and L-Pod's spring offerings, 12 + 14 + 8.
+    await expect(within(year).getAllByText("34").length).toBeGreaterThan(0);
+  },
+};
+
 /**
  * Each activity shows its staff and boats, one to a line, and a block's setup and clean up are its own. Its programs sit
  * side by side in the catalog's order.
@@ -98,16 +108,89 @@ export const ABlockOfOne: Story = {
 };
 
 /**
- * A day's light shows beside its hours, with its sunrise and sunset, so a fall practice shows it runs past dark. It
- * opens to the day's dawns and dusks.
+ * A day's light shows beside its hours, unbroken, with a line and an icon at its sunrise and sunset, so a fall practice
+ * shows it runs past dark. It opens to the day's dawns and dusks, its sunrise and sunset among them.
  */
 export const AfterDark: Story = {
   args: { day: "2027-11-16" },
   play: async ({ canvas, canvasElement }) => {
-    await expect(canvas.getByText("Sunrise 7:16 AM")).toBeVisible();
-    await expect(canvas.getByText("Sunset 4:31 PM")).toBeVisible();
+    await expect(canvas.queryByText("Sunrise 7:16 AM")).toBeNull();
     await userEvent.click(canvas.getByRole("button", { name: "Daylight" }));
     const light = await within(canvasElement.ownerDocument.body).findByRole("dialog", { name: "Daylight" });
     await expect(light).toHaveTextContent("Civil dusk5:05 PM");
+    await expect(light).toHaveTextContent("Sunset4:31 PM");
+  },
+};
+
+const kPod = doublehandedOfferings.find((o) => o.key === "K-Pod-Spring")!;
+const pods = [
+  ...doublehandedOfferings,
+  { ...kPod, key: "K-Pod-Spring-2", session: "Tuesdays & Thursdays" },
+  { ...kPod, key: "K-Pod-Spring-3", session: "Wednesdays & Thursdays" },
+];
+const at = (
+  key: string,
+  offering_id: string | null,
+  kind: "practice" | "setup" | "clean_up",
+  from: string,
+  to: string,
+  parts: string[],
+) => ({
+  key,
+  offering_id,
+  kind,
+  start_time: from,
+  end_time: to,
+  on_water_minutes: kind === "practice" ? 120 : 0,
+  parts,
+});
+
+/**
+ * Five pods practicing together beside the staff and boats they share, as on a Friday in March, read across like any
+ * activity. Each opens on hover to all of it, for what its column is too narrow to show.
+ */
+export const ASharedColumn: Story = {
+  args: {
+    day: "2027-03-05",
+    areas: [
+      {
+        key: "doublehanded",
+        name: "Doublehanded",
+        offerings: pods,
+        blocks: [
+          {
+            key: "pods",
+            date: "2027-03-05",
+            name: "Doublehanded Practice",
+            activities: [
+              at("setup", null, "setup", "16:15:00", "16:30:00", ["1 Coach", "1 Sailing Director"]),
+              at("j", "J-Pod-Spring", "practice", "16:30:00", "18:30:00", []),
+              at("k", "K-Pod-Spring", "practice", "16:30:00", "18:30:00", []),
+              at("k2", "K-Pod-Spring-2", "practice", "16:30:00", "18:30:00", []),
+              at("k3", "K-Pod-Spring-3", "practice", "16:30:00", "18:30:00", []),
+              at("l", "L-Pod-Spring", "practice", "16:30:00", "18:30:00", []),
+              at("shared", null, "practice", "16:30:00", "18:30:00", [
+                "1 Coach",
+                "1 Sailing Director",
+                "10 FJs",
+                "2 C420s",
+                "2 powerboats",
+              ]),
+              at("clean", null, "clean_up", "18:30:00", "18:45:00", ["1 Coach", "1 Sailing Director"]),
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  play: async ({ canvas, canvasElement }) => {
+    const shared = canvas.getByText("Shared").closest<HTMLElement>("[data-popup-open], div")!;
+    await userEvent.hover(shared);
+    const card = await within(canvasElement.ownerDocument.body).findByRole("dialog", {
+      name: "Shared, 4:30 PM–6:30 PM",
+    });
+    for (const name of ["10 FJs", "2 C420s", "2 powerboats"]) {
+      await expect(card).toHaveTextContent(name);
+    }
   },
 };

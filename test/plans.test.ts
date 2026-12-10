@@ -9,7 +9,13 @@ import type { ListedPlan, PlanLine } from "../src/model/financial-plans.ts";
 import {
   changeInNetAssetsOf,
   indirectCostsOf,
+  activityOf,
+  changeInNetAssetsOfActivity,
+  netOperatingIncomeOf,
   mtdcRows,
+  netOf,
+  operationsSplit,
+  programRows,
   withResults,
   overviewRows,
   planWarnings,
@@ -338,6 +344,40 @@ describe("a Financial Plan's reports", () => {
     expect(rows.reduce((t, r) => t + r.mtdc_cents, 0)).toBe(results!.indirect!.program_mtdc_cents);
     expect(rows.reduce((t, r) => t + (r.share ?? 0), 0)).toBeCloseTo(1, 6);
     expect(rows.reduce((t, r) => t + r.indirect_cents, 0)).toBe(results!.indirect!.indirect_cents);
+  });
+
+  it("gives the programs every indirect cost platform allocated", async () => {
+    const { plans, results } = await plan(ids.budget);
+    const { offerings } = await inputs(ids.budget);
+    const rows = overviewRows(plans, results!.lines, offerings);
+    const programs = rows.flatMap((r) => programRows(r, offerings[r.report] ?? [], results!.lines));
+    expect(programs.reduce((t, p) => t + p.indirect_cents, 0)).toBe(results!.indirect!.indirect_cents);
+  });
+
+  it("adds the programs, other revenue, what's not charged to a program, and gifts up to the change in net assets", async () => {
+    const { plans, results } = await plan(ids.budget);
+    const { offerings } = await inputs(ids.budget);
+    const rows = overviewRows(plans, results!.lines, offerings);
+    const operations = plans.find((p) => p.kind === "operations")!;
+    const split = operationsSplit(results!.lines.filter((l) => l.plan === operations.id));
+    const year = yearOf(results!.lines);
+    const programs = netOf(totalOf(rows.filter((r) => r.report !== "non-program")));
+    const operating = programs + netOf(split.other) + netOf(split.organization);
+    expect(operating + year.contributions_cents - year.fundraising_cents).toBe(changeInNetAssetsOf(year));
+  });
+
+  it("adds every account up to the year, with the operating net as its net operating income", async () => {
+    const { plans, results } = await plan(ids.budget);
+    const { offerings } = await inputs(ids.budget);
+    const year = yearOf(results!.lines);
+    const activity = activityOf(results!.lines);
+    expect(changeInNetAssetsOfActivity(activity)).toBe(changeInNetAssetsOf(year));
+    expect(activity.capital_purchases_cents).toBe(year.capital_purchases_cents);
+    const rows = overviewRows(plans, results!.lines, offerings);
+    const operations = plans.find((p) => p.kind === "operations")!;
+    const split = operationsSplit(results!.lines.filter((l) => l.plan === operations.id));
+    const programs = netOf(totalOf(rows.filter((r) => r.report !== "non-program")));
+    expect(netOperatingIncomeOf(activity)).toBe(programs + netOf(split.other) + netOf(split.organization));
   });
 
   it("names each warning's report", async () => {

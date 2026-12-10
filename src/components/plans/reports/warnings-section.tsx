@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { PlanWarning } from "@/model/reports";
 import { bySeverity, distinct, kindName } from "@/model/warnings";
@@ -8,9 +9,19 @@ const day = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short",
 
 /**
  * The engine's warnings as a table, errors first, then by date: what each is, and the engine's detail, with a date column only when one has a date. Given a way to
- * show a day, each date opens that day on the calendar. Nothing when there are none.
+ * show a day, each date opens that day on the calendar, and given where a warning is fixed, its detail links there.
+ * Nothing when there are none.
  */
-export function WarningsSection({ warnings, onDay }: { warnings: PlanWarning[]; onDay?: (date: string) => void }) {
+export function WarningsSection({
+  warnings,
+  onDay,
+  linkOf,
+}: {
+  warnings: PlanWarning[];
+  onDay?: (date: string) => void;
+  /** A link to where a warning is fixed, such as the position it's about on Assumptions, or null. */
+  linkOf?: (warning: PlanWarning) => ReactNode;
+}) {
   const own = distinct(warnings).sort(bySeverity);
   if (own.length === 0) {
     return null;
@@ -58,13 +69,27 @@ export function WarningsSection({ warnings, onDay }: { warnings: PlanWarning[]; 
               <TableCell className="align-top whitespace-normal">
                 <span className="font-medium">{kindName(w.code)}</span>
                 {/* A phone has no room for a column of its own, so the detail goes under the name. */}
-                <span className="block sm:hidden">{w.message}</span>
+                <span className="block sm:hidden">
+                  <Detail message={w.message} link={linkOf?.(w)} />
+                </span>
               </TableCell>
-              <TableCell className="hidden align-top whitespace-normal sm:table-cell">{w.message}</TableCell>
+              <TableCell className="hidden align-top whitespace-normal sm:table-cell">
+                <Detail message={w.message} link={linkOf?.(w)} />
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
     </ReportSection>
+  );
+}
+
+/** The engine's detail, then where to fix it, when there's a place. */
+function Detail({ message, link }: { message: string; link: ReactNode }) {
+  return (
+    <>
+      {message}
+      {link && <> See {link}.</>}
+    </>
   );
 }

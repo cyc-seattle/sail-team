@@ -10,12 +10,18 @@ import type {
   CapitalItem,
   IndirectCost,
   LineAmount,
+  Activity,
+  ActivityAccount,
+  ActivityGroup,
+  ActivitySection,
   MtdcRow,
   OverviewRow,
   PlanWarning,
   Product,
+  ProgramRow,
   ProgramSettings,
   ReportOffering,
+  Steps,
   YearTotals,
 } from "@/model/reports";
 
@@ -53,6 +59,8 @@ export const overviewRows: OverviewRow[] = [
 /** Every report a Financial Plan has, in the order the switcher lists them. */
 export const reports = [
   { key: "overview", name: "Overview" },
+  { key: "form-990", name: "Form 990" },
+  { key: "calendar", name: "Calendar" },
   { key: "rates", name: "Assumptions" },
   ...overviewRows
     .filter((r) => r.offerings > 0)
@@ -328,6 +336,81 @@ export const areaOfferings: Record<string, ReportOffering[]> = {
     offering("High Performance", "Fall", "2027-09-11", "2027-11-20", 300_000, 6, 6, 30, 180),
   ],
 };
+
+// How much more or less than its share of the fees each program costs, in turn, so some programs lose money.
+const leans = [1.25, 0.8, 1.1, 0.85, 1.3, 0.9];
+
+/** What Doublehanded charges to the area itself, such as its director's time, rather than to any program. */
+const chargedToDoublehanded = 300_000;
+
+/**
+ * Each program's revenue, direct costs and indirect costs: its area's, split by the fees its offerings take in, its
+ * costs leaning more or less than that, adding up to the area's, but for what Doublehanded charges to the area itself.
+ */
+export const overviewPrograms: Record<string, ProgramRow[]> = Object.fromEntries(
+  overviewRows
+    .filter((r) => r.offerings > 0)
+    .map((r) => {
+      const own = areaOfferings[r.report] ?? [];
+      const names = [...new Set(own.map((o) => o.program))].sort();
+      const fees = names.map((n) =>
+        own.filter((o) => o.program === n).reduce((t, o) => t + o.fee_cents * o.estimated, 0),
+      );
+      const all = fees.reduce((t, f) => t + f, 0);
+      const costs = fees.map((f, i) => (f / all) * leans[i % leans.length]!);
+      const tilt = costs.reduce((t, c) => t + c, 0);
+      const split = (total: number, weights: number[]) => {
+        let left = total;
+        return weights.map((w, i) => {
+          const cents = i === weights.length - 1 ? left : Math.round(total * w);
+          left -= cents;
+          return cents;
+        });
+      };
+      const direct = r.direct_cents - (r.report === "doublehanded" ? chargedToDoublehanded : 0);
+      const revenue = split(
+        r.revenue_cents,
+        fees.map((f) => f / all),
+      );
+      const directs = split(
+        direct,
+        costs.map((c) => c / tilt),
+      );
+      const indirects = split(
+        r.indirect_cents,
+        costs.map((c) => c / tilt),
+      );
+      return [
+        r.report,
+        names.map((name, i) => ({
+          name,
+          area: r.report,
+          area_name: r.name,
+          product_id: null,
+          revenue_cents: revenue[i]!,
+          direct_cents: directs[i]!,
+          indirect_cents: indirects[i]!,
+        })),
+      ];
+    }),
+);
+
+/** Every area's offerings with their part of their program's revenue and expenses, by the fees each takes in. */
+export const costedOfferings: Record<string, ReportOffering[]> = Object.fromEntries(
+  Object.entries(areaOfferings).map(([report, own]) => [
+    report,
+    own.map((o) => {
+      const program = overviewPrograms[report]?.find((p) => p.name === o.program);
+      const fees = own.filter((x) => x.program === o.program).reduce((t, x) => t + x.fee_cents * x.estimated, 0);
+      const share = fees === 0 ? 0 : (o.fee_cents * o.estimated) / fees;
+      return {
+        ...o,
+        revenue_cents: Math.round((program?.revenue_cents ?? 0) * share),
+        expense_cents: Math.round(((program?.direct_cents ?? 0) + (program?.indirect_cents ?? 0)) * share),
+      };
+    }),
+  ]),
+);
 
 export const doublehandedPrograms: ProgramSettings[] = [
   {
@@ -893,13 +976,13 @@ export const warnings: PlanWarning[] = [
   },
   {
     key: "w6",
-    code: "capital_unranked",
+    code: "capital_budget_line",
     category: "data",
     severity: "warning",
     subject: "launch-ramp",
     area: "non-program",
     date: null,
-    message: "Add Launch ramp repair to the capital list to rank it.",
+    message: "Launch ramp repair is on an asset account, so it's left out. Add it to the capital list instead.",
   },
 ];
 
@@ -920,6 +1003,93 @@ export const year: YearTotals = (() => {
     management_cents: indirect,
     fundraising_cents: 1_050_000,
     capital_purchases_cents: 7_800_000,
+  };
+})();
+
+/** The Operations Plan's row in two: its sales, which are other revenue, and the organization's own costs. */
+export const operationsSplit: { other: Steps; organization: Steps } = {
+  other: { revenue_cents: 2_400_000, direct_cents: 900_000, indirect_cents: 0 },
+  organization: { revenue_cents: 0, direct_cents: 1_300_000, indirect_cents: 0 },
+};
+
+const activityAccount = (number: string, name: string, cents: number): ActivityAccount => ({ number, name, cents });
+const parentOf = (number: string, name: string) => ({ number, name });
+const sectionOf = (groups: ActivityGroup[]): ActivitySection => ({
+  groups,
+  cents: groups.reduce((t, g) => t + g.accounts.reduce((s, a) => s + a.cents, 0), 0),
+});
+
+/**
+ * The year by account, adding up to `year`: each program area's revenue on its own account, the programs' direct costs
+ * split over the 6000s and payroll, the indirect costs over the overhead accounts, and the Operations Plan's own.
+ */
+export const activity: Activity = (() => {
+  const revenueOf = (report: string) => overviewRows.find((r) => r.report === report)!.revenue_cents;
+  const direct = year.program_cents;
+  const organization = operationsSplit.organization.direct_cents;
+  const indirect = year.management_cents - organization;
+  const part = (share: number) => Math.round(direct * share);
+  const pool = (share: number) => Math.round(indirect * share);
+  const salaried = part(0.15) + pool(0.3);
+  return {
+    operating: sectionOf([
+      {
+        parent: parentOf("4100", "Program Revenue"),
+        accounts: [
+          activityAccount("4110", "Singlehanded Race Teams", revenueOf("singlehanded")),
+          activityAccount("4120", "Adult Learn to Sail", revenueOf("lts")),
+          activityAccount("4122", "Adventure Sailing", revenueOf("adventure")),
+          activityAccount("4130", "Doublehanded Race Teams", revenueOf("doublehanded")),
+          activityAccount("4140", "Summer Camps", revenueOf("summer")),
+          activityAccount("4150", "High Performance", revenueOf("hp")),
+        ],
+      },
+      {
+        parent: parentOf("4300", "Retail sales revenue"),
+        accounts: [activityAccount("4320", "Merchandise sales and other retail revenue", year.other_cents)],
+      },
+    ]),
+    variable: sectionOf([
+      {
+        parent: parentOf("6100", "Program service expenses"),
+        accounts: [
+          activityAccount("6132", "RIB maintenance", part(0.1)),
+          activityAccount("6140", "Other program costs", part(0.12)),
+        ],
+      },
+    ]),
+    administrative: sectionOf([
+      {
+        parent: parentOf("7200", "Payroll"),
+        accounts: [
+          activityAccount("7210", "Salaried wages", salaried),
+          activityAccount("7220", "Hourly wages", direct - part(0.1) - part(0.12) - part(0.15) - part(0.08)),
+        ],
+      },
+      {
+        parent: parentOf("7300", "Contractors"),
+        accounts: [activityAccount("7315", "Accounting / Bookkeeping fees", pool(0.25))],
+      },
+      {
+        parent: parentOf("7350", "Occupancy/Rent"),
+        accounts: [
+          activityAccount("7350", "Occupancy/Rent", pool(0.25)),
+          activityAccount("7351", "Storage", part(0.08) + organization),
+        ],
+      },
+      {
+        parent: parentOf("7500", "Other G&A expenses"),
+        accounts: [activityAccount("7530", "Insurance", indirect - pool(0.3) - pool(0.25) - pool(0.25))],
+      },
+    ]),
+    outside: sectionOf([
+      {
+        parent: parentOf("5000", "Outside Support Revenue"),
+        accounts: [activityAccount("5350", "Donations by Individual - unrestricted", year.contributions_cents)],
+      },
+      { parent: null, accounts: [activityAccount("7510", "Fundraising expenses", -year.fundraising_cents)] },
+    ]),
+    capital_purchases_cents: year.capital_purchases_cents,
   };
 })();
 
@@ -1062,12 +1232,15 @@ export const summerSchedule: ScheduleBlock[] = summerOfferings
                 date,
                 name: null,
                 activities: [
-                  scheduled(`race-${date}`, `Race Camp-${n}`, "13:00:00", "16:00:00", [
-                    "1 Program Director, by the hour",
-                    "1 RIB",
-                    "6 420s",
-                    "4 sailor-owned 420s",
-                  ]),
+                  {
+                    ...scheduled(`race-${date}`, `Race Camp-${n}`, "13:00:00", "16:00:00", [
+                      "1 Program Director",
+                      "1 RIB",
+                      "6 420s",
+                      "4 sailor-owned 420s",
+                    ]),
+                    hourly: ["1 Program Director"],
+                  },
                 ],
               },
               {
@@ -1139,10 +1312,16 @@ export const rowWarnings: PlanWarning[] = [
     "non-program",
     "Charters isn't a program, but it's in a program area.",
   ),
-  rowWarning("r7", "capital_unranked", "capital-Trailer", "non-program", "Add Trailer to the capital list to rank it."),
+  rowWarning(
+    "r7",
+    "capital_not_asset",
+    "capital-Trailer",
+    "non-program",
+    "Trailer isn't on an asset account. It's left out.",
+  ),
 ];
 
-/** Each program's MTDC, its share, and the indirect costs it takes: four fifths of its area's direct costs, split evenly. */
+/** Each program's MTDC and its share: four fifths of its area's direct costs, split evenly. */
 export const mtdc: Record<string, MtdcRow[]> = (() => {
   const programs = overviewRows
     .filter((r) => (areaOfferings[r.report] ?? []).length > 0)
@@ -1160,15 +1339,14 @@ export const mtdc: Record<string, MtdcRow[]> = (() => {
   const rows = programs.map((p, i) => {
     const cents = i === programs.length - 1 ? left : Math.round((indirect * p.mtdc_cents) / total);
     left -= cents;
-    return {
-      report: p.report,
-      row: { name: p.name, mtdc_cents: p.mtdc_cents, share: p.mtdc_cents / total, indirect_cents: cents },
-    };
+    return { ...p, share: p.mtdc_cents / total, indirect_cents: cents };
   });
   return Object.fromEntries(
-    [...new Set(rows.map((r) => r.report))].map((report) => [
+    [...new Set(rows.map((p) => p.report))].map((report) => [
       report,
-      rows.filter((r) => r.report === report).map((r) => r.row),
+      rows
+        .filter((p) => p.report === report)
+        .map((p) => ({ name: p.name, mtdc_cents: p.mtdc_cents, share: p.share, indirect_cents: p.indirect_cents })),
     ]),
   );
 })();
@@ -1176,7 +1354,9 @@ export const mtdc: Record<string, MtdcRow[]> = (() => {
 /** The year's indirect costs and programs' MTDC, as platform stores them, adding up to `mtdc`. */
 export const indirectTotals: IndirectTotals = (() => {
   const every = Object.values(mtdc).flat();
-  const indirect_cents = every.reduce((t, r) => t + r.indirect_cents, 0);
+  const indirect_cents = overviewRows
+    .filter((r) => r.report !== "non-program")
+    .reduce((t, r) => t + r.indirect_cents, 0);
   const program_mtdc_cents = every.reduce((t, r) => t + r.mtdc_cents, 0);
   return {
     indirect_cents,

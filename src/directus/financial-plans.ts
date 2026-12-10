@@ -162,7 +162,14 @@ async function readResults(setId: string, organizationId: string): Promise<Resul
       plan_id: string | null;
       function: PlanLine["function"];
       explanation: string | null;
-      account_id: { id: string; type: string; number: string | null; name: string; form_990_line_id: string | null };
+      account_id: {
+        id: string;
+        type: string;
+        number: string | null;
+        name: string;
+        form_990_line_id: string | null;
+        parent_id: { number: string | null; name: string } | null;
+      };
       pool_id: string | null;
     }>("plan_result_lines", bySet, [
       "line",
@@ -178,6 +185,8 @@ async function readResults(setId: string, organizationId: string): Promise<Resul
       "account_id.number",
       "account_id.name",
       "account_id.form_990_line_id",
+      "account_id.parent_id.number",
+      "account_id.parent_id.name",
       "pool_id",
     ]),
     readAll<Omit<ResultWarning, "plan"> & { plan_id: string | null }>("plan_result_warnings", bySet, [
@@ -237,6 +246,8 @@ async function readResults(setId: string, organizationId: string): Promise<Resul
       name: l.line_name ?? l.line,
       account_number: l.account_id.number,
       account_name: l.account_id.name,
+      // Expanded when its fields are read; an id alone names no parent to show.
+      account_parent: typeof l.account_id.parent_id === "object" ? l.account_id.parent_id : null,
       cost_center_id: l.cost_center_id,
       cost_center_type: l.cost_center_type,
       amount_cents: l.amount_cents,

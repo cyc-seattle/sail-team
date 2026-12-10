@@ -1,6 +1,7 @@
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { StorageCost } from "@/model/reports";
 import { Money } from "../money";
+import { SubtotalRow } from "../report-table";
 import { TableSection } from "../assumptions";
 
 const pinned = "sticky left-0 z-10 bg-background";
@@ -36,13 +37,13 @@ export function StorageReport({ costs }: { costs: StorageCost[] }) {
             ))}
           </TableBody>
           <TableFooter className="bg-transparent">
-            <TableRow>
+            <SubtotalRow total>
               <TableCell className={pinned}>Total</TableCell>
               <TableCell />
               <TableCell className="text-right">
                 <Money cents={total} whole />
               </TableCell>
-            </TableRow>
+            </SubtotalRow>
           </TableFooter>
         </Table>
       )}

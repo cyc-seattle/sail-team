@@ -54,9 +54,11 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   website can share it later. `src/components/date-picker.tsx` is the Date Picker, shadcn's Calendar in a Popover. `src/components/plans/` holds Planning's shared parts: Page Header, Money, Assumptions, Version Badge, the
   Financial Plan Actions, and the Plan Details Dialog. `src/components/plans/reports/` holds Planning itself: the
   Planning Page that lists every Financial Plan, and a Financial Plan's reports, each on a Report Page with its Report
-  Nav: Overview, Calendar (Plan Calendar), Assumptions (Rates Report, with Storage), one Program Area Report for each
-  program area, and Operations (Operations Report), with other revenue, Indirect costs, Fundraising and Capital purchases
-  ([#63](https://github.com/cyc-seattle/sail-team/issues/63)). Their words are platform's planning glossary
+  Nav: Overview, Form 990 (revenue by source, by the top line of each revenue account's Form 990 line, platform's
+  `revenueSource`, with cost of goods sold netted from other revenue, and expenses by function, `yearOf`), Calendar
+  (Plan Calendar), Assumptions (Rates Report, with Storage), one Program Area Report for each
+  program area, and Operations (Operations Report), with other revenue, Indirect costs, Indirect costs by MTDC,
+  Fundraising and Capital purchases ([#63](https://github.com/cyc-seattle/sail-team/issues/63)). Their words are platform's planning glossary
   (`docs/glossary.md`, cyc-seattle/platform#478), and the style guide's Words.
   `src/components/teams/` holds Teams: the Teams List, and a race team's Team Page, with its Overview and its Roster
   (`src/components/roster/`).
@@ -96,11 +98,19 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   settings, each offering with its activities, and the Operations Plan's rates, with each bonus's bonus rate and
   shared cost rate for each program (`plan_bonus_owner_products`). `src/model/reports.ts` makes each report from those and the results: an offering's part of a pool (`pool:`
   lines) is a plan's indirect costs, under the pool its line names in `pool_id`, and everything else of its own is
-  direct. Nothing is read from a line's name. The Overview's Year is revenue by source, by the top line of each revenue account's Form
-  990 line (platform's `revenueSource`, over every `form_990_lines` row), with the organization's cost of goods sold
-  account netted from other revenue, then expenses by function, then the change in net assets less capital purchases (`yearOf`). Below it, Indirect costs by MTDC shows the
-  year's indirect costs, the programs' MTDC and the indirect cost rate, all as platform stored them in `plan_results`
-  (cyc-seattle/platform#498), then each program's MTDC, its share, and the indirect costs its offerings take
+  direct. Nothing is read from a line's name. The Overview is for the board: its Statement of activity, then Programs.
+  The Statement of activity is the year by account, as the treasurer's workbook lays it out (`activityOf`):
+  operating revenue, variable costs (the 6000 accounts, cost of goods sold among them) and general and administrative
+  (every other cost) to the net operating income, then outside support (contributions and grants less fundraising) to
+  the change in net assets, and capital purchases to the net change in cash. Each account sits under its parent in the
+  chart of accounts. Programs is each program from revenue to net under its area (`programRows`), then other revenue
+  and what's not charged to a program (the Operations Plan's lines on no offering, `operationsSplit`) to the same net
+  operating income; revenue and each cost have their share of every program's in a narrow column of their own, and
+  sorted by a figure it's one ranked list, with gross margin and net tinted green or red by size
+  (`src/components/plans/report-table.tsx`). Fees and costs sets
+  each program's fee beside what a participant costs, indirect costs included, and the same an hour on the water.
+  Operations' Indirect costs by MTDC shows the year's indirect costs, the programs' MTDC and the indirect cost rate, all
+  as platform stored them in `plan_results` (cyc-seattle/platform#498), then each program's MTDC, its share, and the indirect costs allocated to it
   (`mtdcRows`). The app never calculates the rate. `/plans` lists every Financial Plan under its year,
   newest first, with the day each is active from: a plan is active from its `effective_from`, and the one in force on a day is its year's
   with the latest date on or before it (`inForce` in `src/model/financial-plans.ts`, cyc-seattle/platform#251). Its
@@ -108,19 +118,22 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   Show archived narrow the list. Its status, details, and warnings are icons in fixed places, so they line up. There,
   a Plan Admin sets or clears the date it's active from in its Active column. Its ⋯ menu freezes a draft (`status`) for
   good and archives it (`archived_at`), for a Plan Admin, and deletes a draft, for a Plan Writer. The menus follow `/permissions/me`: `canAdminPlans` in `access.ts`. `/plans/financial/<set>` is its Overview, and
-  `/plans/financial/<set>/<report>` its other reports: `calendar`, `rates` (Assumptions), a Program Plan's
+  `/plans/financial/<set>/<report>` its other reports: `form-990`, `calendar`, `rates` (Assumptions), a Program Plan's
   program area id, the same in every Financial Plan, or `non-program`, Operations'. The Overview's
   Notes, closed at first, show the Financial Plan's note, then the Operations Plan's notes. Storage, on Assumptions, lists the lines on the Storage account, 7351 under 7350 Occupancy/Rent:
   what each program area pays, then what every product pays as indirect costs. A program area's report groups offerings by term: one of the
   Operations Plan's `plan_terms`, which an offering names by `term_id` (cyc-seattle/platform#457). A term's name
   leaves out the year; the one with no name covers the whole year, and the reports head it with the year. Under its
   term and program, an offering is named by its session. Elsewhere, such as on the Calendar, it's labelled by platform's
-  `offeringNames`: "J-Pod · Spring", "Guppies · Week 3". The Calendar shows every program area, and it and each area's
+  `offeringNames`: "J-Pod · Spring", "Guppies · Week 3". The Calendar shows every program area, each area's row with its participants each week, and a last row with every
+  program's; it and each area's
   report keep their day in the address (`?day=<date>`). A Calendar day shows the light at CSC, by Shilshole Bay Marina, which suncalc works out in the browser
-  for the day in Seattle's time (`src/model/daylight.ts`): its sunrise and sunset, and a strip beside its hours fading
-  from daylight through civil twilight to night at nautical dawn and dusk, which opens to all six times. The engine's warnings and errors show where they apply (`placeOf` in `src/model/warnings.ts`): on a calendar
+  for the day in Seattle's time (`src/model/daylight.ts`): a strip beside its hours, over the hour lines, fading
+  from daylight through civil twilight to night at nautical dawn and dusk, with a line and an icon at sunrise and sunset,
+  which opens to all six times. The report pages hold no explanatory captions. The engine's warnings and errors show where they apply (`placeOf` in `src/model/warnings.ts`): on a calendar
   day and its activity block, a program, or an offering's Enrollment row. Each program area's report lists its own in a table,
-  and the Overview those about no area, with each area's count beside it. The count beside a plan's status on every
+  and the Overview those about no area, with each area's count beside it, but for capital's: they show on their rows in
+  Capital purchases, and are marked on Cash's Capital purchases row (`isCapital`). The count beside a plan's status on every
   report links there. Each report's header is where a
   Plan Writer renames it, changes its note, or duplicates it, and a Plan Admin freezes a draft or makes it active
   from a date. On a draft's program area report, a Plan Writer changes its assumptions in place
