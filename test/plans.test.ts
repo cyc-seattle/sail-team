@@ -198,8 +198,8 @@ describe("reading a Financial Plan's inputs from Directus", () => {
   it("reads the Operations Plan's other inputs, naming the accounts, pools and positions their rows point at", async () => {
     const { operations } = await inputs(ids.budget);
     expect(operations?.positions.find((p) => p.name === "Program Director")).toMatchObject({
+      annual_salary_cents: 4_500_000,
       hourly_coaching_rate_cents: 3_000,
-      remainder_pool: "Program admin",
     });
     expect(operations?.charges[0]).toMatchObject({
       account: { number: "5310", name: "Card fees" },

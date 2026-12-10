@@ -1040,10 +1040,7 @@ export const tables: Record<string, Row[]> = {
     ...r,
     boat_class_id: catalog.boat_classes.find((b) => b.id === r["boat_class_id"])!,
   })),
-  plan_salaried_positions: rowsOf(planIds, "plan_salaried_positions").map((r) => ({
-    ...r,
-    remainder_pool_id: rowsOf(planIds, "plan_pools").find((p) => p["id"] === r["remainder_pool_id"]) ?? null,
-  })),
+  plan_salaried_positions: rowsOf(planIds, "plan_salaried_positions"),
   ...Object.fromEntries(
     ["plan_revenue_charges", "plan_bonus_owners", "plan_budget_lines", "plan_labor_lines"].map((table) => [
       table,

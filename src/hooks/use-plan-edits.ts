@@ -130,9 +130,7 @@ export function usePlanEdits(
           assumptions &&
           canUpdateFields(permissions, "plan_salaried_positions", [
             "annual_salary_cents",
-            "paid_hours_per_year",
             "hourly_coaching_rate_cents",
-            "ga_share",
           ]),
       },
       saveAreaNotes:

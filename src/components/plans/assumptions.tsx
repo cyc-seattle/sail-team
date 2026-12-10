@@ -172,17 +172,17 @@ function BonusesTable({ bonuses, warnings }: { bonuses: Bonus[]; warnings: PlanW
 }
 
 /**
- * The salaried positions: what each is paid, which is set here and never worked out from hours, and the hours booked
- * to programs. A Plan Writer changes each one's pay in place.
+ * The salaried positions: what each is paid, which is set here and never worked out from hours. A Plan Writer changes
+ * each one's pay in place.
  */
 function SalariedStaff({ a, warnings }: { a: OperationsAssumptions; warnings: PlanWarning[] }) {
   const editable = !!usePlanEditing()?.can.positions;
-  const head = ["Position", "Salary", "Hours a year", "Hourly rate", "Management and general share"];
+  const head = ["Position", "Salary", "Hourly rate"];
   type Position = OperationsAssumptions["positions"][number];
   const field = (p: Position, name: string) => ({ table: "plan_salaried_positions" as const, id: p.key, field: name });
   return (
     <TableSection id="salaried-staff" title="Salaried staff" level={3}>
-      <RateTable label="Salaried staff" head={[...head, "Rest goes to"]} text={["Rest goes to"]}>
+      <RateTable label="Salaried staff" head={head}>
         {a.positions.map((p) => (
           <TableRow key={p.key}>
             <NameCell warnings={about(warnings, p.key)}>{p.name}</NameCell>
@@ -198,15 +198,6 @@ function SalariedStaff({ a, warnings }: { a: OperationsAssumptions; warnings: Pl
                 </Num>
                 <Num>
                   <HeldNumber
-                    refTo={field(p, "paid_hours_per_year")}
-                    was={p.paid_hours_per_year}
-                    kind="count"
-                    optional
-                    label={`${p.name} hours a year`}
-                  />
-                </Num>
-                <Num>
-                  <HeldNumber
                     refTo={field(p, "hourly_coaching_rate_cents")}
                     was={p.hourly_coaching_rate_cents}
                     kind="dollars"
@@ -214,24 +205,13 @@ function SalariedStaff({ a, warnings }: { a: OperationsAssumptions; warnings: Pl
                     label={`${p.name} hourly rate`}
                   />
                 </Num>
-                <Num>
-                  <HeldNumber
-                    refTo={field(p, "ga_share")}
-                    was={p.ga_share}
-                    kind="percent"
-                    label={`${p.name} management and general share`}
-                  />
-                </Num>
               </>
             ) : (
               <>
                 <Num>{money(p.annual_salary_cents, true)}</Num>
-                <Num>{count(p.paid_hours_per_year)}</Num>
                 <Num>{money(p.hourly_coaching_rate_cents)}</Num>
-                <Num>{share(p.ga_share)}</Num>
               </>
             )}
-            <TableCell>{p.remainder_pool ?? none}</TableCell>
           </TableRow>
         ))}
       </RateTable>
@@ -356,7 +336,10 @@ function StaffLevelsTable({
   );
 }
 
-/** The hours of each salaried position booked to a program or a program area. */
+/**
+ * The hours of each salaried position booked to a program, a program area, or a pool such as Management and general.
+ * Its salary is split over these and the hours it coaches on salary.
+ */
 function SalariedHoursTable({
   hours,
   editable,
@@ -367,8 +350,8 @@ function SalariedHoursTable({
   warnings: PlanWarning[];
 }) {
   return (
-    <TableSection title="Salaried hours on programs" level={3}>
-      <RateTable label="Salaried hours on programs" head={["Position", "Program", "Hours"]} text={["Program"]}>
+    <TableSection title="Salaried hours" level={3}>
+      <RateTable label="Salaried hours" head={["Position", "Booked to", "Hours"]} text={["Booked to"]}>
         {hours.map((h) => (
           <TableRow key={h.key}>
             <NameCell warnings={about(warnings, h.key)}>{h.position}</NameCell>

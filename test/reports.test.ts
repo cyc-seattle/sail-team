@@ -464,6 +464,14 @@ describe("activityOf", () => {
     expect(netOperatingIncomeOf(activity)).toBe(1_000 - 90 - 130);
     expect(activity.capital_purchases_cents).toBe(9_000);
   });
+
+  it("puts a cost charged to Fundraising in outside support, whatever its account", () => {
+    const gala = activityOf([
+      line({ cost_center_type: "fundraising", cost_center_id: null, function: "management", amount_cents: 60 }),
+    ]);
+    expect(gala.administrative.cents).toBe(0);
+    expect(gala.outside.cents).toBe(-60);
+  });
 });
 
 describe("notesOf", () => {

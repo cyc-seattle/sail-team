@@ -327,6 +327,8 @@ function Programs({
     indirect_cents: total.indirect_cents + operations.other.indirect_cents + operations.organization.indirect_cents,
   };
   const overall = per === "overall";
+  // Shown only when the Operations Plan has something off its programs (cyc-seattle/platform#505).
+  const isCharged = (s: Steps) => s.revenue_cents !== 0 || s.direct_cents !== 0 || s.indirect_cents !== 0;
   const head = (key: SortKey, words: string) => (
     <SortHead sortKey={key} sort={sort} onSort={setSort}>
       {words}
@@ -421,15 +423,17 @@ function Programs({
               <EnrollmentCells offerings={null} per={per} />
               <StepCells row={operations.other} label="Other revenue" />
             </TableRow>
-            <TableRow>
-              <TableCell className={pinned}>
-                <OperationsLink setId={setId} hash="other-revenue">
-                  Not charged to a program
-                </OperationsLink>
-              </TableCell>
-              <EnrollmentCells offerings={null} per={per} />
-              <StepCells row={operations.organization} label="Not charged to a program" />
-            </TableRow>
+            {isCharged(operations.organization) ? (
+              <TableRow>
+                <TableCell className={pinned}>
+                  <OperationsLink setId={setId} hash="other-revenue">
+                    Not charged to a program
+                  </OperationsLink>
+                </TableCell>
+                <EnrollmentCells offerings={null} per={per} />
+                <StepCells row={operations.organization} label="Not charged to a program" />
+              </TableRow>
+            ) : null}
             <SubtotalRow total>
               <TableCell className={pinned}>Net operating income</TableCell>
               <EnrollmentCells offerings={null} per={per} />

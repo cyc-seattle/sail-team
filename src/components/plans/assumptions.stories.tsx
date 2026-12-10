@@ -28,14 +28,15 @@ export const Operations: Story = {
     ).toEqual([
       "Staff levels",
       "Salaried staff",
-      "Salaried hours on programs",
+      "Salaried hours",
       "Bonuses",
       "Payroll taxes",
       "Staff time outside programs",
     ]);
     // A salary is set, so it shows as it is, with no hourly figure worked out from it.
-    await expect(canvas.getByRole("row", { name: /Executive Director/ })).toHaveTextContent(
-      /^Executive Director\$90,0002,080—60%Management and general$/,
+    const salaried = canvas.getByRole("table", { name: "Salaried staff" });
+    await expect(within(salaried).getByRole("row", { name: /Executive Director/ })).toHaveTextContent(
+      /^Executive Director\$90,000—$/,
     );
     await expect(canvas.getByRole("row", { name: /Card fees/ })).toHaveTextContent("programs and charters");
     await expect(canvas.getByRole("row", { name: /Volunteer Coach/ })).toHaveTextContent("Volunteer");
@@ -105,9 +106,6 @@ export const EditingSalaries: Story = {
     const hourly = canvas.getByRole("textbox", { name: "Executive Director hourly rate" });
     await expect(hourly).toHaveValue("");
     await userEvent.type(hourly, "28.50{Enter}");
-    await expect(canvas.getByRole("textbox", { name: "Program Director management and general share" })).toHaveValue(
-      "10",
-    );
     await expect(canvas.getByText(/2 changes/)).toBeVisible();
   },
 };
@@ -124,9 +122,11 @@ export const CostsAndDays: Story = {
     await expect(canvas.getByRole("table", { name: "Other revenue" })).toHaveTextContent("Spring gala gifts");
     await expect(canvas.getByRole("row", { name: /Winter boat repairs/ })).toHaveTextContent("120");
     await expect(canvas.getByRole("row", { name: /Labor Day/ })).toHaveTextContent("Sep 6, 2027");
-    const hours = canvas.getByRole("table", { name: "Salaried hours on programs" });
+    const hours = canvas.getByRole("table", { name: "Salaried hours" });
     await expect(within(hours).getByRole("row", { name: /J-Pod/ })).toHaveTextContent("120.5");
-    await expect(canvas.getByRole("row", { name: /Program Director.*\$65,000/ })).toHaveTextContent("Program admin");
+    await expect(within(hours).getByRole("row", { name: /Executive Director/ })).toHaveTextContent(
+      "Management and general1,248",
+    );
   },
 };
 

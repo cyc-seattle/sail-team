@@ -57,12 +57,11 @@ export interface OperationsAssumptions {
   payrollTaxes: (Pick<PlanPayrollTax, "name" | "wage_share" | "hourly_cents"> & Keyed)[];
   /** Each staff level's rate, by role, then grade, keyed by its plan row; `id` is the catalog's level. A volunteer's is 0. */
   staffLevels: (Pick<PlanStaffLevel, "hourly_rate_cents"> & Keyed & { id: string; name: string })[];
-  positions: (Pick<PlanSalariedPosition, "name" | "annual_salary_cents" | "paid_hours_per_year" | "ga_share"> &
+  /** Each salaried position, whose salary is split over the hours booked to it and the hours it coaches on salary. */
+  positions: (Pick<PlanSalariedPosition, "name" | "annual_salary_cents"> &
     Keyed & {
       /** What it's paid an hour to coach an offering that pays it by the hour. */
       hourly_coaching_rate_cents: number | null;
-      /** The pool that takes the salary its hours don't charge to programs. */
-      remainder_pool: string | null;
     })[];
   charges: (Pick<PlanRevenueCharge, "name" | "rate" | "product_kinds" | "note"> &
     Keyed & {
@@ -133,7 +132,7 @@ export type StaffTime = Pick<PlanLaborLine, "name" | "hours" | "note"> &
 export interface SalariedHours {
   key: string;
   position: string;
-  /** The program or program area. */
+  /** The program, program area, or indirect cost pool, such as Management and general. */
   booked_to: string;
   hours: number;
 }
