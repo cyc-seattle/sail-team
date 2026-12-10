@@ -129,7 +129,8 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   for the day in Seattle's time (`src/model/daylight.ts`): its sunrise and sunset, and a strip beside its hours fading
   from daylight through civil twilight to night at nautical dawn and dusk, which opens to all six times. The engine's warnings and errors show where they apply (`placeOf` in `src/model/warnings.ts`): on a calendar
   day and its activity block, a program, or an offering's Enrollment row. Each program area's report lists its own in a table,
-  and the Overview those about no area, with each area's count beside it. The count beside a plan's status on every
+  and the Overview those about no area, with each area's count beside it, but for capital's: they show on their rows in
+  Capital purchases, and are marked on Cash's Capital purchases row (`isCapital`). The count beside a plan's status on every
   report links there. Each report's header is where a
   Plan Writer renames it, changes its note, or duplicates it, and a Plan Admin freezes a draft or makes it active
   from a date. On a draft's program area report, a Plan Writer changes its assumptions in place

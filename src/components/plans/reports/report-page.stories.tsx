@@ -179,7 +179,9 @@ export const WarningsCounted: Story = {
       "href",
       "/plans/financial/budget/summer#warnings",
     );
-    await expect(canvas.getByRole("table", { name: "Warnings" })).toHaveTextContent("Launch ramp repair");
+    // The Overview's one warning is about capital, so it's marked on Cash's Capital purchases row, not listed.
+    await expect(canvas.queryByRole("table", { name: "Warnings" })).toBeNull();
+    await expect(canvas.getByRole("button", { name: "1 warning" })).toBeVisible();
   },
 };
 

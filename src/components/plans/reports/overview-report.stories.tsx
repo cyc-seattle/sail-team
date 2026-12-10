@@ -68,6 +68,13 @@ export const Cash: Story = {
       amount("Change in net assets"),
     );
     await expect(cash.querySelector("tfoot")).toHaveTextContent("Net change in cash");
+    // Capital's warnings show on their rows in Capital purchases, marked on Cash's row, not in the list.
+    await expect(canvas.queryByRole("table", { name: "Warnings" })).toBeNull();
+    await expect(
+      within(cash)
+        .getByRole("row", { name: /^Capital purchases/ })
+        .querySelector("button"),
+    ).not.toBeNull();
     await expect(canvas.getByText("No gifts with donor restrictions are planned.")).toBeVisible();
   },
 };

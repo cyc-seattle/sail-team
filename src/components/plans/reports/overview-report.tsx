@@ -30,12 +30,12 @@ import {
   type Steps,
   type YearTotals,
 } from "@/model/reports";
-import { distinct } from "@/model/warnings";
+import { distinct, isCapital } from "@/model/warnings";
 import { cn } from "@/lib/utils";
 import { Figure } from "../figure";
 import { Money } from "../money";
 import { ColumnGroups, SubtotalRow, TintedCell, WithShare } from "../report-table";
-import { WarningCount } from "../warning-mark";
+import { WarningCount, WarningMark } from "../warning-mark";
 import { CollapsibleSection } from "./collapsible-section";
 import { NotesList } from "./notes-list";
 import { ReportSection } from "./report-page";
@@ -389,11 +389,14 @@ function Cash({
   areas,
   operations,
   year,
+  capital,
 }: {
   setId: string;
   areas: OverviewRow[];
   operations: { other: Steps; organization: Steps };
   year: YearTotals;
+  /** The warnings about capital purchases, marked on their row, which links to where each shows. */
+  capital: PlanWarning[];
 }) {
   const programs = netOf(totalOf(areas));
   const operating = programs + netOf(operations.other) + netOf(operations.organization);
@@ -448,9 +451,12 @@ function Cash({
             {row("Change in net assets", changeInNetAssetsOf(year), true)}
             {/* Taken away, so the column adds up to the net change in cash. */}
             {row(
-              <OperationsLink setId={setId} hash="capital">
-                Capital purchases
-              </OperationsLink>,
+              <span className="inline-flex items-center gap-1">
+                <OperationsLink setId={setId} hash="capital">
+                  Capital purchases
+                </OperationsLink>
+                <WarningMark warnings={capital} />
+              </span>,
               -year.capital_purchases_cents,
             )}
           </TableBody>
@@ -723,7 +729,8 @@ export function OverviewReport({
     <>
       <Notes note={note} notes={notes} />
       <WarningsSection
-        warnings={warnings.filter((w) => w.area === "non-program")}
+        // Capital's show on their rows in Capital purchases, and are marked on Cash's.
+        warnings={warnings.filter((w) => w.area === "non-program" && !isCapital(w))}
         linkOf={(w) =>
           w.subject && positions.includes(w.subject) ? (
             <Link
@@ -738,7 +745,13 @@ export function OverviewReport({
         }
       />
 
-      <Cash setId={setId} areas={areaRows} operations={operations} year={year} />
+      <Cash
+        setId={setId}
+        areas={areaRows}
+        operations={operations}
+        year={year}
+        capital={distinct(warnings.filter(isCapital))}
+      />
 
       <RevenueAndExpenses setId={setId} year={year} items={items} />
 

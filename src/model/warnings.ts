@@ -145,3 +145,6 @@ export function warningCount(warnings: PlanWarning[]): string {
 /** The warnings about one row, which name its key as their subject. None for a row with no key. */
 export const about = (warnings: PlanWarning[], key: string | null | undefined) =>
   key ? warnings.filter((w) => w.subject === key) : [];
+
+/** A warning about a capital purchase, which shows on its row in Capital purchases, not in a list of warnings. */
+export const isCapital = (w: Pick<PlanWarning, "code">) => w.code.startsWith("capital_");
