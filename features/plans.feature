@@ -18,8 +18,8 @@ Feature: Seeing the Financial Plans
 
   Planning is where planners, and anyone else who can read plans, see the Financial Plans as a set of reports: an
   Overview, for the board, of whether the year ends with more cash or less, where the money comes from and goes, and
-  what each program takes in and costs; a Calendar; the Assumptions, one for each program area, and Operations, with other revenue, the indirect costs,
-  contributions and grants, and capital purchases. A program area's report includes its coaches' wages, its powerboats, and its indirect
+  what each program takes in and costs; a Calendar; the Assumptions; one for each program area; Non-program, with other
+  revenue and management and general; and Fundraising and capital, with contributions and grants and capital purchases. A program area's report includes its coaches' wages, its powerboats, and its indirect
   costs, such as the office: its offerings' share of every program's MTDC, times the year's indirect costs. A Plan Writer can rename any Financial Plan, change its note,
   duplicate one, and delete a draft here. A Plan Admin can also freeze a draft, make one active from a date,
   and archive one, from its report or right in Planning's list. In a draft, a Plan Writer also changes a program area's
@@ -64,7 +64,7 @@ Feature: Seeing the Financial Plans
       Then Planning lists "Budget"
       And Planning no longer lists "Two coaches"
 
-  Rule: A Financial Plan's Overview shows its Statement of activity, and each program from revenue to net, and Form 990 the year as Form 990 groups it
+  Rule: A Financial Plan's Overview shows its revenue and expenses as Form 990 groups them, its Statement of activity, and each program from revenue to net
 
     Scenario: A Financial Plan with an Operations Plan and two Program Plans
       Given I'm a planner who can read plans
@@ -75,9 +75,8 @@ Feature: Seeing the Financial Plans
       And Programs has a row for Youth Racing, its camp, Adult Sailing, and all programs
       And the camp's row shows revenue of $10,000 and net of $5,000
       And the camp's fee is $1,000 a participant, and each participant costs $500
-      And I can switch to Form 990, Assumptions, Youth Racing, Adult Sailing, and Operations
-      When I switch to Form 990
-      Then it shows $10,000 of program service revenue
+      And its revenue by source shows $10,000 of program service revenue, all of it Youth Racing's
+      And I can switch to Calendar, Assumptions, Youth Racing, Adult Sailing, Non-program, and Fundraising and capital
 
   Rule: A program area's report shows its revenue and expenses, with its wages and its indirect costs
 

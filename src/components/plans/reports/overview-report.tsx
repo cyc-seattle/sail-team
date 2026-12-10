@@ -17,6 +17,7 @@ import {
   changeInNetAssetsOfActivity,
   netOperatingIncomeOf,
   type Activity,
+  type YearTotals,
   type ActivitySection,
   type EnrollmentRow,
   type Explained,
@@ -36,6 +37,7 @@ import { Money } from "../money";
 import { ColumnGroups, SubtotalRow, TintedCell, type TintScale } from "../report-table";
 import { WarningCount, WarningMark } from "../warning-mark";
 import { CollapsibleSection } from "./collapsible-section";
+import { Form990, type Form990Area } from "./form-990-report";
 import { NotesList } from "./notes-list";
 import { ReportSection } from "./report-page";
 import { WarningsSection } from "./warnings-section";
@@ -517,9 +519,14 @@ function StatementOfActivity({
           <ActivityRow
             name={
               <span className="inline-flex items-center gap-1">
-                <OperationsLink setId={setId} hash="capital">
+                <Link
+                  to="/plans/financial/$setId/$planId"
+                  params={{ setId, planId: "fundraising" }}
+                  hash="capital"
+                  className="text-link underline"
+                >
                   Capital purchases
-                </OperationsLink>
+                </Link>
                 <WarningMark warnings={capital} />
               </span>
             }
@@ -572,6 +579,8 @@ export interface OverviewReportProps {
   warnings: PlanWarning[];
   /** The year by account, for the Statement of activity. */
   activity: Activity;
+  /** The year as Form 990 groups it, with each report's part of program service revenue and program services. */
+  form990?: { year: YearTotals; areas: Form990Area[] } | null;
   /** Each program area's and program's P&L row, whose explanations their revenue opens to. */
   explained?: Map<string, Explained>;
   /** The salaried positions' keys: a warning about one links to Salaried staff on Assumptions. */
@@ -593,6 +602,7 @@ export function OverviewReport({
   offerings,
   warnings,
   activity,
+  form990 = null,
   explained = new Map(),
   positions = [],
 }: OverviewReportProps) {
@@ -630,6 +640,8 @@ export function OverviewReport({
           ) : null
         }
       />
+
+      {form990 && <Form990 setId={setId} year={form990.year} areas={form990.areas} />}
 
       <StatementOfActivity setId={setId} activity={activity} capital={distinct(warnings.filter(isCapital))} />
 

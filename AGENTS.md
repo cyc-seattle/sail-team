@@ -54,11 +54,11 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   website can share it later. `src/components/date-picker.tsx` is the Date Picker, shadcn's Calendar in a Popover. `src/components/plans/` holds Planning's shared parts: Page Header, Money, Assumptions, Version Badge, the
   Financial Plan Actions, and the Plan Details Dialog. `src/components/plans/reports/` holds Planning itself: the
   Planning Page that lists every Financial Plan, and a Financial Plan's reports, each on a Report Page with its Report
-  Nav: Overview, Form 990 (revenue by source, by the top line of each revenue account's Form 990 line, platform's
-  `revenueSource`, with cost of goods sold netted from other revenue, and expenses by function, `yearOf`), Calendar
-  (Plan Calendar), Assumptions (Rates Report, with Storage), one Program Area Report for each
-  program area, and Operations (Operations Report), with other revenue, Indirect costs, Indirect costs by MTDC,
-  Fundraising and Capital purchases ([#63](https://github.com/cyc-seattle/sail-team/issues/63)). Their words are platform's planning glossary
+  Nav: Overview, Calendar (Plan Calendar), Assumptions (Rates Report, with Storage), then in the order of the
+  Overview's Revenue and expenses: one Program Area Report for each program area, Non-program (Operations Report:
+  other revenue, management and general, and the Operations Plan's own program services and program service revenue,
+  by account, `nonProgramOf`), and Fundraising and capital (contributions and grants, fundraising expenses and Capital
+  purchases) ([#63](https://github.com/cyc-seattle/sail-team/issues/63)). Their words are platform's planning glossary
   (`docs/glossary.md`, cyc-seattle/platform#478), and the style guide's Words.
   `src/components/teams/` holds Teams: the Teams List, and a race team's Team Page, with its Overview and its Roster
   (`src/components/roster/`).
@@ -98,7 +98,12 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   settings, each offering with its activities, and the Operations Plan's rates, with each bonus's bonus rate and
   shared cost rate for each program (`plan_bonus_owner_products`). `src/model/reports.ts` makes each report from those and the results: an offering's part of a pool (`pool:`
   lines) is a plan's indirect costs, under the pool its line names in `pool_id`, and everything else of its own is
-  direct. Nothing is read from a line's name. The Overview is for the board: its Statement of activity, then Programs.
+  direct. Nothing is read from a line's name. The Overview is for the board: its Revenue and expenses, then its
+  Statement of activity, then Programs. Revenue and expenses is the year as Form 990 groups it: revenue by source, by
+  the top line of each revenue account's Form 990 line, platform's `revenueSource`, with cost of goods sold netted from
+  other revenue, beside expenses by function (`yearOf`). Program service revenue and program services split by
+  program area (`yearByReport`), both tables list their lines in the same order as the reports that hold them, and
+  each line links there.
   The Statement of activity is the year by account, as the treasurer's workbook lays it out (`activityOf`):
   operating revenue, variable costs (the 6000 accounts, cost of goods sold among them) and general and administrative
   (every other cost) to the net operating income, then outside support (contributions and grants less fundraising) to
@@ -109,17 +114,16 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   sorted by a figure it's one ranked list, with gross margin and net tinted green or red by size
   (`src/components/plans/report-table.tsx`). Fees and costs sets
   each program's fee beside what a participant costs, indirect costs included, and the same an hour on the water.
-  Operations' Indirect costs by MTDC shows the year's indirect costs, the programs' MTDC and the indirect cost rate, all
-  as platform stored them in `plan_results` (cyc-seattle/platform#498), then each program's MTDC, its share, and the indirect costs allocated to it
-  (`mtdcRows`). The app never calculates the rate. `/plans` lists every Financial Plan under its year,
+  `/plans` lists every Financial Plan under its year,
   newest first, with the day each is active from: a plan is active from its `effective_from`, and the one in force on a day is its year's
   with the latest date on or before it (`inForce` in `src/model/financial-plans.ts`, cyc-seattle/platform#251). Its
   note, at most 280 characters of inline Markdown (`src/components/inline-markdown.tsx`), shows behind its ⓘ, with the release that calculated its results, from their `platform_version`. Show drafts and
   Show archived narrow the list. Its status, details, and warnings are icons in fixed places, so they line up. There,
   a Plan Admin sets or clears the date it's active from in its Active column. Its ⋯ menu freezes a draft (`status`) for
   good and archives it (`archived_at`), for a Plan Admin, and deletes a draft, for a Plan Writer. The menus follow `/permissions/me`: `canAdminPlans` in `access.ts`. `/plans/financial/<set>` is its Overview, and
-  `/plans/financial/<set>/<report>` its other reports: `form-990`, `calendar`, `rates` (Assumptions), a Program Plan's
-  program area id, the same in every Financial Plan, or `non-program`, Operations'. The Overview's
+  `/plans/financial/<set>/<report>` its other reports: a Program Plan's program area id, the same in every Financial
+  Plan, `non-program` (Non-program, the Operations Plan's), `fundraising` (Fundraising and capital), `calendar`, or
+  `rates` (Assumptions). The Overview's
   Notes, closed at first, show the Financial Plan's note, then the Operations Plan's notes. Storage, on Assumptions, lists the lines on the Storage account, 7351 under 7350 Occupancy/Rent:
   what each program area pays, then what every product pays as indirect costs. A program area's report groups offerings by term: one of the
   Operations Plan's `plan_terms`, which an offering names by `term_id` (cyc-seattle/platform#457). A term's name
