@@ -1101,10 +1101,10 @@ const rowWarning = (
 export const rowWarnings: PlanWarning[] = [
   rowWarning(
     "r1",
-    "position_overbooked",
+    "position_over_hours_a_year",
     "pd",
     "non-program",
-    "Program Director's hours on programs cost more than its salary allows, so they're cut to fit.",
+    "Program Director is booked for 2,200 hours, more than their 2,080 hours a year. 2,000 on programs, 200 on management and general.",
   ),
   rowWarning(
     "r2",
