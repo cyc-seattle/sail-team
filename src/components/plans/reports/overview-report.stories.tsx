@@ -4,12 +4,14 @@ import { withRouter } from "../../../../.storybook/with-router";
 import {
   activity,
   costedOfferings,
+  form990Areas,
   operationsNotes,
   operationsSplit,
   overviewPrograms,
   overviewRows,
   rowWarnings,
   warnings,
+  year,
 } from "./fixtures";
 import { OverviewReport } from "./overview-report";
 
@@ -28,6 +30,7 @@ const meta = {
     offerings: costedOfferings,
     warnings,
     activity,
+    form990: { year, areas: form990Areas },
   },
 } satisfies Meta<typeof OverviewReport>;
 export default meta;
@@ -35,8 +38,18 @@ type Story = StoryObj<typeof meta>;
 
 const money = (text: string | null) => Number((text ?? "").replace(/[^\d-−]/g, "").replace("−", "-"));
 
+/** Revenue and expenses, as Form 990 groups them, come first, linking to the reports that hold each line. */
+export const RevenueAndExpensesFirst: Story = {
+  play: async ({ canvas }) => {
+    const headings = canvas.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    await expect(headings.indexOf("Revenue and expenses")).toBe(headings.indexOf("Statement of activity") - 1);
+    const section = canvas.getByRole("region", { name: "Revenue and expenses" });
+    await expect(within(section).getByRole("link", { name: "Management and general" })).toBeVisible();
+  },
+};
+
 /**
- * The Statement of activity comes first: operating revenue, variable costs and general and administrative to the net
+ * The Statement of activity follows: operating revenue, variable costs and general and administrative to the net
  * operating income, which is the Programs table's, then outside support to the change in net assets, and capital
  * purchases to the net change in cash.
  */
@@ -115,7 +128,7 @@ export const ProgramsByNet: Story = {
   },
 };
 
-/** In all, just the money; per participant, each program's target and capacity first; per hour, its hours. */
+/** In all, just the money; per participant, each program's target and capacity first. */
 export const Columns: Story = {
   play: async ({ canvas }) => {
     const table = canvas.getByRole("table", { name: "Programs" });
@@ -128,10 +141,6 @@ export const Columns: Story = {
     await userEvent.click(await screen.findByRole("option", { name: "Per participant" }));
     await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
     await expect(heads().slice(0, 4)).toEqual(["Program", "Target", "Capacity", "Revenue"]);
-    await userEvent.click(canvas.getByRole("combobox", { name: "Show amounts" }));
-    await userEvent.click(await screen.findByRole("option", { name: "Per hour" }));
-    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
-    await expect(heads().slice(0, 3)).toEqual(["Program", "Hours", "Revenue"]);
   },
 };
 
@@ -154,14 +163,6 @@ export const PerParticipant: Story = {
     await expect(within(table).queryByRole("columnheader", { name: "Revenue, share of all programs" })).toBeNull();
     const foot = [...table.querySelectorAll("tfoot tr")].map((r) => r.querySelector("td")?.textContent);
     await expect(foot).toEqual(["All programs"]);
-  },
-};
-
-/** Per hour shows cents, an hour being worth so little. */
-export const PerHour: Story = {
-  args: { per: "hour" },
-  play: async ({ canvas }) => {
-    await expect(allPrograms(canvas.getByRole("table", { name: "Programs" }))[2]).toMatch(/\.\d\d$/);
   },
 };
 

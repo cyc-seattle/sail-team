@@ -7,10 +7,9 @@ import type { Per } from "@/model/reports";
 const pers: { value: Per; name: string }[] = [
   { value: "overall", name: "Overall" },
   { value: "participant", name: "Per participant" },
-  { value: "hour", name: "Per hour" },
 ];
 
-/** Whether a table's money shows in all, or for each participant, or for each hour on the water. */
+/** Whether a table's money shows in all, or for each participant. */
 export function PerSelect({ per, onChange }: { per: Per; onChange: (per: Per) => void }) {
   return (
     <Select

@@ -71,8 +71,8 @@ const show = async (as: string) => {
 };
 
 /**
- * In all, just the money; per participant, each offering's fee, target, capacity and break even first; per hour, its
- * hours on the water. Break even says what it means on hover.
+ * In all, just the money; per participant, each offering's fee, target, capacity and break even first. Break even
+ * says what it means on hover.
  */
 export const Columns: Story = {
   play: async ({ canvas }) => {
@@ -84,8 +84,6 @@ export const Columns: Story = {
     const help = await within(document.body).findByText("The fewest enrollments at which its net is zero or more");
     // The popover fades in.
     await waitFor(() => expect(help).toBeVisible());
-    await show("Per hour");
-    await expect(headsOf(table)).toEqual(["Offering", "Hours", ...money]);
   },
 };
 
@@ -155,19 +153,6 @@ export const PerParticipant: Story = {
     // Only offerings, $93,000 over a target of 86; what's outside its programs has no participants.
     await expect(rows.at(-1)?.slice(0, 6)).toEqual(["Total", "", "86", "128", "", "$1,081"]);
     await expect(rows.some((r) => r[0] === "Outside its programs")).toBe(false);
-  },
-};
-
-/** Per hour divides by the offerings' hours on the water, to the cent. */
-export const PerHour: Story = {
-  args: { per: "hour" },
-  play: async ({ canvas }) => {
-    // $93,000 over 8 offerings of 66 hours.
-    await expect(
-      rowsOf(canvas.getByRole("table", { name: "Offerings" }))
-        .at(-1)
-        ?.slice(0, 3),
-    ).toEqual(["Total", "528", "$176.14"]);
   },
 };
 

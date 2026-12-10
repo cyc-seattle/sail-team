@@ -15,10 +15,10 @@ import {
   fundraising,
   operationsNotes,
   overviewRows,
-  products,
+  nonProgram,
   reportAssumptions,
   reports,
-  indirectCosts,
+  form990Areas,
   storageCosts,
   summerOfferings,
   summerPrograms,
@@ -33,7 +33,7 @@ import {
   summerSchedule,
 } from "./fixtures";
 import { OperationsReport } from "./operations-report";
-import { Form990Report } from "./form-990-report";
+import { FundraisingCapitalReport } from "./fundraising-capital-report";
 import { OverviewReport } from "./overview-report";
 import { ProgramAreaReport } from "./program-area-report";
 import { RatesReport } from "./rates-report";
@@ -77,6 +77,7 @@ export const Overview: Story = {
         offerings={costedOfferings}
         warnings={warnings}
         activity={activity}
+        form990={{ year, areas: form990Areas }}
       />
     ),
   },
@@ -143,15 +144,7 @@ export const OtherRevenue: Story = {
   args: {
     current: "non-program",
     warnings: everyWarning,
-    children: (
-      <OperationsReport
-        products={products}
-        indirect={indirectCosts}
-        fundraising={fundraising}
-        capital={capital}
-        warnings={everyWarning}
-      />
-    ),
+    children: <OperationsReport year={nonProgram} />,
   },
 };
 
@@ -224,10 +217,14 @@ export const StatementLineExplained: Story = {
 };
 
 /** The year as Form 990 groups it, on a tab of its own after the Overview. */
-export const Form990: Story = {
-  args: { current: "form-990", children: <Form990Report year={year} /> },
+export const FundraisingAndCapital: Story = {
+  args: {
+    current: "fundraising",
+    warnings: everyWarning,
+    children: <FundraisingCapitalReport fundraising={fundraising} capital={capital} warnings={everyWarning} />,
+  },
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole("link", { name: "Form 990", current: "page" })).toBeVisible();
-    await expect(canvas.getByRole("table", { name: "Expenses by function" })).toBeVisible();
+    await expect(canvas.getByRole("link", { name: "Fundraising and capital", current: "page" })).toBeVisible();
+    await expect(canvas.getByRole("heading", { name: "Capital purchases" })).toBeVisible();
   },
 };

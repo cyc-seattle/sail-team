@@ -27,7 +27,6 @@ import { WarningMark } from "../warning-mark";
 
 const pinned = "sticky left-0 z-10 bg-background";
 const count = (n: number) => n.toLocaleString("en-US");
-const hoursOf = (n: number) => count(Math.round(n * 10) / 10);
 const none = <span className="text-muted-foreground">—</span>;
 
 function Num({ children }: { children?: ReactNode }) {
@@ -120,7 +119,7 @@ function OfferingNumber({
   );
 }
 
-/** Money as the table shows it: in whole dollars, but for an hour, which is worth its cents. */
+/** Money as the table shows it, in whole dollars. */
 function Amount({
   cents,
   per,
@@ -141,7 +140,7 @@ function Amount({
         none
       ) : (
         <Figure how={per === "overall" ? how : null} label={label ?? ""}>
-          <Money cents={cents} colored={colored} whole={per !== "hour"} />
+          <Money cents={cents} colored={colored} whole />
         </Figure>
       )}
     </TableCell>
@@ -174,11 +173,10 @@ function MoneyCells({
   );
 }
 
-/** The columns before the money: an offering's fee and enrollment per participant, its hours on the water per hour. */
+/** The columns before the money: per participant, an offering's fee and enrollment. */
 const inputHeads: Record<Per, string[]> = {
   overall: [],
   participant: ["Fee", "Target", "Capacity", "Break even"],
-  hour: ["Hours"],
 };
 const help: Record<string, string> = {
   "Break even": "The fewest enrollments at which its net is zero or more",
@@ -186,9 +184,8 @@ const help: Record<string, string> = {
 };
 const money = ["Revenue", "Direct costs", "Gross margin", "Indirect costs", "Net"];
 
-/** Target and capacity, or hours on the water, added up over offerings, with no fee or break even of their own. */
+/** Target and capacity added up over offerings, with no fee or break even of their own. */
 function SumCells({ offerings, per }: { offerings: ReportOffering[]; per: Per }) {
-  if (per === "hour") return <Num>{hoursOf(offerings.reduce((t, o) => t + o.hours, 0))}</Num>;
   if (per === "overall") return null;
   return (
     <>
@@ -221,8 +218,8 @@ export interface OfferingsTableProps {
 }
 
 /**
- * Offerings by term, then program, each from revenue to net, in all or for each participant or hour on the water.
- * Per participant, each offering's fee, target, capacity and break even come first; per hour, its hours on the water.
+ * Offerings by term, then program, each from revenue to net, in all or for each participant. Per participant, each
+ * offering's fee, target, capacity and break even come first.
  * Each program's and offering's name links to its revenue and expenses.
  */
 export function OfferingsTable({ offerings, lines, explained, warnings, year, per, linkTo }: OfferingsTableProps) {
@@ -316,7 +313,6 @@ export function OfferingsTable({ offerings, lines, explained, warnings, year, pe
                               <Breakeven offering={o} warnings={warnings} />
                             </>
                           )}
-                          {per === "hour" && <Num>{hoursOf(o.hours)}</Num>}
                           <MoneyCells
                             steps={mine}
                             by={by([o])}
@@ -333,7 +329,7 @@ export function OfferingsTable({ offerings, lines, explained, warnings, year, pe
             </Fragment>
           );
         })}
-        {/* What isn't an offering has no participants or hours to divide by. */}
+        {/* What isn't an offering has no participants to divide by. */}
         {anyCharged && per === "overall" && (
           <TableRow>
             <TableCell className={pinned}>{CHARGED}</TableCell>

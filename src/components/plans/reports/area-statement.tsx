@@ -1,17 +1,9 @@
 import { Fragment, type ReactNode } from "react";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   areaStatementOf,
-  byTermAndProgram,
+  numberedOfferings,
   offeringsFor,
   type ActivitySection,
   type ReportOffering,
@@ -105,7 +97,10 @@ function Result({ name, cents, total = false }: { name: string; cents: number; t
   );
 }
 
-/** Chooses what the statement shows: the whole area, one of its programs, or one of its offerings. */
+/**
+ * Chooses what the statement shows, as a tree: the whole area, then each program, then its offerings under it by their
+ * own names. Chosen, an offering shows its program too.
+ */
 function ForSelect({
   area,
   offerings,
@@ -117,12 +112,13 @@ function ForSelect({
   show: StatementFor;
   onShow: (show: StatementFor) => void;
 }) {
-  const programs = [...new Set(offerings.map((o) => o.program))];
-  const terms = byTermAndProgram(offerings);
+  const programs = numberedOfferings(offerings);
   const items = [
     { value: "all", label: area },
-    ...programs.map((p) => ({ value: `program:${p}`, label: p })),
-    ...offerings.map((o) => ({ value: `offering:${o.key}`, label: `${o.program} · ${o.session}` })),
+    ...programs.flatMap((p) => [
+      { value: `program:${p.program}`, label: p.program },
+      ...p.offerings.map((o) => ({ value: `offering:${o.key}`, label: o.label })),
+    ]),
   ];
   return (
     <Select items={items} value={show ?? "all"} onValueChange={(v) => onShow(v === "all" || !v ? null : (v as string))}>
@@ -131,26 +127,18 @@ function ForSelect({
       </SelectTrigger>
       <SelectContent alignItemWithTrigger={false} align="start">
         <SelectItem value="all">{area}</SelectItem>
-        <SelectGroup>
-          <SelectLabel>Programs</SelectLabel>
-          {programs.map((p) => (
-            <SelectItem key={p} value={`program:${p}`}>
-              {p}
+        {programs.map((p) => (
+          <Fragment key={p.program}>
+            <SelectItem value={`program:${p.program}`} className="pl-6">
+              {p.program}
             </SelectItem>
-          ))}
-        </SelectGroup>
-        <SelectGroup>
-          <SelectLabel>Offerings</SelectLabel>
-          {terms.flatMap((t) =>
-            t.programs.flatMap((p) =>
-              p.offerings.map((o) => (
-                <SelectItem key={o.key} value={`offering:${o.key}`}>
-                  {o.program} · {o.session}
-                </SelectItem>
-              )),
-            ),
-          )}
-        </SelectGroup>
+            {p.offerings.map((o) => (
+              <SelectItem key={o.key} value={`offering:${o.key}`} label={o.label} className="pl-10">
+                {o.own}
+              </SelectItem>
+            ))}
+          </Fragment>
+        ))}
       </SelectContent>
     </Select>
   );

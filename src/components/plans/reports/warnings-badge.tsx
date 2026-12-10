@@ -16,7 +16,7 @@ export function WarningsBadge({ setId, warnings }: { setId: string; warnings: Pl
     <Link
       to="/plans/financial/$setId"
       params={{ setId }}
-      hash={own.some((w) => w.area === "non-program") ? "warnings" : "revenue-and-expenses"}
+      hash={own.some((w) => w.area === "non-program") ? "warnings" : "programs"}
       className="inline-flex h-6 items-center rounded-full border px-2 text-xs font-medium outline-none hover:bg-foreground/5 focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       <WarningCount warnings={own} />

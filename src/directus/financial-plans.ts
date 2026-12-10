@@ -169,6 +169,7 @@ async function readResults(setId: string, organizationId: string): Promise<Resul
         number: string | null;
         name: string;
         form_990_line_id: string | null;
+        included_in_mtdc: boolean;
         parent_id: { number: string | null; name: string } | null;
       };
       pool_id: string | null;
@@ -186,6 +187,7 @@ async function readResults(setId: string, organizationId: string): Promise<Resul
       "account_id.number",
       "account_id.name",
       "account_id.form_990_line_id",
+      "account_id.included_in_mtdc",
       "account_id.parent_id.number",
       "account_id.parent_id.name",
       "pool_id",
@@ -272,6 +274,7 @@ async function readResults(setId: string, organizationId: string): Promise<Resul
       function: l.function,
       source: l.account_id.type === "revenue" ? revenueSource(l.account_id.form_990_line_id, form990Lines) : null,
       cogs: cogsAccounts.some((c) => c.account_id === l.account_id.id),
+      in_mtdc: l.account_id.included_in_mtdc,
       pool: l.pool_id ? { id: l.pool_id, name: poolNames.get(l.pool_id) ?? null } : null,
       explanation: explained ? l.explanation : null,
       plan: l.plan_id,

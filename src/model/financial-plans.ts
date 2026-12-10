@@ -189,6 +189,8 @@ export interface PlanLine {
   source: RevenueSource | null;
   /** On the organization's cost of goods sold account, which is netted from sales. */
   cogs: boolean;
+  /** Whether its account counts in MTDC, which indirect costs are allocated by. Results read before it say nothing. */
+  in_mtdc?: boolean;
   /**
    * For indirect costs, and what the rates under- or over-recover, the pool whose line it is, with its name, unless
    * the pool is gone. Results calculated before cyc-seattle/platform#478 may have none.

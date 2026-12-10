@@ -7,10 +7,11 @@ import {
   lineAmounts,
   numberedOfferings,
   onWaterMinutes,
-  productsOf,
   reportOffering,
   notesOf,
   yearOf,
+  yearByReport,
+  nonProgramOf,
   sortRows,
   activityOf,
   netOperatingIncomeOf,
@@ -188,6 +189,132 @@ describe("yearOf", () => {
   it("keeps revenue on an account with no Form 990 line apart, as not classified", () => {
     const year = yearOf([line({ amount_cents: 1_000, revenue: true, function: null })]);
     expect([year.program_service_cents, year.other_cents, year.unclassified_cents]).toEqual([0, 0, 1_000]);
+  });
+});
+
+describe("yearByReport and nonProgramOf", () => {
+  const line = (fields: Record<string, unknown>) => ({
+    key: "coach",
+    name: "Coach wages",
+    account_number: "7220",
+    account_name: "Hourly wages",
+    amount_cents: 100,
+    revenue: false,
+    capital: false,
+    function: "program" as const,
+    source: null,
+    plan: "summer",
+    ...fields,
+  });
+  const lines = [
+    line({ amount_cents: 500 }),
+    line({ amount_cents: 1_000, revenue: true, function: null, source: "program_service_revenue" }),
+    line({
+      key: "pool:mg:insurance",
+      name: "Insurance",
+      account_number: "7530",
+      account_name: "Insurance",
+      amount_cents: 200,
+      function: "management",
+    }),
+    line({
+      key: "pool:mg:insurance",
+      name: "Insurance",
+      account_number: "7530",
+      account_name: "Insurance",
+      amount_cents: 50,
+      function: "management",
+      plan: "doublehanded",
+    }),
+    line({ name: "Scholarships", account_number: "6120", account_name: "Scholarships", amount_cents: 90, plan: "ops" }),
+    line({
+      name: "Card fees collected",
+      account_number: "4180",
+      account_name: "Card fees",
+      amount_cents: 10,
+      revenue: true,
+      function: null,
+      source: "program_service_revenue",
+      plan: "ops",
+    }),
+    line({
+      name: "Merchandise",
+      account_number: "4320",
+      account_name: "Merchandise sales",
+      amount_cents: 400,
+      revenue: true,
+      function: null,
+      source: "other_revenue",
+      plan: "ops",
+    }),
+    line({
+      name: "Cost of goods sold",
+      account_number: "6220",
+      account_name: "Cost basis",
+      amount_cents: 150,
+      cogs: true,
+      plan: "ops",
+    }),
+    line({
+      name: "Rest of salary",
+      account_number: "7210",
+      account_name: "Salaried wages",
+      amount_cents: 300,
+      function: "management",
+      plan: "ops",
+    }),
+    line({
+      name: "Gift",
+      account_number: "5350",
+      account_name: "Donations",
+      amount_cents: 700,
+      revenue: true,
+      function: null,
+      source: "contributions_and_grants",
+      plan: "ops",
+    }),
+    line({
+      name: "RIB",
+      account_number: "1500",
+      account_name: "Equipment",
+      amount_cents: 9_000,
+      capital: true,
+      function: null,
+      plan: "ops",
+    }),
+  ];
+  const keyOf = (plan: string | null) => (plan === "ops" ? "non-program" : plan!);
+
+  it("splits program service revenue and program services by the report each line's plan belongs to", () => {
+    const byReport = yearByReport(lines, keyOf);
+    expect(Object.fromEntries(byReport)).toEqual({
+      summer: { program_service_cents: 1_000, program_cents: 500 },
+      "non-program": { program_service_cents: 10, program_cents: 90 },
+    });
+    const year = yearOf(lines);
+    const all = [...byReport.values()];
+    expect(all.reduce((t, a) => t + a.program_service_cents, 0)).toBe(year.program_service_cents);
+    expect(all.reduce((t, a) => t + a.program_cents, 0)).toBe(year.program_cents);
+  });
+
+  it("gives Non-program each Form 990 group by account, adding up to the year's", () => {
+    const own = nonProgramOf(lines, (plan) => plan === "ops");
+    const total = (accounts: { cents: number }[]) => accounts.reduce((t, a) => t + a.cents, 0);
+    const year = yearOf(lines);
+    expect(total(own.other)).toBe(year.other_cents);
+    expect(own.other.map((a) => [a.number, a.cents])).toEqual([
+      ["4320", 400],
+      ["6220", -150],
+    ]);
+    expect(total(own.management)).toBe(year.management_cents);
+    expect(own.management.map((a) => [a.number, a.cents])).toEqual([
+      ["7210", 300],
+      ["7530", 250],
+    ]);
+    // Every offering's share of a pool's line is one line, by its name.
+    expect(own.management[1]!.lines).toEqual([{ name: "Insurance", explanation: null, cents: 250 }]);
+    expect(own.program.map((a) => [a.number, a.cents])).toEqual([["6120", 90]]);
+    expect(own.program_service.map((a) => [a.number, a.cents])).toEqual([["4180", 10]]);
   });
 });
 
@@ -523,44 +650,6 @@ describe("pnlRows", () => {
   });
 });
 
-describe("productsOf", () => {
-  const line = (key: string, center: string | null, cents: number, revenue = false) => ({
-    key,
-    name: key,
-    account_number: null,
-    account_name: key,
-    cost_center_id: center,
-    amount_cents: cents,
-    revenue,
-    capital: false,
-    function: null,
-  });
-
-  it("adds up each product's revenue and own costs, leaving out shares of the pools, then the organization's", () => {
-    expect(
-      productsOf(
-        [
-          line("revenue", "storage", 1_000, true),
-          line("upkeep", "storage", 300),
-          line("pool:ga:insurance", "storage", 200),
-          line("salary", null, 500),
-        ],
-        [{ key: "storage", product: "Boat storage" }],
-      ),
-    ).toEqual([
-      { name: "Boat storage", revenue_cents: 1_000, direct_cents: 300 },
-      { name: "Organization", revenue_cents: 0, direct_cents: 500 },
-    ]);
-  });
-
-  it("leaves out what the organization keeps of the pools, which is in the indirect costs", () => {
-    const lines = [line("salary", null, 500), line("unallocated:ga:insurance", null, 700)];
-    expect(productsOf([...lines, line("unrecovered:ga:audit", null, -200)], [])).toEqual([
-      { name: "Organization", revenue_cents: 0, direct_cents: 500 },
-    ]);
-  });
-});
-
 describe("lineAmounts", () => {
   const line = (name: string, explanation: string | null, center: string, cents: number) => ({
     key: name,
@@ -804,10 +893,9 @@ describe("divisorOf", () => {
     { estimated: 2, hours: 10 },
   ];
 
-  it("is 1 in all, the participants for each, or the offerings' hours on the water", () => {
+  it("is 1 in all, or the participants for each", () => {
     expect(divisorOf(offerings, "overall")).toBe(1);
     expect(divisorOf(offerings, "participant")).toBe(10);
-    expect(divisorOf(offerings, "hour")).toBe(100);
     expect(perUnit(1_000, 3)).toBe(333);
     expect(perUnit(1_000, 0)).toBeNull();
   });

@@ -177,14 +177,14 @@ Then(
   },
 );
 
-When("I switch to Form 990", async ({ page }) => {
-  await page.getByRole("navigation", { name: "Reports" }).getByRole("link", { name: "Form 990", exact: true }).click();
-});
-
-Then("it shows $10,000 of program service revenue", async ({ page }) => {
-  const revenue = page.getByRole("table", { name: "Revenue by source" });
-  await expect(amountIn(revenue, "Program service revenue", 1)).toHaveText("$10,000");
-});
+Then(
+  "its revenue by source shows $10,000 of program service revenue, all of it Youth Racing's",
+  async ({ page, club }) => {
+    const revenue = page.getByRole("table", { name: "Revenue by source" });
+    await expect(amountIn(revenue, "Program service revenue", 1)).toHaveText("$10,000");
+    await expect(amountIn(revenue, club.area, 1)).toHaveText("$10,000");
+  },
+);
 
 Then("Programs has a row for Youth Racing, its camp, Adult Sailing, and all programs", async ({ page, club }) => {
   for (const name of [club.area, camp(club), `Adult Sailing ${club.run}`, "All programs"]) {
@@ -204,12 +204,23 @@ Then("the camp's fee is $1,000 a participant, and each participant costs $500", 
   await expect(amountIn(fees, camp(club), 2)).toHaveText("$500");
 });
 
-Then("I can switch to Form 990, Assumptions, Youth Racing, Adult Sailing, and Operations", async ({ page, club }) => {
-  const reports = page.getByRole("navigation", { name: "Reports" });
-  for (const name of ["Form 990", "Assumptions", club.area, `Adult Sailing ${club.run}`, "Operations"]) {
-    await expect(reports.getByRole("link", { name, exact: true })).toBeVisible();
-  }
-});
+Then(
+  "I can switch to Calendar, Assumptions, Youth Racing, Adult Sailing, Non-program, and Fundraising and capital",
+  async ({ page, club }) => {
+    const reports = page.getByRole("navigation", { name: "Reports" });
+    const names = [
+      club.area,
+      `Adult Sailing ${club.run}`,
+      "Non-program",
+      "Fundraising and capital",
+      "Calendar",
+      "Assumptions",
+    ];
+    for (const name of names) {
+      await expect(reports.getByRole("link", { name, exact: true })).toBeVisible();
+    }
+  },
+);
 
 // A program area's report.
 /** A Financial Plan whose camp has a coach at $30 an hour on ten 10-hour practices, and $1,000 of office costs. */
@@ -260,7 +271,7 @@ Given(
 Then(
   "{string} shows a net of $20,000, and {string} a net of −$5,000",
   async ({ page }, summer: string, fall: string) => {
-    const terms = page.getByRole("table", { name: "Budget" });
+    const terms = page.getByRole("table", { name: "Offerings" });
     await expect(
       terms
         .getByRole("row", { name: new RegExp(`^${summer}`) })
@@ -278,7 +289,7 @@ Then(
 
 Then("its program shows a net of $20,000 in {string}", async ({ page, club }, term: string) => {
   // The program's subtotal row comes right after its term's.
-  const rows = page.getByRole("table", { name: "Budget" }).getByRole("row");
+  const rows = page.getByRole("table", { name: "Offerings" }).getByRole("row");
   const names = await rows.evaluateAll((all) => all.map((r) => r.querySelector("td")?.textContent ?? ""));
   const program = names.indexOf(`Beginner camp ${club.run}`, names.indexOf(term));
   await expect(rows.nth(program).getByRole("cell").last()).toHaveText("$20,000");
@@ -292,27 +303,28 @@ When("I open Youth Racing's report in {string}", async ({ page, club }, name: st
   await page.goto(`${await app()}/plans/financial/${named.get(name)}/${club.areaId}`);
 });
 
+/** Shows Offerings per participant, where each offering's fee, target and capacity are. */
+async function perParticipant(page: Page) {
+  const show = page.getByRole("combobox", { name: "Show amounts" }).first();
+  if ((await show.textContent())?.includes("Per participant")) return;
+  await show.click();
+  await page.getByRole("option", { name: "Per participant" }).click();
+}
+
 const statementRow = (page: Page, name: RegExp) =>
   page.getByRole("table", { name: "Revenue and expenses" }).getByRole("row", { name });
 
 Then("it shows $10,000 of revenue, $3,000 of coaches' wages, and $1,500 of the office", async ({ page }) => {
   await expect(statementRow(page, /Total revenue/)).toContainText("$10,000");
   await expect(statementRow(page, /coachWages/)).toContainText("$3,000");
-  await expect(statementRow(page, /^Office/)).toContainText("$1,500");
+  await expect(statementRow(page, /office/)).toContainText("$1,500");
 });
 
-// The engine's wording may change, so this checks only that a line under the account explains it with a formula.
+// The engine's wording may change, so this checks only that the account's one line explains it with a formula.
 Then("opening the coaches' wages shows how they were calculated", async ({ page }) => {
-  // They open to the program's part, then the offering's, whose amount opens to how it's calculated.
-  let row = statementRow(page, /coachWages/);
-  await row.getByRole("button").click();
-  for (let depth = 0; depth < 3; depth++) {
-    row = row.locator("xpath=following-sibling::tr[1]");
-    const opener = row.locator("button[aria-expanded=false]");
-    if ((await opener.count()) === 0) break;
-    await opener.click();
-  }
-  await row.getByRole("button", { name: /how it's calculated/ }).click();
+  await statementRow(page, /coachWages/)
+    .getByRole("button", { name: /how it's calculated/ })
+    .click();
   await expect(page.getByRole("dialog")).toContainText("$3,000.00 = ");
 });
 
@@ -321,7 +333,7 @@ Then("it shows $3,000 of coaches' wages", async ({ page }) => {
 });
 
 Then(/^it shows (\$[\d,]+) of the office$/, async ({ page }, amount: string) => {
-  await expect(statementRow(page, /^Office/)).toContainText(amount);
+  await expect(statementRow(page, /office/)).toContainText(amount);
 });
 
 // A frozen Financial Plan keeps its P&L.
@@ -368,9 +380,10 @@ Then("it shows $12,000 of revenue, without my reloading the page", async ({ page
 
 // The fee is what the planner entered, read again with the numbers platform works out from it.
 Then("its offering's fee shows $1,200", async ({ page, club }) => {
+  await perParticipant(page);
   await expect(
     page
-      .getByRole("table", { name: "Budget", exact: true })
+      .getByRole("table", { name: "Offerings", exact: true })
       .getByRole("row", { name: `Beginner camp ${club.run} ${OFFERING}` })
       .getByRole("cell")
       .nth(1),
@@ -425,10 +438,11 @@ Then("that day's practice shows no staff or boats", async ({ page, club }) => {
   await expect(practice.getByRole("list", { name: "Staff and boats" })).toHaveCount(0);
 });
 
-Then("its offering's budget shows a fee of $1,000 and a target of 10 participants", async ({ page, club }) => {
+Then("its offering shows a fee of $1,000 and a target of 10 participants", async ({ page, club }) => {
+  await perParticipant(page);
   // Its row, named for its program and its session (with no program in its name, its own name), not the program's own row above it.
   const cells = page
-    .getByRole("table", { name: "Budget", exact: true })
+    .getByRole("table", { name: "Offerings", exact: true })
     .getByRole("row", { name: `Beginner camp ${club.run} ${OFFERING}` })
     .getByRole("cell");
   await expect(cells.nth(1)).toHaveText("$1,000");
@@ -587,7 +601,7 @@ Then("I'm on the draft {string}", async ({ page }, name: string) => {
 Then("it holds the same plans as {string}", async ({ page, club }, parent: string) => {
   await expect(page).not.toHaveURL(new RegExp(named.get(parent)!));
   const reports = page.getByRole("navigation", { name: "Reports" });
-  for (const name of ["Operations", club.area]) {
+  for (const name of ["Non-program", club.area]) {
     await expect(reports.getByRole("link", { name, exact: true })).toBeVisible();
   }
 });
@@ -792,11 +806,12 @@ Then("the program has no notes", async ({ page }) => {
   await expect(await program(page)).toContainText("No notes.");
 });
 
-/** The offering's fee, in the Budget. */
+/** The offering's fee, in Offerings per participant, where it's changed. */
 const feeField = (page: Page) =>
-  page.getByRole("table", { name: "Budget", exact: true }).getByRole("textbox", { name: /fee$/ });
+  page.getByRole("table", { name: "Offerings", exact: true }).getByRole("textbox", { name: /fee$/ });
 
 When("I change the offering's fee to $1,200", async ({ page }) => {
+  await perParticipant(page);
   await feeField(page).fill("1200");
   await feeField(page).press("Enter");
 });
@@ -837,5 +852,6 @@ Then("I see no way to change its notes or settings", async ({ page }) => {
   const section = await assumptions(page);
   await expect(section.getByRole("button", { name: "Add note" })).toHaveCount(0);
   await expect(section.getByRole("textbox")).toHaveCount(0);
-  await expect(page.getByRole("table", { name: "Budget", exact: true }).getByRole("textbox")).toHaveCount(0);
+  await perParticipant(page);
+  await expect(page.getByRole("table", { name: "Offerings", exact: true }).getByRole("textbox")).toHaveCount(0);
 });

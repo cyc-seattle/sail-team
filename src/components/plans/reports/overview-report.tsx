@@ -16,6 +16,7 @@ import {
   changeInNetAssetsOfActivity,
   netOperatingIncomeOf,
   type Activity,
+  type YearTotals,
   type ActivitySection,
   type Explained,
   type OverviewRow,
@@ -34,6 +35,7 @@ import { Money } from "../money";
 import { PerSelect, SubtotalRow, TintedCell, type TintScale } from "../report-table";
 import { WarningCount, WarningMark } from "../warning-mark";
 import { CollapsibleSection } from "./collapsible-section";
+import { Form990, ReportLink, type Form990Area } from "./form-990-report";
 import { NotesList } from "./notes-list";
 import { ReportSection } from "./report-page";
 import { WarningsSection } from "./warnings-section";
@@ -135,7 +137,7 @@ interface Listed extends Steps {
   area_name: string;
   /** Its P&L row, whose explanation its revenue opens to. */
   explained?: Explained | undefined;
-  /** Its offerings, whose participants and hours its money is divided by. */
+  /** Its offerings, whose participants its money is divided by. */
   offerings: ReportOffering[];
 }
 
@@ -171,17 +173,15 @@ function StepCells({
   tint,
   per = "overall",
 }: {
-  /** Null when there's nothing to divide by, such as no hours on the water. */
+  /** Null when there's nothing to divide by, such as no participants. */
   row: (Steps & { explained?: Explained | undefined }) | null;
   label: string;
   total?: Steps | undefined;
   tint?: { gross: TintScale; net: TintScale } | undefined;
-  /** In all, with each figure's share of `total`; or for each participant or hour, with none. */
+  /** In all, with each figure's share of `total`; or for each participant, with none. */
   per?: Per;
 }) {
   const shares = per === "overall";
-  // An hour's figures are worth their cents.
-  const whole = per !== "hour";
   if (row === null) {
     return Array.from({ length: shares ? 8 : 5 }, (_, i) => (
       <TableCell key={i} className="text-right text-muted-foreground">
@@ -193,10 +193,10 @@ function StepCells({
   const how = row.explained?.revenue_cents === row.revenue_cents ? row.explained.revenue_explanation : null;
   const signed = (cents: number, most: TintScale | undefined) =>
     most === undefined ? (
-      <Amount cents={cents} colored whole={whole} />
+      <Amount cents={cents} colored />
     ) : (
       <TintedCell cents={cents} most={most}>
-        <Money cents={cents} whole={whole} />
+        <Money cents={cents} whole />
       </TintedCell>
     );
   const share = (cents: number, of: number | undefined) => shares && <ShareCell cents={cents} of={of} />;
@@ -204,14 +204,14 @@ function StepCells({
     <>
       <TableCell className="text-right">
         <Figure how={shares ? how : null} label={`${label} revenue`}>
-          <Money cents={row.revenue_cents} whole={whole} />
+          <Money cents={row.revenue_cents} whole />
         </Figure>
       </TableCell>
       {share(row.revenue_cents, total?.revenue_cents)}
-      <Amount cents={row.direct_cents} whole={whole} />
+      <Amount cents={row.direct_cents} />
       {share(row.direct_cents, total?.direct_cents)}
       {signed(grossMarginOf(row), tint?.gross)}
-      <Amount cents={row.indirect_cents} whole={whole} />
+      <Amount cents={row.indirect_cents} />
       {share(row.indirect_cents, total?.indirect_cents)}
       {signed(netOf(row), tint?.net)}
     </>
@@ -232,14 +232,17 @@ function dividedBy<T extends Steps>(row: T, by: number): T | null {
   };
 }
 
-/** Offerings' targets and capacity, per participant, or their hours on the water, per hour, added up. */
+/** Offerings' targets and capacity added up, per participant. */
 function EnrollmentCells({ offerings, per }: { offerings: ReportOffering[] | null; per: Per }) {
-  const columns = per === "participant" ? 2 : per === "hour" ? 1 : 0;
-  if (offerings === null) return Array.from({ length: columns }, (_, i) => <TableCell key={i} />);
-  if (per === "hour") {
-    return <Count>{count(Math.round(offerings.reduce((t, o) => t + o.hours, 0) * 10) / 10)}</Count>;
-  }
   if (per === "overall") return null;
+  if (offerings === null) {
+    return (
+      <>
+        <TableCell />
+        <TableCell />
+      </>
+    );
+  }
   return (
     <>
       <Count>{count(offerings.reduce((t, o) => t + o.estimated, 0))}</Count>
@@ -249,8 +252,7 @@ function EnrollmentCells({ offerings, per }: { offerings: ReportOffering[] | nul
 }
 
 /**
- * Every program from revenue to net, in all, or for each participant after its target and capacity, or for each hour on
- * the water after its hours. By name, each is under its area's subtotal, then, in all, other revenue, what's not charged to a
+ * Every program from revenue to net, in all, or for each participant after its target and capacity. By name, each is under its area's subtotal, then, in all, other revenue, what's not charged to a
  * program, and the net operating income. By any figure, the programs are one ranked list, each with its area's name, and
  * the only other row is every program's total: what an area spends outside its programs isn't a program, so it's only
  * under its area.
@@ -364,7 +366,6 @@ function Programs({
               <TableHead className="text-right">Capacity</TableHead>
             </>
           )}
-          {per === "hour" && <TableHead className="text-right">Hours</TableHead>}
           {head("revenue_cents", "Revenue")}
           {overall && <ShareHead of="Revenue" />}
           {head("direct_cents", "Direct costs")}
@@ -565,9 +566,9 @@ function StatementOfActivity({
           <ActivityRow
             name={
               <span className="inline-flex items-center gap-1">
-                <OperationsLink setId={setId} hash="capital">
+                <ReportLink setId={setId} report="fundraising" hash="capital">
                   Capital purchases
-                </OperationsLink>
+                </ReportLink>
                 <WarningMark warnings={capital} />
               </span>
             }
@@ -620,6 +621,8 @@ export interface OverviewReportProps {
   warnings: PlanWarning[];
   /** The year by account, for the Statement of activity. */
   activity: Activity;
+  /** The year as Form 990 groups it, with each report's part of program service revenue and program services. */
+  form990?: { year: YearTotals; areas: Form990Area[] } | null;
   /** Each program area's and program's P&L row, whose explanations their revenue opens to. */
   explained?: Map<string, Explained>;
   /** The salaried positions' keys: a warning about one links to Salaried staff on Assumptions. */
@@ -644,6 +647,7 @@ export function OverviewReport({
   offerings,
   warnings,
   activity,
+  form990 = null,
   explained = new Map(),
   positions = [],
   per,
@@ -670,6 +674,8 @@ export function OverviewReport({
           ) : null
         }
       />
+
+      {form990 && <Form990 setId={setId} year={form990.year} areas={form990.areas} />}
 
       <StatementOfActivity setId={setId} activity={activity} capital={distinct(warnings.filter(isCapital))} />
 

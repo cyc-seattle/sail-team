@@ -511,6 +511,111 @@ export function yearOf(lines: Line[]): YearTotals {
   return year;
 }
 
+/** Each report's program service revenue and program services expenses: a program area's, or `non-program`'s. */
+export interface AreaYear {
+  program_service_cents: number;
+  program_cents: number;
+}
+
+/**
+ * Program service revenue and program services expenses split by the report each line's plan belongs to, as
+ * `yearOf` adds them up, so each part adds up to its Form 990 line.
+ */
+export function yearByReport(
+  lines: (Line & Pick<PlanLine, "plan">)[],
+  keyOf: (plan: string | null) => string,
+): Map<string, AreaYear> {
+  const byReport = new Map<string, AreaYear>();
+  const add = (line: Line & Pick<PlanLine, "plan">, field: keyof AreaYear) => {
+    const key = keyOf(line.plan);
+    const year = byReport.get(key) ?? { program_service_cents: 0, program_cents: 0 };
+    byReport.set(key, { ...year, [field]: year[field] + line.amount_cents });
+  };
+  for (const line of lines.filter((l) => !l.capital)) {
+    if (line.revenue) {
+      if (line.source === "program_service_revenue") {
+        add(line, "program_service_cents");
+      }
+    } else if (!line.cogs && line.function === "program") {
+      add(line, "program_cents");
+    }
+  }
+  return byReport;
+}
+
+/** Accounts, each opening to its lines added up by name, such as every offering's share of the insurance. */
+function byAccountAndName(lines: Line[], sign = (l: Line) => l.amount_cents): AccountAmount[] {
+  const accounts = new Map<string, { number: string | null; name: string; lines: Map<string, number> }>();
+  for (const line of lines) {
+    const id = `${line.account_number ?? ""} ${line.account_name}`;
+    const account = accounts.get(id) ?? { number: line.account_number, name: line.account_name, lines: new Map() };
+    account.lines.set(line.name, (account.lines.get(line.name) ?? 0) + sign(line));
+    accounts.set(id, account);
+  }
+  return [...accounts.values()]
+    .map((a) => {
+      const own = [...a.lines].map(([name, cents]) => ({ name, explanation: null, cents }));
+      return {
+        number: a.number,
+        name: a.name,
+        cents: own.reduce((t, l) => t + l.cents, 0),
+        lines: own.sort((x, y) => y.cents - x.cents || x.name.localeCompare(y.name)),
+      };
+    })
+    .sort(byNumber);
+}
+
+/**
+ * What no program area holds, as Form 990 groups it: the Operations Plan's program service revenue and program
+ * services, other revenue less its cost of goods sold, and management and general, every plan's.
+ */
+export interface NonProgram {
+  program_service: AccountAmount[];
+  other: AccountAmount[];
+  program: AccountAmount[];
+  management: AccountAmount[];
+}
+
+export function nonProgramOf(
+  lines: (Line & Pick<PlanLine, "plan">)[],
+  isOperations: (plan: string | null) => boolean,
+): NonProgram {
+  const costs = lines.filter((l) => !l.capital && !l.revenue && !l.cogs);
+  return {
+    program_service: byAccountAndName(
+      lines.filter((l) => l.revenue && l.source === "program_service_revenue" && isOperations(l.plan)),
+    ),
+    // Cost of goods sold is netted from sales, as Form 990 Part VIII line 10 does.
+    other: byAccountAndName(
+      lines.filter((l) => !l.capital && ((l.revenue && l.source === "other_revenue") || (!l.revenue && l.cogs))),
+      (l) => (l.revenue ? l.amount_cents : -l.amount_cents),
+    ),
+    program: byAccountAndName(costs.filter((l) => l.function === "program" && isOperations(l.plan))),
+    // The engine defaults an expense with no function to management and general.
+    management: byAccountAndName(costs.filter((l) => (l.function ?? "management") === "management")),
+  };
+}
+
+/** The programs' direct costs, and those on accounts that don't count in MTDC, such as storage, by account. */
+export interface MtdcCosts {
+  direct_cents: number;
+  excluded: AccountAmount[];
+}
+
+/** What separates the programs' direct costs from their MTDC: the lines on program offerings outside it. */
+export function mtdcCostsOf(
+  lines: (Line & Pick<PlanLine, "plan" | "in_mtdc">)[],
+  isProgram: (plan: string | null) => boolean,
+): MtdcCosts {
+  const direct = operating(lines).filter(
+    (l) => !l.revenue && !isShare(l) && l.cost_center_type === "offering" && isProgram(l.plan),
+  );
+  return {
+    direct_cents: sum(direct),
+    excluded: byAccountAndName(direct.filter((l) => l.in_mtdc === false)),
+  };
+}
+
 /** One of the engine's warnings, on a date, about a program area or the Operations Plan, when it names them. */
 export interface PlanWarning {
   key: string;
@@ -538,13 +643,13 @@ export const reportKey = (plan: Pick<Plan, "kind" | "program_area_id">) =>
   plan.kind === "operations" ? "non-program" : plan.program_area_id!;
 
 /** What the Operations Plan's report is called. What it sells outside the programs is other revenue. */
-export const OPERATIONS = "Operations";
+export const OPERATIONS = "Non-program";
 
-/** What a plan's report is called: its program area's name, or Operations. */
+/** What a plan's report is called: its program area's name, or Non-program. */
 export const reportName = (plan: Plan) =>
   plan.kind === "operations" ? OPERATIONS : (plan.area_name ?? "Program Plan");
 
-/** A Financial Plan's reports, in the order the switcher lists them: program areas A to Z between Assumptions and Operations. */
+/** A Financial Plan's reports, in the order the switcher lists them. */
 export function reportsOf(plans: Plan[]): { key: string; name: string }[] {
   const areas = plans
     .filter((m) => m.kind === "program_area")
@@ -552,11 +657,12 @@ export function reportsOf(plans: Plan[]): { key: string; name: string }[] {
     .sort((a, b) => a.name.localeCompare(b.name));
   return [
     { key: "overview", name: "Overview" },
-    { key: "form-990", name: "Form 990" },
     { key: "calendar", name: "Calendar" },
     { key: "rates", name: "Assumptions" },
+    // Then in the order of the Overview's Revenue and expenses lines.
     ...areas,
     { key: "non-program", name: OPERATIONS },
+    { key: "fundraising", name: "Fundraising and capital" },
   ];
 }
 
@@ -581,12 +687,6 @@ export const operating = <T extends Line>(lines: T[]) => lines.filter((l) => !l.
 /** An offering's indirect costs: its rate × its MTDC, split over the pools' lines. */
 export const isShare = (line: Pick<PlanLine, "key">) => line.key.startsWith("pool:");
 
-/**
- * What an indirect cost line is under: its pool's name. Results calculated before cyc-seattle/platform#478 don't say,
- * and name the pool in each line's own name instead.
- */
-const poolName = (line: Pick<Line, "pool">) => line.pool?.name ?? "Indirect costs";
-
 const sum = (lines: Pick<PlanLine, "amount_cents">[]) => lines.reduce((total, l) => total + l.amount_cents, 0);
 
 /** Lines' revenue, direct costs, and indirect costs. */
@@ -599,13 +699,12 @@ export function stepsOf(lines: Line[]): Steps {
   };
 }
 
-/** How a table's money is shown: in all, or for each participant, or for each hour on the water. */
-export type Per = "overall" | "participant" | "hour";
+/** How a table's money is shown: in all, or for each participant. */
+export type Per = "overall" | "participant";
 
-/** What offerings' money is divided by: 1 in all, or their target participants, or their hours on the water. */
-export function divisorOf(offerings: Pick<ReportOffering, "estimated" | "hours">[], per: Per): number {
-  if (per === "overall") return 1;
-  return offerings.reduce((total, o) => total + (per === "hour" ? o.hours : o.estimated), 0);
+/** What offerings' money is divided by: 1 in all, or their target participants. */
+export function divisorOf(offerings: Pick<ReportOffering, "estimated">[], per: Per): number {
+  return per === "overall" ? 1 : offerings.reduce((total, o) => total + o.estimated, 0);
 }
 
 /** Money divided by `by`, to the cent; none when there's nothing to divide by. */
@@ -767,15 +866,6 @@ export function overviewRows(
   });
 }
 
-/** One indirect cost, such as Management and general's insurance, and what it costs. */
-export interface IndirectCost {
-  number: string | null;
-  name: string;
-  /** Its pool, such as Management and general. */
-  pool: string;
-  total_cents: number;
-}
-
 /**
  * What the organization keeps of a pooled line: what no program takes when none has MTDC (`unallocated:`), or, in
  * older results, what the indirect cost rates under- or over-recovered (`unrecovered:`, before
@@ -783,63 +873,6 @@ export interface IndirectCost {
  */
 const KEPT = ["unallocated:", "unrecovered:", "offset:"];
 const keptPrefix = (line: Pick<PlanLine, "key">) => KEPT.find((p) => line.key.startsWith(p));
-
-/**
- * Each pool's lines at their full amount, added back up from every offering's indirect costs and the part the
- * organization keeps, by pool and account. A line takes the name of an offering's part, where there is one.
- */
-export function indirectCostsOf(lines: Line[]): IndirectCost[] {
-  const costs = new Map<string, IndirectCost>();
-  for (const line of operating(lines).filter((l) => !l.revenue && (isShare(l) || keptPrefix(l)))) {
-    const kept = keptPrefix(line);
-    const key = kept ? `pool:${line.key.slice(kept.length)}` : line.key;
-    const cost = costs.get(key);
-    costs.set(key, {
-      number: line.account_number,
-      name: cost && kept ? cost.name : line.name,
-      pool: poolName(line),
-      total_cents: (cost?.total_cents ?? 0) + line.amount_cents,
-    });
-  }
-  return [...costs.values()].sort(
-    (a, b) => a.pool.localeCompare(b.pool) || byNumber({ ...a, cents: 0 }, { ...b, cents: 0 }),
-  );
-}
-
-/** Something sold outside the programs, such as boat storage, with its revenue and its direct costs. */
-export interface Product {
-  name: string;
-  /** The product's id, which the engine's warnings about it name. None for a row that isn't one product. */
-  id?: string;
-  revenue_cents: number;
-  direct_cents: number;
-}
-
-/**
- * What the Operations Plan sells, by product, from its offerings' lines, leaving out their indirect costs. Its costs
- * that are no offering's, such as a salary's rest charged to the organization, are a row of their own, last. What the
- * organization keeps of the pools is in the indirect costs, not here.
- */
-export function productsOf(
-  lines: (Line & Pick<PlanLine, "cost_center_id">)[],
-  offerings: { key: string; product: string; product_id?: string }[],
-): Product[] {
-  const productOf = new Map(offerings.map((o) => [o.key, o.product]));
-  const idOf = new Map(offerings.flatMap((o) => (o.product_id ? [[o.product, o.product_id] as const] : [])));
-  const products = new Map<string, Product>();
-  for (const line of operating(lines).filter((l) => !isShare(l) && !keptPrefix(l))) {
-    const name = (line.cost_center_id && productOf.get(line.cost_center_id)) ?? "Organization";
-    const id = idOf.get(name);
-    const product = products.get(name) ?? { name, ...(id && { id }), revenue_cents: 0, direct_cents: 0 };
-    products.set(name, {
-      ...product,
-      revenue_cents: product.revenue_cents + (line.revenue ? line.amount_cents : 0),
-      direct_cents: product.direct_cents + (line.revenue ? 0 : line.amount_cents),
-    });
-  }
-  const last = (p: Product) => (p.name === "Organization" ? 1 : 0);
-  return [...products.values()].sort((a, b) => last(a) - last(b) || a.name.localeCompare(b.name));
-}
 
 /** Contributions and grants by account, and fundraising expenses by account. */
 export function fundraisingOf(lines: Line[]): { revenue: AccountAmount[]; costs: AccountAmount[] } {

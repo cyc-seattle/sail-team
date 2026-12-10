@@ -1,10 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import type { Per } from "@/model/reports";
 import { PlanReport } from "../-plan-report";
 
 /**
  * Kept in the address: the calendar's day, on the Calendar and on a program area's report, and on a program area's
- * report, whether its Offerings show their money for each participant or hour on the water, and what its revenue and
+ * report, whether its Offerings show their money for each participant, and what its revenue and
  * expenses are for.
  */
 export interface CalendarSearch {
@@ -15,7 +15,7 @@ export interface CalendarSearch {
 }
 
 const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
-const isPer = (v: unknown): v is Exclude<Per, "overall"> => v === "participant" || v === "hour";
+const isPer = (v: unknown): v is Exclude<Per, "overall"> => v === "participant";
 
 export const Route = createFileRoute("/plans/financial/$setId/$planId")({
   validateSearch: (search: Record<string, unknown>): CalendarSearch => ({
@@ -23,6 +23,17 @@ export const Route = createFileRoute("/plans/financial/$setId/$planId")({
     ...(isPer(search["per"]) && { per: search["per"] }),
     ...(typeof search["for"] === "string" && /^(program|offering):/.test(search["for"]) && { for: search["for"] }),
   }),
+  // The Form 990 tab is now the Overview's Revenue and expenses.
+  beforeLoad: ({ params }) => {
+    if (params.planId === "form-990") {
+      throw redirect({
+        to: "/plans/financial/$setId",
+        params: { setId: params.setId },
+        hash: "revenue-and-expenses",
+        replace: true,
+      });
+    }
+  },
   component: Report,
 });
 
