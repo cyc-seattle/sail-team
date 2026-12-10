@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ColumnGroups, SubtotalRow, TintedCell, WithShare } from "./report-table";
+import { ColumnGroups, SubtotalRow, TintedCell } from "./report-table";
 
 function Example() {
   const row = (name: string, a: string, b: string, c: string, d: string) => [name, a, b, c, d];
@@ -73,8 +73,8 @@ export const GroupsAndSubtotals: Story = {
   },
 };
 
-/** Revenue with its share of the column's total beside it, and net tinted green or red, stronger the bigger it is. */
-export const SharesAndTints: Story = {
+/** Net tinted green or red, stronger the bigger it is, beside revenue and its share in a column of its own. */
+export const Tints: Story = {
   render: () => {
     const rows = [
       { name: "Youth Beginner", revenue: 94_969, net: 18_537 },
@@ -90,6 +90,7 @@ export const SharesAndTints: Story = {
           <TableRow>
             <TableHead>Program</TableHead>
             <TableHead className="text-right">Revenue</TableHead>
+            <TableHead className="text-right">Share</TableHead>
             <TableHead className="text-right">Net</TableHead>
           </TableRow>
         </TableHeader>
@@ -97,8 +98,9 @@ export const SharesAndTints: Story = {
           {rows.map((r) => (
             <TableRow key={r.name}>
               <TableCell>{r.name}</TableCell>
-              <TableCell className="text-right tabular-nums">
-                <WithShare share={r.revenue / total}>{dollars(r.revenue)}</WithShare>
+              <TableCell className="text-right tabular-nums">{dollars(r.revenue)}</TableCell>
+              <TableCell className="text-right text-xs text-muted-foreground tabular-nums">
+                {Math.round((r.revenue / total) * 100)}%
               </TableCell>
               <TintedCell cents={r.net} most={most} className="tabular-nums">
                 {dollars(r.net)}

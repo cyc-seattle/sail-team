@@ -10,7 +10,10 @@ import type {
   CapitalItem,
   IndirectCost,
   LineAmount,
-  LineItem,
+  Activity,
+  ActivityAccount,
+  ActivityGroup,
+  ActivitySection,
   MtdcRow,
   OverviewRow,
   PlanWarning,
@@ -56,6 +59,8 @@ export const overviewRows: OverviewRow[] = [
 /** Every report a Financial Plan has, in the order the switcher lists them. */
 export const reports = [
   { key: "overview", name: "Overview" },
+  { key: "form-990", name: "Form 990" },
+  { key: "calendar", name: "Calendar" },
   { key: "rates", name: "Assumptions" },
   ...overviewRows
     .filter((r) => r.offerings > 0)
@@ -1007,38 +1012,84 @@ export const operationsSplit: { other: Steps; organization: Steps } = {
   organization: { revenue_cents: 0, direct_cents: 1_300_000, indirect_cents: 0 },
 };
 
-const lineItem = (number: string, name: string, direct: number, indirect = 0, organization = 0): LineItem => ({
-  number,
-  name,
-  direct_cents: direct,
-  indirect_cents: indirect,
-  organization_cents: organization,
+const activityAccount = (number: string, name: string, cents: number): ActivityAccount => ({ number, name, cents });
+const parentOf = (number: string, name: string) => ({ number, name });
+const sectionOf = (groups: ActivityGroup[]): ActivitySection => ({
+  groups,
+  cents: groups.reduce((t, g) => t + g.accounts.reduce((s, a) => s + a.cents, 0), 0),
 });
 
-/** Every account, adding up to the year: the programs' costs by account, and the indirect costs by pool line. */
-export const lineItemsOf: { revenue: LineItem[]; expenses: LineItem[] } = (() => {
-  const indirect = year.management_cents - operationsSplit.organization.direct_cents;
+/**
+ * The year by account, adding up to `year`: each program area's revenue on its own account, the programs' direct costs
+ * split over the 6000s and payroll, the indirect costs over the overhead accounts, and the Operations Plan's own.
+ */
+export const activity: Activity = (() => {
+  const revenueOf = (report: string) => overviewRows.find((r) => r.report === report)!.revenue_cents;
   const direct = year.program_cents;
+  const organization = operationsSplit.organization.direct_cents;
+  const indirect = year.management_cents - organization;
   const part = (share: number) => Math.round(direct * share);
   const pool = (share: number) => Math.round(indirect * share);
-  const wages = direct - part(0.15) - part(0.1) - part(0.08) - part(0.12);
+  const salaried = part(0.15) + pool(0.3);
   return {
-    revenue: [
-      lineItem("4140", "Summer Camps", year.program_service_cents),
-      lineItem("4320", "Merchandise sales and other retail revenue", year.other_cents),
-      lineItem("5350", "Donations by Individual - unrestricted", 0, 0, year.contributions_cents),
-    ],
-    expenses: [
-      lineItem("6132", "RIB maintenance", part(0.1)),
-      lineItem("6140", "Other program costs", part(0.12)),
-      lineItem("7210", "Salaried wages", part(0.15), pool(0.3)),
-      lineItem("7220", "Hourly wages", wages),
-      lineItem("7315", "Accounting / Bookkeeping fees", 0, pool(0.25)),
-      lineItem("7350", "Occupancy/Rent", 0, pool(0.25)),
-      lineItem("7351", "Storage", part(0.08), 0, operationsSplit.organization.direct_cents),
-      lineItem("7530", "Insurance", 0, indirect - pool(0.3) - pool(0.25) - pool(0.25)),
-      lineItem("7600", "Fundraising events", 0, 0, year.fundraising_cents),
-    ],
+    operating: sectionOf([
+      {
+        parent: parentOf("4100", "Program Revenue"),
+        accounts: [
+          activityAccount("4110", "Singlehanded Race Teams", revenueOf("singlehanded")),
+          activityAccount("4120", "Adult Learn to Sail", revenueOf("lts")),
+          activityAccount("4122", "Adventure Sailing", revenueOf("adventure")),
+          activityAccount("4130", "Doublehanded Race Teams", revenueOf("doublehanded")),
+          activityAccount("4140", "Summer Camps", revenueOf("summer")),
+          activityAccount("4150", "High Performance", revenueOf("hp")),
+        ],
+      },
+      {
+        parent: parentOf("4300", "Retail sales revenue"),
+        accounts: [activityAccount("4320", "Merchandise sales and other retail revenue", year.other_cents)],
+      },
+    ]),
+    variable: sectionOf([
+      {
+        parent: parentOf("6100", "Program service expenses"),
+        accounts: [
+          activityAccount("6132", "RIB maintenance", part(0.1)),
+          activityAccount("6140", "Other program costs", part(0.12)),
+        ],
+      },
+    ]),
+    administrative: sectionOf([
+      {
+        parent: parentOf("7200", "Payroll"),
+        accounts: [
+          activityAccount("7210", "Salaried wages", salaried),
+          activityAccount("7220", "Hourly wages", direct - part(0.1) - part(0.12) - part(0.15) - part(0.08)),
+        ],
+      },
+      {
+        parent: parentOf("7300", "Contractors"),
+        accounts: [activityAccount("7315", "Accounting / Bookkeeping fees", pool(0.25))],
+      },
+      {
+        parent: parentOf("7350", "Occupancy/Rent"),
+        accounts: [
+          activityAccount("7350", "Occupancy/Rent", pool(0.25)),
+          activityAccount("7351", "Storage", part(0.08) + organization),
+        ],
+      },
+      {
+        parent: parentOf("7500", "Other G&A expenses"),
+        accounts: [activityAccount("7530", "Insurance", indirect - pool(0.3) - pool(0.25) - pool(0.25))],
+      },
+    ]),
+    outside: sectionOf([
+      {
+        parent: parentOf("5000", "Outside Support Revenue"),
+        accounts: [activityAccount("5350", "Donations by Individual - unrestricted", year.contributions_cents)],
+      },
+      { parent: null, accounts: [activityAccount("7510", "Fundraising expenses", -year.fundraising_cents)] },
+    ]),
+    capital_purchases_cents: year.capital_purchases_cents,
   };
 })();
 

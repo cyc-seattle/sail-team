@@ -6,6 +6,7 @@ import { FinancialPlanActions } from "@/components/plans/financial-plan-actions"
 import { PlanEditingProvider } from "@/components/plans/plan-editing";
 import { OlderNumbers } from "@/components/plans/older-numbers";
 import { OperationsReport } from "@/components/plans/reports/operations-report";
+import { Form990Report } from "@/components/plans/reports/form-990-report";
 import { OverviewReport } from "@/components/plans/reports/overview-report";
 import { ProgramAreaReport, type ProgramAreaReportProps } from "@/components/plans/reports/program-area-report";
 import { PlanCalendar, type PlanCalendarProps } from "@/components/plans/reports/plan-calendar";
@@ -31,7 +32,7 @@ import {
   capitalList,
   fundraisingOf,
   indirectCostsOf,
-  lineItems,
+  activityOf,
   operationsSplit,
   programRows,
   overviewRows,
@@ -181,11 +182,13 @@ function Report({ plan, inputs, report }: { plan: FinancialPlan; inputs: PlanInp
         offerings={offerings}
         warnings={warnings}
         explained={pnlRows(results.pnl)}
-        year={yearOf(results.lines)}
-        items={lineItems(results.lines)}
+        activity={activityOf(results.lines)}
         positions={inputs.operations?.positions.map((p) => p.key) ?? []}
       />
     );
+  }
+  if (report === "form-990") {
+    return <Form990Report year={yearOf(results.lines)} />;
   }
   if (report === "calendar") {
     return (

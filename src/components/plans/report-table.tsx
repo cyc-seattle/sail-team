@@ -44,20 +44,6 @@ export function SubtotalRow({
   );
 }
 
-const sharePercent = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 0 });
-
-/** A figure with its share of its column's total beside it, muted, in a column of its own width so the shares line up. */
-export function WithShare({ share, children }: { share: number | null; children: ReactNode }) {
-  return (
-    <span className="inline-flex items-baseline justify-end gap-2">
-      {children}
-      <span className="w-9 text-right text-xs text-muted-foreground tabular-nums">
-        {share === null ? "" : sharePercent.format(share)}
-      </span>
-    </span>
-  );
-}
-
 /** How strong the biggest figure's tint is, as a share of the money color: light enough to keep the number readable. */
 const STRONGEST = 24;
 

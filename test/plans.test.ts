@@ -9,8 +9,9 @@ import type { ListedPlan, PlanLine } from "../src/model/financial-plans.ts";
 import {
   changeInNetAssetsOf,
   indirectCostsOf,
-  lineItems,
-  lineItemTotal,
+  activityOf,
+  changeInNetAssetsOfActivity,
+  netOperatingIncomeOf,
   mtdcRows,
   netOf,
   operationsSplit,
@@ -364,16 +365,18 @@ describe("a Financial Plan's reports", () => {
     expect(operating + year.contributions_cents - year.fundraising_cents).toBe(changeInNetAssetsOf(year));
   });
 
-  it("splits every account's lines into the programs' own, their indirect costs, and the organization's", async () => {
-    const { results } = await plan(ids.budget);
+  it("adds every account up to the year, with the operating net as its net operating income", async () => {
+    const { plans, results } = await plan(ids.budget);
+    const { offerings } = await inputs(ids.budget);
     const year = yearOf(results!.lines);
-    const items = lineItems(results!.lines);
-    const add = (own: typeof items.revenue) => own.reduce((t, i) => t + lineItemTotal(i), 0);
-    expect(add(items.revenue)).toBe(
-      year.program_service_cents + year.contributions_cents + year.other_cents + year.unclassified_cents,
-    );
-    expect(add(items.expenses)).toBe(year.program_cents + year.management_cents + year.fundraising_cents);
-    expect(items.expenses.reduce((t, i) => t + i.indirect_cents, 0)).toBe(results!.indirect!.indirect_cents);
+    const activity = activityOf(results!.lines);
+    expect(changeInNetAssetsOfActivity(activity)).toBe(changeInNetAssetsOf(year));
+    expect(activity.capital_purchases_cents).toBe(year.capital_purchases_cents);
+    const rows = overviewRows(plans, results!.lines, offerings);
+    const operations = plans.find((p) => p.kind === "operations")!;
+    const split = operationsSplit(results!.lines.filter((l) => l.plan === operations.id));
+    const programs = netOf(totalOf(rows.filter((r) => r.report !== "non-program")));
+    expect(netOperatingIncomeOf(activity)).toBe(programs + netOf(split.other) + netOf(split.organization));
   });
 
   it("names each warning's report", async () => {

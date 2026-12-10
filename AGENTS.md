@@ -54,7 +54,9 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   website can share it later. `src/components/date-picker.tsx` is the Date Picker, shadcn's Calendar in a Popover. `src/components/plans/` holds Planning's shared parts: Page Header, Money, Assumptions, Version Badge, the
   Financial Plan Actions, and the Plan Details Dialog. `src/components/plans/reports/` holds Planning itself: the
   Planning Page that lists every Financial Plan, and a Financial Plan's reports, each on a Report Page with its Report
-  Nav: Overview, Calendar (Plan Calendar), Assumptions (Rates Report, with Storage), one Program Area Report for each
+  Nav: Overview, Form 990 (revenue by source, by the top line of each revenue account's Form 990 line, platform's
+  `revenueSource`, with cost of goods sold netted from other revenue, and expenses by function, `yearOf`), Calendar
+  (Plan Calendar), Assumptions (Rates Report, with Storage), one Program Area Report for each
   program area, and Operations (Operations Report), with other revenue, Indirect costs, Indirect costs by MTDC,
   Fundraising and Capital purchases ([#63](https://github.com/cyc-seattle/sail-team/issues/63)). Their words are platform's planning glossary
   (`docs/glossary.md`, cyc-seattle/platform#478), and the style guide's Words.
@@ -96,16 +98,16 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   settings, each offering with its activities, and the Operations Plan's rates, with each bonus's bonus rate and
   shared cost rate for each program (`plan_bonus_owner_products`). `src/model/reports.ts` makes each report from those and the results: an offering's part of a pool (`pool:`
   lines) is a plan's indirect costs, under the pool its line names in `pool_id`, and everything else of its own is
-  direct. Nothing is read from a line's name. The Overview is for the board, in the order it asks: Cash, then Revenue
-  and expenses, then Programs. Cash is the programs' net, other revenue's, and what's not charged to a program (the
-  Operations Plan's lines on no offering, `operationsSplit`), which are the operating net, then contributions and
-  grants less fundraising, which make the change in net assets, less capital purchases. Revenue and expenses is revenue
-  by source, by the top line of each revenue account's Form 990 line (platform's `revenueSource`, over every
-  `form_990_lines` row), with the organization's cost of goods sold account netted from other revenue, and expenses by
-  function (`yearOf`), then Line items: every account, split into the programs' own, their indirect costs, and the
-  organization's (`lineItems`). Programs is each program from revenue to net under its area (`programRows`): revenue's
-  and each cost's share of every program's beside it, and gross margin and net tinted green or red by size
-  (`src/components/plans/report-table.tsx`); sorted by a figure, it's one ranked list. Fees and costs sets
+  direct. Nothing is read from a line's name. The Overview is for the board: its Statement of activity, then Programs.
+  The Statement of activity is the year by account, as the treasurer's workbook lays it out (`activityOf`):
+  operating revenue, variable costs (the 6000 accounts, cost of goods sold among them) and general and administrative
+  (every other cost) to the net operating income, then outside support (contributions and grants less fundraising) to
+  the change in net assets, and capital purchases to the net change in cash. Each account sits under its parent in the
+  chart of accounts. Programs is each program from revenue to net under its area (`programRows`), then other revenue
+  and what's not charged to a program (the Operations Plan's lines on no offering, `operationsSplit`) to the same net
+  operating income; revenue and each cost have their share of every program's in a narrow column of their own, and
+  sorted by a figure it's one ranked list, with gross margin and net tinted green or red by size
+  (`src/components/plans/report-table.tsx`). Fees and costs sets
   each program's fee beside what a participant costs, indirect costs included, and the same an hour on the water.
   Operations' Indirect costs by MTDC shows the year's indirect costs, the programs' MTDC and the indirect cost rate, all
   as platform stored them in `plan_results` (cyc-seattle/platform#498), then each program's MTDC and its share
@@ -116,7 +118,7 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   Show archived narrow the list. Its status, details, and warnings are icons in fixed places, so they line up. There,
   a Plan Admin sets or clears the date it's active from in its Active column. Its ⋯ menu freezes a draft (`status`) for
   good and archives it (`archived_at`), for a Plan Admin, and deletes a draft, for a Plan Writer. The menus follow `/permissions/me`: `canAdminPlans` in `access.ts`. `/plans/financial/<set>` is its Overview, and
-  `/plans/financial/<set>/<report>` its other reports: `calendar`, `rates` (Assumptions), a Program Plan's
+  `/plans/financial/<set>/<report>` its other reports: `form-990`, `calendar`, `rates` (Assumptions), a Program Plan's
   program area id, the same in every Financial Plan, or `non-program`, Operations'. The Overview's
   Notes, closed at first, show the Financial Plan's note, then the Operations Plan's notes. Storage, on Assumptions, lists the lines on the Storage account, 7351 under 7350 Occupancy/Rent:
   what each program area pays, then what every product pays as indirect costs. A program area's report groups offerings by term: one of the

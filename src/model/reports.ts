@@ -396,57 +396,90 @@ export function operationsSplit(lines: Line[]): { other: Steps; organization: St
   return { other: stepsOf(lines.filter(onOffering)), organization: stepsOf(lines.filter((l) => !onOffering(l))) };
 }
 
-/** One account in Line items: the programs' own amounts, their indirect costs, and what's on the organization. */
-export interface LineItem {
+/** An account's amount in the Statement of activity: revenue, or a cost, as a positive amount in its section. */
+export interface ActivityAccount {
   number: string | null;
   name: string;
-  direct_cents: number;
-  indirect_cents: number;
-  organization_cents: number;
+  cents: number;
 }
 
-export const lineItemTotal = (item: Pick<LineItem, "direct_cents" | "indirect_cents" | "organization_cents">) =>
-  item.direct_cents + item.indirect_cents + item.organization_cents;
+/** Accounts under one parent in the chart of accounts, or on their own when they name none. */
+export interface ActivityGroup {
+  parent: { number: string | null; name: string } | null;
+  accounts: ActivityAccount[];
+}
+
+/** One of the Statement of activity's sections, with its accounts by parent and its total. */
+export interface ActivitySection {
+  groups: ActivityGroup[];
+  cents: number;
+}
 
 /**
- * Every line but capital purchases, by account: revenue, with cost of goods sold taken from it, as Revenue by source
- * has it, then expenses. A line on an offering is a program's own, or its indirect costs when it's a pool's share; any
- * other is the organization's.
+ * The year by account, as the treasurer's Statement of Activities lays it out: operating revenue, variable costs
+ * (the 6000 accounts, cost of goods sold among them), general and administrative (every other cost), then outside
+ * support, which is contributions and grants less what it costs to raise them. Capital purchases are apart.
  */
-export function lineItems(lines: Line[]): { revenue: LineItem[]; expenses: LineItem[] } {
-  const items = (own: Line[], sign = 1): LineItem[] => {
-    const accounts = new Map<string, LineItem>();
-    for (const line of own) {
-      const id = `${line.account_number ?? ""} ${line.account_name}`;
-      const item = accounts.get(id) ?? {
-        number: line.account_number,
-        name: line.account_name,
-        direct_cents: 0,
-        indirect_cents: 0,
-        organization_cents: 0,
-      };
-      const column =
-        line.cost_center_type !== "offering" ? "organization_cents" : isShare(line) ? "indirect_cents" : "direct_cents";
-      item[column] += sign * line.amount_cents;
-      accounts.set(id, item);
-    }
-    return [...accounts.values()].sort(
-      (a, b) =>
-        (a.number ?? "￿").localeCompare(b.number ?? "￿", undefined, { numeric: true }) || a.name.localeCompare(b.name),
-    );
-  };
+export interface Activity {
+  operating: ActivitySection;
+  variable: ActivitySection;
+  administrative: ActivitySection;
+  outside: ActivitySection;
+  capital_purchases_cents: number;
+}
+
+const byAccountNumber = (a: { number: string | null; name: string }, b: { number: string | null; name: string }) =>
+  (a.number ?? "￿").localeCompare(b.number ?? "￿", undefined, { numeric: true }) || a.name.localeCompare(b.name);
+
+/** Lines added up by account, under each account's parent, in the chart's order. `sign` turns a line's amount. */
+function sectionOf(lines: Line[], sign: (line: Line) => number): ActivitySection {
+  const accounts = new Map<string, ActivityAccount & { parent: ActivityGroup["parent"] }>();
+  for (const line of lines) {
+    const id = `${line.account_number ?? ""} ${line.account_name}`;
+    const account = accounts.get(id) ?? {
+      number: line.account_number,
+      name: line.account_name,
+      parent: line.account_parent ?? null,
+      cents: 0,
+    };
+    account.cents += sign(line) * line.amount_cents;
+    accounts.set(id, account);
+  }
+  const groups = new Map<string, ActivityGroup>();
+  for (const { parent, ...account } of [...accounts.values()].sort(byAccountNumber)) {
+    // An account with no parent is a group of its own, so it keeps its place in the chart's order.
+    const key = parent ? `${parent.number ?? ""} ${parent.name}` : `own ${account.number ?? ""} ${account.name}`;
+    const group = groups.get(key) ?? { parent, accounts: [] };
+    group.accounts.push(account);
+    groups.set(key, group);
+  }
+  const list = [...groups.values()].filter((g) => g.accounts.some((a) => a.cents !== 0));
+  return { groups: list, cents: list.reduce((t, g) => t + g.accounts.reduce((s, a) => s + a.cents, 0), 0) };
+}
+
+/** Every line, into the Statement of activity's sections. Its net operating income is the operating net. */
+export function activityOf(lines: Line[]): Activity {
   const kept = lines.filter((l) => !l.capital);
+  const operating = kept.filter((l) => !isFundraising(l));
+  const costs = operating.filter((l) => !l.revenue);
+  const variable = (l: Line) => !!l.cogs || (l.account_number ?? "").startsWith("6");
   return {
-    revenue: [
-      ...items(kept.filter((l) => l.revenue)),
-      ...items(
-        kept.filter((l) => !l.revenue && l.cogs),
-        -1,
-      ),
-    ],
-    expenses: items(kept.filter((l) => !l.revenue && !l.cogs)),
+    operating: sectionOf(
+      operating.filter((l) => l.revenue),
+      () => 1,
+    ),
+    variable: sectionOf(costs.filter(variable), () => 1),
+    administrative: sectionOf(
+      costs.filter((l) => !variable(l)),
+      () => 1,
+    ),
+    outside: sectionOf(kept.filter(isFundraising), (l) => (l.revenue ? 1 : -1)),
+    capital_purchases_cents: sum(lines.filter((l) => l.capital)),
   };
 }
+
+export const netOperatingIncomeOf = (a: Activity) => a.operating.cents - a.variable.cents - a.administrative.cents;
+export const changeInNetAssetsOfActivity = (a: Activity) => netOperatingIncomeOf(a) + a.outside.cents;
 
 /** What a sailor pays in a program, on average: for an offering, for a day, and for an hour on the water. */
 export interface Fee {
@@ -601,6 +634,7 @@ export function reportsOf(plans: Plan[]): { key: string; name: string }[] {
     .sort((a, b) => a.name.localeCompare(b.name));
   return [
     { key: "overview", name: "Overview" },
+    { key: "form-990", name: "Form 990" },
     { key: "calendar", name: "Calendar" },
     { key: "rates", name: "Assumptions" },
     ...areas,
@@ -612,7 +646,12 @@ type Line = Pick<
   PlanLine,
   "key" | "name" | "account_number" | "account_name" | "amount_cents" | "revenue" | "capital" | "function"
 > &
-  Partial<Pick<PlanLine, "explanation" | "cost_center_id" | "cost_center_type" | "source" | "pool" | "cogs">>;
+  Partial<
+    Pick<
+      PlanLine,
+      "explanation" | "cost_center_id" | "cost_center_type" | "source" | "pool" | "cogs" | "account_parent"
+    >
+  >;
 
 /** Contributions and grants, and what it costs to raise them. */
 const isFundraising = (line: Line) =>

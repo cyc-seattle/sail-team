@@ -2,15 +2,14 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
 import { withRouter } from "../../../../.storybook/with-router";
 import {
+  activity,
   costedOfferings,
-  lineItemsOf,
   operationsNotes,
   operationsSplit,
   overviewPrograms,
   overviewRows,
   rowWarnings,
   warnings,
-  year,
 } from "./fixtures";
 import { OverviewReport } from "./overview-report";
 
@@ -28,8 +27,7 @@ const meta = {
     operations: operationsSplit,
     offerings: costedOfferings,
     warnings,
-    year,
-    items: lineItemsOf,
+    activity,
   },
 } satisfies Meta<typeof OverviewReport>;
 export default meta;
@@ -38,67 +36,38 @@ type Story = StoryObj<typeof meta>;
 const money = (text: string | null) => Number((text ?? "").replace(/[^\d-−]/g, "").replace("−", "-"));
 
 /**
- * Cash comes first: the programs, other revenue and what's not charged to a program are the operating net; gifts less
- * what it costs to raise them make the change in net assets, and capital purchases the net change in cash.
+ * The Statement of activity comes first: operating revenue, variable costs and general and administrative to the net
+ * operating income, which is the Programs table's, then outside support to the change in net assets, and capital
+ * purchases to the net change in cash.
  */
-export const Cash: Story = {
+export const StatementOfActivity: Story = {
   play: async ({ canvas }) => {
-    const cash = canvas.getByRole("table", { name: "Cash" });
+    const statement = canvas.getByRole("table", { name: "Statement of activity" });
     const headings = canvas.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    await expect(headings.indexOf("Cash")).toBeLessThan(headings.indexOf("Programs"));
-    const rows = [...cash.querySelectorAll("tbody tr")].map((r) => r.querySelector("td")?.textContent);
-    await expect(rows).toEqual([
-      "Programs",
-      "Other revenue",
-      "Not charged to a program",
-      "Operating net",
-      "Contributions and grants",
-      "Fundraising costs",
-      "Change in net assets",
-      "Capital purchases",
-    ]);
-    const amount = (name: string) =>
+    await expect(headings.indexOf("Statement of activity")).toBeLessThan(headings.indexOf("Programs"));
+    const amount = (table: HTMLElement, name: string, cell: number) =>
       money(
-        within(cash)
+        within(table)
           .getByRole("row", { name: new RegExp(`^${name}`) })
-          .querySelectorAll("td")[1]!.textContent,
+          .querySelectorAll("td")[cell]!.textContent,
       );
-    // The steps add up to platform's change in net assets.
-    await expect(amount("Operating net") + amount("Contributions and grants") + amount("Fundraising costs")).toBe(
-      amount("Change in net assets"),
-    );
-    await expect(cash.querySelector("tfoot")).toHaveTextContent("Net change in cash");
-    // Capital's warnings show on their rows in Capital purchases, marked on Cash's row, not in the list.
+    for (const name of ["Total operating revenue", "Total variable costs", "Total general and administrative"]) {
+      await expect(within(statement).getByRole("row", { name: new RegExp(`^${name}`) })).toBeVisible();
+    }
+    // "Gross margin" means revenue less direct costs, on Programs, so the statement has none.
+    await expect(within(statement).queryByRole("row", { name: /^Gross margin/ })).toBeNull();
+    await expect(within(statement).getByRole("row", { name: /^7220 Hourly wages/ })).toBeVisible();
+    const programs = canvas.getByRole("table", { name: "Programs" });
+    await expect(amount(statement, "Net operating income", 1)).toBe(amount(programs, "Net operating income", 8));
+    await expect(statement.querySelector("tfoot")).toHaveTextContent("Net change in cash");
+    // Capital's warnings show on their rows in Capital purchases, marked on the statement's row, not in the list.
     await expect(canvas.queryByRole("table", { name: "Warnings" })).toBeNull();
     await expect(
-      within(cash)
+      within(statement)
         .getByRole("row", { name: /^Capital purchases/ })
         .querySelector("button"),
     ).not.toBeNull();
     await expect(canvas.getByText("No gifts with donor restrictions are planned.")).toBeVisible();
-  },
-};
-
-/**
- * Revenue by source and expenses by function, as Form 990 groups them, then every account split into the programs'
- * own, their indirect costs, and what's not charged to a program, adding up to the same totals.
- */
-export const RevenueAndExpenses: Story = {
-  play: async ({ canvas }) => {
-    const revenue = canvas.getByRole("table", { name: "Revenue by source" });
-    await expect(revenue.querySelector("tbody tr")).toHaveTextContent("Program service revenue");
-    await expect(within(revenue).getByRole("link", { name: "Contributions and grants" })).toBeVisible();
-    const expenses = canvas.getByRole("table", { name: "Expenses by function" });
-    await expect(expenses.querySelector("tfoot")).toHaveTextContent("100%");
-    const items = canvas.getByRole("table", { name: "Line items" });
-    const total = (table: HTMLElement, name: string) =>
-      within(table)
-        .getByRole("row", { name: new RegExp(`^${name}`) })
-        .querySelectorAll("td");
-    const cells = total(items, "Total expenses");
-    await expect(cells[4]!.textContent).toBe(total(expenses, "Total expenses")[1]!.textContent);
-    await expect(total(items, "Total revenue")[4]!.textContent).toBe(total(revenue, "Total revenue")[1]!.textContent);
-    await expect(within(items).getByRole("row", { name: /^7351 Storage/ })).toBeVisible();
   },
 };
 
@@ -116,7 +85,10 @@ export const Programs: Story = {
     // What Doublehanded spends outside its programs, under it.
     await expect(within(table).getByRole("row", { name: /^Outside its programs/ })).toBeVisible();
     const foot = [...table.querySelectorAll("tfoot tr")].map((r) => r.querySelector("td")?.textContent);
-    await expect(foot).toEqual(["All programs", "Other revenue", "Not charged to a program", "Operating net"]);
+    await expect(foot).toEqual(["All programs", "Other revenue", "Not charged to a program", "Net operating income"]);
+    // Every share in a column of its own, and no tint among subtotal rows.
+    await expect(within(table).getByRole("columnheader", { name: "Revenue, share of all programs" })).toBeVisible();
+    await expect([...table.querySelectorAll<HTMLElement>("td")].some((c) => c.style.background)).toBe(false);
   },
 };
 
@@ -130,14 +102,16 @@ export const ProgramsByNet: Story = {
     await userEvent.click(within(table).getByRole("button", { name: "Net" }));
     await expect(within(table).getByRole("columnheader", { name: "Net" })).toHaveAttribute("aria-sort", "descending");
     await expect(within(table).queryByRole("link", { name: "Summer" })).toBeNull();
-    const nets = [...table.querySelectorAll("tbody tr")].map((r) => money(r.querySelectorAll("td")[5]!.textContent));
+    const nets = [...table.querySelectorAll("tbody tr")].map((r) => money(r.querySelectorAll("td")[8]!.textContent));
     await expect(nets).toEqual([...nets].sort((a, b) => b - a));
     // Only programs: an area's own costs aren't a program, and the total is the only other row.
     await expect(within(table).queryByRole("row", { name: /^Outside its programs/ })).toBeNull();
     const foot = [...table.querySelectorAll("tfoot tr")].map((r) => r.querySelector("td")?.textContent);
     await expect(foot).toEqual(["All programs"]);
+    // Ranked, with no subtotal rows among them, gross margin and net are tinted by size.
+    await expect([...table.querySelectorAll<HTMLElement>("tbody td")].some((c) => c.style.background)).toBe(true);
     await userEvent.click(within(table).getByRole("button", { name: "Net" }));
-    const after = [...table.querySelectorAll("tbody tr")].map((r) => money(r.querySelectorAll("td")[5]!.textContent));
+    const after = [...table.querySelectorAll("tbody tr")].map((r) => money(r.querySelectorAll("td")[8]!.textContent));
     await expect(after).toEqual([...after].sort((a, b) => a - b));
   },
 };

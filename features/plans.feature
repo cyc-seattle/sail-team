@@ -64,19 +64,20 @@ Feature: Seeing the Financial Plans
       Then Planning lists "Budget"
       And Planning no longer lists "Two coaches"
 
-  Rule: A Financial Plan's Overview shows its cash, where its money comes from and goes, and each program from revenue to net
+  Rule: A Financial Plan's Overview shows its Statement of activity, and each program from revenue to net, and Form 990 the year as Form 990 groups it
 
     Scenario: A Financial Plan with an Operations Plan and two Program Plans
       Given I'm a planner who can read plans
       And a frozen Financial Plan with an Operations Plan, and Program Plans for Youth Racing and Adult Sailing
       And I've signed in
       When I open that Financial Plan
-      Then its cash shows the programs netting $5,000 and a change in net assets of $5,000
-      And the year shows $10,000 of program service revenue, and $5,000 of the camp's own costs in its line items
+      Then its Statement of activity shows $10,000 of operating revenue and net operating income of $5,000
       And Programs has a row for Youth Racing, its camp, Adult Sailing, and all programs
       And the camp's row shows revenue of $10,000 and net of $5,000
       And the camp's fee is $1,000 a participant, and each participant costs $500
-      And I can switch to Assumptions, Youth Racing, Adult Sailing, and Operations
+      And I can switch to Form 990, Assumptions, Youth Racing, Adult Sailing, and Operations
+      When I switch to Form 990
+      Then it shows $10,000 of program service revenue
 
   Rule: A program area's report shows its revenue and expenses, with its wages and its indirect costs
 

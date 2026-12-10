@@ -4,23 +4,23 @@ import { Fragment, useState, type ReactNode } from "react";
 import { InlineMarkdown } from "@/components/inline-markdown";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
-  changeInNetAssetsOf,
   defaultSort,
   enrollment,
   feeOf,
   fees,
   grossMarginOf,
-  lineItemTotal,
-  netChangeInCashOf,
   netOf,
   nextSort,
   notesOf,
   sortRows,
   totalOf,
+  changeInNetAssetsOfActivity,
+  netOperatingIncomeOf,
+  type Activity,
+  type ActivitySection,
   type EnrollmentRow,
   type Explained,
   type Fee,
-  type LineItem,
   type OverviewRow,
   type PlanWarning,
   type ProgramRow,
@@ -28,13 +28,12 @@ import {
   type Sort,
   type SortKey,
   type Steps,
-  type YearTotals,
 } from "@/model/reports";
 import { distinct, isCapital } from "@/model/warnings";
 import { cn } from "@/lib/utils";
 import { Figure } from "../figure";
 import { Money } from "../money";
-import { ColumnGroups, SubtotalRow, TintedCell, WithShare } from "../report-table";
+import { ColumnGroups, SubtotalRow, TintedCell } from "../report-table";
 import { WarningCount, WarningMark } from "../warning-mark";
 import { CollapsibleSection } from "./collapsible-section";
 import { NotesList } from "./notes-list";
@@ -180,58 +179,66 @@ interface Listed extends Steps {
   explained?: Explained | undefined;
 }
 
-/**
- * What a program's row is measured against: each column's total, for the shares of revenue and costs, and the biggest
- * gross margin and net either way, for their tints.
- */
-interface Sizes {
-  total: Steps;
-  gross: number;
-  net: number;
+const sharePercent = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 0 });
+
+/** A figure's share of its column's total, in a narrow column of its own, so every figure keeps one right edge. */
+function ShareCell({ cents, of }: { cents: number; of: number | undefined }) {
+  return (
+    <TableCell className="w-12 pl-0 text-right text-xs font-normal text-muted-foreground tabular-nums">
+      {of ? sharePercent.format(cents / of) : ""}
+    </TableCell>
+  );
+}
+
+/** The header over a share column. */
+function ShareHead({ of }: { of: string }) {
+  return (
+    <TableHead className="w-12 pl-0 text-right text-xs font-normal text-muted-foreground">
+      <span aria-hidden>%</span>
+      <span className="sr-only">{of}, share of all programs</span>
+    </TableHead>
+  );
 }
 
 /**
- * Revenue to net. Revenue opens to how it's calculated, where platform says. A program's own row, given `sizes`, shows
- * revenue's and costs' shares of every program's, and tints gross margin and net by size.
+ * Revenue to net, revenue opening to how it's calculated, where platform says. Given `total`, revenue and each cost
+ * show their share of it; given `tint`, the biggest gross margin and net either way, those two are tinted by size.
  */
 function StepCells({
   row,
   label,
-  sizes,
+  total,
+  tint,
 }: {
   row: Steps & { explained?: Explained | undefined };
   label: string;
-  sizes?: Sizes;
+  total?: Steps | undefined;
+  tint?: { gross: number; net: number } | undefined;
 }) {
   // Only where the figure is the P&L row's own, so an explanation never sits beside another number.
   const how = row.explained?.revenue_cents === row.revenue_cents ? row.explained.revenue_explanation : null;
-  const share = (cents: number, of: number) => (of === 0 ? null : cents / of);
-  const shared = (cents: number, of: number, figure: ReactNode) => (
-    <TableCell className="text-right">
-      {sizes ? <WithShare share={share(cents, of)}>{figure}</WithShare> : figure}
-    </TableCell>
-  );
-  const signed = (cents: number, most: number) =>
-    sizes ? (
+  const signed = (cents: number, most: number | undefined) =>
+    most === undefined ? (
+      <Amount cents={cents} colored />
+    ) : (
       <TintedCell cents={cents} most={most}>
         <Money cents={cents} whole />
       </TintedCell>
-    ) : (
-      <Amount cents={cents} colored />
     );
   return (
     <>
-      {shared(
-        row.revenue_cents,
-        sizes?.total.revenue_cents ?? 0,
+      <TableCell className="text-right">
         <Figure how={how} label={`${label} revenue`}>
           <Money cents={row.revenue_cents} whole />
-        </Figure>,
-      )}
-      {shared(row.direct_cents, sizes?.total.direct_cents ?? 0, <Money cents={row.direct_cents} whole />)}
-      {signed(grossMarginOf(row), sizes?.gross ?? 0)}
-      {shared(row.indirect_cents, sizes?.total.indirect_cents ?? 0, <Money cents={row.indirect_cents} whole />)}
-      {signed(netOf(row), sizes?.net ?? 0)}
+        </Figure>
+      </TableCell>
+      <ShareCell cents={row.revenue_cents} of={total?.revenue_cents} />
+      <Amount cents={row.direct_cents} />
+      <ShareCell cents={row.direct_cents} of={total?.direct_cents} />
+      {signed(grossMarginOf(row), tint?.gross)}
+      <Amount cents={row.indirect_cents} />
+      <ShareCell cents={row.indirect_cents} of={total?.indirect_cents} />
+      {signed(netOf(row), tint?.net)}
     </>
   );
 }
@@ -241,7 +248,7 @@ const CHARGED = "Outside its programs";
 
 /**
  * Every program from revenue to net. By name, each is under its area's subtotal, then other revenue, what's not charged
- * to a program, and the operating net. By any figure, the programs are one ranked list, each with its area's name, and
+ * to a program, and the net operating income. By any figure, the programs are one ranked list, each with its area's name, and
  * the only other row is every program's total: what an area spends outside its programs isn't a program, so it's only
  * under its area.
  */
@@ -281,8 +288,9 @@ function Programs({
   const byArea = [...areas].sort((a, b) => a.name.localeCompare(b.name)).map((a) => ({ area: a, rows: listed(a) }));
   const every = byArea.flatMap((a) => a.rows);
   const total = totalOf(areas);
-  const sizes: Sizes = {
-    total,
+  const ranked = sort.key !== "name";
+  // Tinted only in the ranked list, where no subtotal rows sit among the programs.
+  const tint = {
     gross: Math.max(0, ...every.map((r) => Math.abs(grossMarginOf(r)))),
     net: Math.max(0, ...every.map((r) => Math.abs(netOf(r)))),
   };
@@ -305,20 +313,23 @@ function Programs({
       <StepCells
         row={r}
         label={r.name === CHARGED ? `${r.area_name}, ${CHARGED.toLowerCase()}` : r.name}
-        sizes={sizes}
+        total={total}
+        tint={ranked ? tint : undefined}
       />
     </TableRow>
   );
-  const ranked = sort.key !== "name";
   return (
     <Table aria-label="Programs">
       <TableHeader>
         <TableRow>
           {head("name", "Program")}
           {head("revenue_cents", "Revenue")}
+          <ShareHead of="Revenue" />
           {head("direct_cents", "Direct costs")}
+          <ShareHead of="Direct costs" />
           {head("gross_margin_cents", "Gross margin")}
           {head("indirect_cents", "Indirect costs")}
+          <ShareHead of="Indirect costs" />
           {head("net_cents", "Net")}
         </TableRow>
       </TableHeader>
@@ -336,6 +347,7 @@ function Programs({
                   <StepCells
                     row={{ ...area, explained: explained.get(`program_area:${area.report}`) }}
                     label={area.name}
+                    total={total}
                   />
                 </SubtotalRow>
                 {(sort.descending ? [...rows].reverse() : rows).map((r) => programRow(r, false))}
@@ -370,8 +382,8 @@ function Programs({
               <StepCells row={operations.organization} label="Not charged to a program" />
             </TableRow>
             <SubtotalRow total>
-              <TableCell className={pinned}>Operating net</TableCell>
-              <StepCells row={operating} label="Operating net" />
+              <TableCell className={pinned}>Net operating income</TableCell>
+              <StepCells row={operating} label="Net operating income" />
             </SubtotalRow>
           </>
         )}
@@ -380,268 +392,131 @@ function Programs({
   );
 }
 
+/** One row of the Statement of activity: a name and its amount. */
+function ActivityRow({
+  name,
+  cents,
+  indent = 0,
+  colored = false,
+}: {
+  name: ReactNode;
+  cents: number;
+  indent?: number;
+  colored?: boolean;
+}) {
+  return (
+    <TableRow>
+      <TableCell className={cn(pinned, "whitespace-normal", ["", "pl-6", "pl-10"][indent])}>{name}</TableCell>
+      <Amount cents={cents} colored={colored} />
+    </TableRow>
+  );
+}
+
+function Result({ name, cents, total = false }: { name: ReactNode; cents: number; total?: boolean }) {
+  return (
+    <SubtotalRow total={total}>
+      <TableCell className={pinned}>{name}</TableCell>
+      <Amount cents={cents} colored />
+    </SubtotalRow>
+  );
+}
+
+/** A section's heading, each account under its parent, and its total. */
+function ActivityRows({ title, section, total }: { title: string; section: ActivitySection; total: string }) {
+  return (
+    <>
+      <TableRow highlight={false}>
+        <TableCell colSpan={2} className={cn(pinned, "pt-5 font-semibold")}>
+          {title}
+        </TableCell>
+      </TableRow>
+      {section.groups.map((g) => (
+        <Fragment
+          key={g.parent ? `${g.parent.number} ${g.parent.name}` : `${g.accounts[0]?.number} ${g.accounts[0]?.name}`}
+        >
+          {g.parent && (
+            <TableRow highlight={false}>
+              <TableCell colSpan={2} className={cn(pinned, "pl-6 text-muted-foreground")}>
+                {accountName(g.parent)}
+              </TableCell>
+            </TableRow>
+          )}
+          {g.accounts.map((a) => (
+            <ActivityRow
+              key={`${a.number} ${a.name}`}
+              name={accountName(a)}
+              cents={a.cents}
+              indent={g.parent ? 2 : 1}
+            />
+          ))}
+        </Fragment>
+      ))}
+      <Result name={total} cents={section.cents} />
+    </>
+  );
+}
+
+const accountName = (a: { number: string | null; name: string }) => (
+  <>
+    {a.number && <span className="text-muted-foreground tabular-nums">{a.number}</span>} {a.name}
+  </>
+);
+
 /**
- * Where the year's change in cash comes from: the programs, other revenue and what's not charged to a program, which
- * are the operating net, then contributions and grants less what it costs to raise them, then capital purchases.
+ * The year by account, as the treasurer's Statement of Activities lays it out: operating revenue, then variable costs
+ * and general and administrative to the net operating income, then outside support to the change in net assets, and
+ * capital purchases to the net change in cash.
  */
-function Cash({
+function StatementOfActivity({
   setId,
-  areas,
-  operations,
-  year,
+  activity,
   capital,
 }: {
   setId: string;
-  areas: OverviewRow[];
-  operations: { other: Steps; organization: Steps };
-  year: YearTotals;
+  activity: Activity;
   /** The warnings about capital purchases, marked on their row, which links to where each shows. */
   capital: PlanWarning[];
 }) {
-  const programs = netOf(totalOf(areas));
-  const operating = programs + netOf(operations.other) + netOf(operations.organization);
-  const row = (name: ReactNode, cents: number, subtotal = false) => {
-    const cells = (
-      <>
-        <TableCell className={pinned}>{name}</TableCell>
-        <Amount cents={cents} colored />
-      </>
-    );
-    return subtotal ? <SubtotalRow>{cells}</SubtotalRow> : <TableRow>{cells}</TableRow>;
-  };
+  const change = changeInNetAssetsOfActivity(activity);
   return (
-    <ReportSection id="cash" title="Cash">
-      <div className="grid max-w-xl gap-2">
-        <Table aria-label="Cash">
-          <TableHeader>
-            <TableRow>
-              <TableHead className={pinned}>
-                <span className="sr-only">What</span>
-              </TableHead>
-              <TableHead className="text-right">Amount</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {row(
-              <a href="#programs" className="text-link underline">
-                Programs
-              </a>,
-              programs,
-            )}
-            {row(
-              <OperationsLink setId={setId} hash="other-revenue">
-                Other revenue
-              </OperationsLink>,
-              netOf(operations.other),
-            )}
-            {row(
-              <OperationsLink setId={setId} hash="other-revenue">
-                Not charged to a program
-              </OperationsLink>,
-              netOf(operations.organization),
-            )}
-            {row("Operating net", operating, true)}
-            {row(
-              <OperationsLink setId={setId} hash="fundraising">
-                Contributions and grants
-              </OperationsLink>,
-              year.contributions_cents,
-            )}
-            {year.fundraising_cents !== 0 && row("Fundraising costs", -year.fundraising_cents)}
-            {row("Change in net assets", changeInNetAssetsOf(year), true)}
-            {/* Taken away, so the column adds up to the net change in cash. */}
-            {row(
+    <ReportSection id="statement-of-activity" title="Statement of activity">
+      <Table aria-label="Statement of activity">
+        <TableHeader>
+          <TableRow>
+            <TableHead className={cn(pinned, "w-full")}>Account</TableHead>
+            <TableHead className="text-right">Amount</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <ActivityRows title="Operating revenue" section={activity.operating} total="Total operating revenue" />
+          <ActivityRows title="Variable costs" section={activity.variable} total="Total variable costs" />
+          <ActivityRows
+            title="General and administrative"
+            section={activity.administrative}
+            total="Total general and administrative"
+          />
+          <Result name="Net operating income" cents={netOperatingIncomeOf(activity)} />
+          <ActivityRows title="Outside support" section={activity.outside} total="Total outside support" />
+          <Result name="Change in net assets" cents={change} />
+          {/* Taken away, so the column adds up to the net change in cash. */}
+          <ActivityRow
+            name={
               <span className="inline-flex items-center gap-1">
                 <OperationsLink setId={setId} hash="capital">
                   Capital purchases
                 </OperationsLink>
                 <WarningMark warnings={capital} />
-              </span>,
-              -year.capital_purchases_cents,
-            )}
-          </TableBody>
-          <TableFooter className="bg-transparent">
-            <SubtotalRow total>
-              <TableCell className={pinned}>Net change in cash</TableCell>
-              <Amount cents={netChangeInCashOf(year)} colored />
-            </SubtotalRow>
-          </TableFooter>
-        </Table>
-        <p className="px-2 text-sm text-muted-foreground">No gifts with donor restrictions are planned.</p>
-      </div>
-    </ReportSection>
-  );
-}
-
-const percent = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 0 });
-
-function Share({ cents, of }: { cents: number; of: number }) {
-  return <Count>{of === 0 ? "—" : percent.format(cents / of)}</Count>;
-}
-
-/** One row of a Year table: a name, its amount, and its share of the total. */
-function ShareRow({ name, cents, of, total = false }: { name: ReactNode; cents: number; of: number; total?: boolean }) {
-  const cells = (
-    <>
-      <TableCell className={pinned}>{name}</TableCell>
-      <Amount cents={cents} />
-      <Share cents={cents} of={of} />
-    </>
-  );
-  return total ? <SubtotalRow total>{cells}</SubtotalRow> : <TableRow>{cells}</TableRow>;
-}
-
-/** A Year table: its rows, each with its share, and their total. */
-function ShareTable({
-  label,
-  rows,
-  total,
-}: {
-  label: string;
-  rows: { name: ReactNode; key: string; cents: number }[];
-  total: string;
-}) {
-  const of = rows.reduce((t, r) => t + r.cents, 0);
-  return (
-    <Table aria-label={label}>
-      <TableHeader>
-        <TableRow>
-          <TableHead className={pinned}>{label}</TableHead>
-          <TableHead className="text-right">Amount</TableHead>
-          <TableHead className="text-right">Share</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map((r) => (
-          <ShareRow key={r.key} name={r.name} cents={r.cents} of={of} />
-        ))}
-      </TableBody>
-      <TableFooter className="bg-transparent">
-        <ShareRow name={total} cents={of} of={of} total />
-      </TableFooter>
-    </Table>
-  );
-}
-
-/** One account's amounts in Line items. */
-function ItemRow({ item }: { item: LineItem }) {
-  const cell = (cents: number) => (cents === 0 ? <TableCell /> : <Amount cents={cents} />);
-  return (
-    <TableRow>
-      <TableCell className={cn(pinned, "pl-6 whitespace-normal")}>
-        {item.number && <span className="text-muted-foreground tabular-nums">{item.number}</span>} {item.name}
-      </TableCell>
-      {cell(item.direct_cents)}
-      {cell(item.indirect_cents)}
-      {cell(item.organization_cents)}
-      <Amount cents={lineItemTotal(item)} />
-    </TableRow>
-  );
-}
-
-function ItemTotal({ name, items }: { name: string; items: LineItem[] }) {
-  const add = (field: "direct_cents" | "indirect_cents" | "organization_cents") =>
-    items.reduce((t, i) => t + i[field], 0);
-  const total = {
-    direct_cents: add("direct_cents"),
-    indirect_cents: add("indirect_cents"),
-    organization_cents: add("organization_cents"),
-  };
-  return (
-    <SubtotalRow>
-      <TableCell className={pinned}>{name}</TableCell>
-      <Amount cents={total.direct_cents} />
-      <Amount cents={total.indirect_cents} />
-      <Amount cents={total.organization_cents} />
-      <Amount cents={lineItemTotal(total)} />
-    </SubtotalRow>
-  );
-}
-
-/** Every account's revenue or expenses: a program's own, its share of indirect costs, and the organization's. */
-function LineItems({ items }: { items: { revenue: LineItem[]; expenses: LineItem[] } }) {
-  const group = (title: string, own: LineItem[], total: string) => (
-    <>
-      <TableRow highlight={false}>
-        <TableCell className={cn(pinned, "pt-4 font-medium")}>{title}</TableCell>
-        <TableCell colSpan={4} />
-      </TableRow>
-      {own.map((item) => (
-        <ItemRow key={`${item.number} ${item.name}`} item={item} />
-      ))}
-      <ItemTotal name={total} items={own} />
-    </>
-  );
-  return (
-    <div className="mt-4 grid gap-2">
-      <h3 className="font-medium">Line items</h3>
-      <Table aria-label="Line items">
-        <TableHeader>
-          <TableRow>
-            <TableHead className={pinned}>Account</TableHead>
-            <TableHead className="text-right">Direct</TableHead>
-            <TableHead className="text-right">Indirect</TableHead>
-            <TableHead className="text-right">Not charged to a program</TableHead>
-            <TableHead className="text-right">Total</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {group("Revenue", items.revenue, "Total revenue")}
-          {group("Expenses", items.expenses, "Total expenses")}
+              </span>
+            }
+            cents={-activity.capital_purchases_cents}
+            colored
+          />
         </TableBody>
+        <TableFooter className="bg-transparent">
+          <Result name="Net change in cash" cents={change - activity.capital_purchases_cents} total />
+        </TableFooter>
       </Table>
-    </div>
-  );
-}
-
-/**
- * Where the money comes from and goes: revenue by source and expenses by function, as Form 990 groups them, then each
- * account, split into the programs' own, their indirect costs, and what's not charged to a program.
- */
-function RevenueAndExpenses({
-  setId,
-  year,
-  items,
-}: {
-  setId: string;
-  year: YearTotals;
-  items: { revenue: LineItem[]; expenses: LineItem[] };
-}) {
-  return (
-    <ReportSection id="revenue-and-expenses" title="Revenue and expenses">
-      <div className="grid items-start gap-8 lg:grid-cols-2">
-        <ShareTable
-          label="Revenue by source"
-          total="Total revenue"
-          rows={[
-            { key: "program", name: "Program service revenue", cents: year.program_service_cents },
-            {
-              key: "contributions",
-              name: (
-                <OperationsLink setId={setId} hash="fundraising">
-                  Contributions and grants
-                </OperationsLink>
-              ),
-              cents: year.contributions_cents,
-            },
-            { key: "other", name: "Other revenue", cents: year.other_cents },
-            // Revenue on an account with no Form 990 line, until someone gives it one.
-            ...(year.unclassified_cents !== 0
-              ? [{ key: "unclassified", name: "Not classified", cents: year.unclassified_cents }]
-              : []),
-          ]}
-        />
-        <ShareTable
-          label="Expenses by function"
-          total="Total expenses"
-          rows={[
-            { key: "program", name: "Program services", cents: year.program_cents },
-            { key: "management", name: "Management and general", cents: year.management_cents },
-            { key: "fundraising", name: "Fundraising", cents: year.fundraising_cents },
-          ]}
-        />
-      </div>
-      <LineItems items={items} />
+      <p className="px-2 text-sm text-muted-foreground">No gifts with donor restrictions are planned.</p>
     </ReportSection>
   );
 }
@@ -681,10 +556,8 @@ export interface OverviewReportProps {
   offerings: Record<string, ReportOffering[]>;
   /** Every warning: those about no program area are listed here, and each area's counted beside it. */
   warnings: PlanWarning[];
-  /** The year's revenue by source and expenses by function, from every line. */
-  year: YearTotals;
-  /** Every account's revenue and expenses. */
-  items: { revenue: LineItem[]; expenses: LineItem[] };
+  /** The year by account, for the Statement of activity. */
+  activity: Activity;
   /** Each program area's and program's P&L row, whose explanations their revenue opens to. */
   explained?: Map<string, Explained>;
   /** The salaried positions' keys: a warning about one links to Salaried staff on Assumptions. */
@@ -692,9 +565,9 @@ export interface OverviewReportProps {
 }
 
 /**
- * A Financial Plan's year, for the board: its notes and warnings, then whether it ends with more cash or less, where
- * the money comes from and goes, each program from revenue to net, and their enrollment and fees beside what each
- * participant costs. Enrollment and fees list program areas A to Z.
+ * A Financial Plan's year, for the board: its notes and warnings, then its Statement of activity, by account down to
+ * the net change in cash, each program from revenue to net, and their enrollment and fees beside what each participant
+ * costs. Enrollment and fees list program areas A to Z.
  */
 export function OverviewReport({
   setId,
@@ -705,8 +578,7 @@ export function OverviewReport({
   operations,
   offerings,
   warnings,
-  year,
-  items,
+  activity,
   explained = new Map(),
   positions = [],
 }: OverviewReportProps) {
@@ -729,7 +601,7 @@ export function OverviewReport({
     <>
       <Notes note={note} notes={notes} />
       <WarningsSection
-        // Capital's show on their rows in Capital purchases, and are marked on Cash's.
+        // Capital's show on their rows in Capital purchases, and are marked on the statement's.
         warnings={warnings.filter((w) => w.area === "non-program" && !isCapital(w))}
         linkOf={(w) =>
           w.subject && positions.includes(w.subject) ? (
@@ -745,15 +617,7 @@ export function OverviewReport({
         }
       />
 
-      <Cash
-        setId={setId}
-        areas={areaRows}
-        operations={operations}
-        year={year}
-        capital={distinct(warnings.filter(isCapital))}
-      />
-
-      <RevenueAndExpenses setId={setId} year={year} items={items} />
+      <StatementOfActivity setId={setId} activity={activity} capital={distinct(warnings.filter(isCapital))} />
 
       <ReportSection id="programs" title="Programs">
         <Programs

@@ -14,8 +14,8 @@ import {
   notesOf,
   yearOf,
   sortRows,
-  lineItems,
-  lineItemTotal,
+  activityOf,
+  netOperatingIncomeOf,
   operationsSplit,
   programRows,
   type OverviewRow,
@@ -283,37 +283,77 @@ describe("programRows", () => {
   });
 });
 
-describe("lineItems", () => {
-  const line = (fields: Partial<Parameters<typeof lineItems>[0][number]>) => ({
+describe("activityOf", () => {
+  const line = (fields: Partial<Parameters<typeof activityOf>[0][number]>) => ({
     key: "line",
     name: "Line",
     account_number: "7220",
     account_name: "Hourly wages",
+    account_parent: { number: "7200", name: "Payroll" },
     amount_cents: 100,
     revenue: false,
     capital: false,
     function: "program" as const,
-    cost_center_type: "offering" as const,
     ...fields,
   });
 
-  it("splits each account into a program's own, its indirect costs, and the organization's, leaving out capital", () => {
-    const items = lineItems([
-      line({}),
-      line({ key: "pool:mg:wages", amount_cents: 30 }),
-      line({ cost_center_type: "org", amount_cents: 7 }),
-      line({ account_number: "4100", account_name: "Fees", revenue: true, amount_cents: 1_000 }),
-      line({ account_number: "6220", account_name: "Cost of goods", cogs: true, amount_cents: 40 }),
-      line({ account_number: "1500", account_name: "Equipment", capital: true, amount_cents: 9_000 }),
+  const activity = activityOf([
+    line({}),
+    line({ key: "pool:mg:wages", amount_cents: 30 }),
+    line({
+      account_number: "4140",
+      account_name: "Summer Camps",
+      account_parent: null,
+      revenue: true,
+      function: null,
+      amount_cents: 1_000,
+    }),
+    line({ account_number: "6132", account_name: "RIB maintenance", account_parent: null, amount_cents: 50 }),
+    line({
+      account_number: "6220",
+      account_name: "Cost of goods",
+      account_parent: null,
+      cogs: true,
+      function: null,
+      amount_cents: 40,
+    }),
+    line({
+      account_number: "5350",
+      account_name: "Donations",
+      account_parent: null,
+      revenue: true,
+      function: null,
+      source: "contributions_and_grants",
+      amount_cents: 500,
+    }),
+    line({
+      account_number: "7510",
+      account_name: "Fundraising expenses",
+      account_parent: null,
+      function: "fundraising",
+      amount_cents: 70,
+    }),
+    line({
+      account_number: "1500",
+      account_name: "Equipment",
+      account_parent: null,
+      capital: true,
+      function: null,
+      amount_cents: 9_000,
+    }),
+  ]);
+
+  it("puts the 6000s and cost of goods sold in variable costs, and every other cost in general and administrative", () => {
+    expect(activity.variable.cents).toBe(90);
+    expect(activity.administrative.groups).toEqual([
+      { parent: { number: "7200", name: "Payroll" }, accounts: [{ number: "7220", name: "Hourly wages", cents: 130 }] },
     ]);
-    expect(items.expenses).toEqual([
-      { number: "7220", name: "Hourly wages", direct_cents: 100, indirect_cents: 30, organization_cents: 7 },
-    ]);
-    // Cost of goods sold is taken from revenue, as Revenue by source has it.
-    expect(items.revenue.map((i) => [i.number, lineItemTotal(i)])).toEqual([
-      ["4100", 1_000],
-      ["6220", -40],
-    ]);
+  });
+
+  it("nets fundraising from contributions as outside support, so net operating income leaves both out", () => {
+    expect(activity.outside.cents).toBe(430);
+    expect(netOperatingIncomeOf(activity)).toBe(1_000 - 90 - 130);
+    expect(activity.capital_purchases_cents).toBe(9_000);
   });
 });
 
