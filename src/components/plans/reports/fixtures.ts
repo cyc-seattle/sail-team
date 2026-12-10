@@ -1334,12 +1334,19 @@ export const mtdc: Record<string, MtdcRow[]> = (() => {
       }));
     });
   const total = programs.reduce((t, p) => t + p.mtdc_cents, 0);
+  const indirect = overviewRows.filter((r) => r.report !== "non-program").reduce((t, r) => t + r.indirect_cents, 0);
+  let left = indirect;
+  const rows = programs.map((p, i) => {
+    const cents = i === programs.length - 1 ? left : Math.round((indirect * p.mtdc_cents) / total);
+    left -= cents;
+    return { ...p, share: p.mtdc_cents / total, indirect_cents: cents };
+  });
   return Object.fromEntries(
-    [...new Set(programs.map((p) => p.report))].map((report) => [
+    [...new Set(rows.map((p) => p.report))].map((report) => [
       report,
-      programs
+      rows
         .filter((p) => p.report === report)
-        .map((p) => ({ name: p.name, mtdc_cents: p.mtdc_cents, share: p.mtdc_cents / total })),
+        .map((p) => ({ name: p.name, mtdc_cents: p.mtdc_cents, share: p.share, indirect_cents: p.indirect_cents })),
     ]),
   );
 })();

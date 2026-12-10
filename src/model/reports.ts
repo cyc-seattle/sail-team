@@ -341,22 +341,33 @@ function groupsOf(offerings: ReportOffering[]): { name: string; offerings: Repor
   return programsOf(sorted).map((name) => ({ name, offerings: sorted.filter((o) => o.program === name) }));
 }
 
-/** A program's MTDC and its share of every program's, which its indirect costs are allocated by. */
+/** A program's MTDC, its share of every program's, and the indirect costs allocated to it by that share. */
 export interface MtdcRow {
   name: string;
   mtdc_cents: number;
   /** Its MTDC ÷ every program's. Null when no program has any. */
   share: number | null;
+  indirect_cents: number;
 }
 
 /**
- * Each program's MTDC, from its offerings' results, A to Z. The share is of `programMtdc`, every program offering's,
- * as platform stored it.
+ * Each program's MTDC and the indirect costs its offerings take, from their results, A to Z. The share is of
+ * `programMtdc`, every program offering's, as platform stored it.
  */
-export function mtdcRows(offerings: ReportOffering[], programMtdc: number): MtdcRow[] {
+export function mtdcRows(
+  offerings: ReportOffering[],
+  lines: Pick<PlanLine, "key" | "cost_center_id" | "amount_cents" | "revenue">[],
+  programMtdc: number,
+): MtdcRow[] {
   return groupsOf(offerings).map(({ name, offerings: own }) => {
+    const keys = new Set(own.map((o) => o.key));
     const mtdc = own.reduce((total, o) => total + (o.mtdc_cents ?? 0), 0);
-    return { name, mtdc_cents: mtdc, share: programMtdc === 0 ? null : mtdc / programMtdc };
+    return {
+      name,
+      mtdc_cents: mtdc,
+      share: programMtdc === 0 ? null : mtdc / programMtdc,
+      indirect_cents: sum(lines.filter((l) => !l.revenue && isShare(l) && keys.has(l.cost_center_id ?? ""))),
+    };
   });
 }
 

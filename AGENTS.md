@@ -110,7 +110,7 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   (`src/components/plans/report-table.tsx`). Fees and costs sets
   each program's fee beside what a participant costs, indirect costs included, and the same an hour on the water.
   Operations' Indirect costs by MTDC shows the year's indirect costs, the programs' MTDC and the indirect cost rate, all
-  as platform stored them in `plan_results` (cyc-seattle/platform#498), then each program's MTDC and its share
+  as platform stored them in `plan_results` (cyc-seattle/platform#498), then each program's MTDC, its share, and the indirect costs allocated to it
   (`mtdcRows`). The app never calculates the rate. `/plans` lists every Financial Plan under its year,
   newest first, with the day each is active from: a plan is active from its `effective_from`, and the one in force on a day is its year's
   with the latest date on or before it (`inForce` in `src/model/financial-plans.ts`, cyc-seattle/platform#251). Its

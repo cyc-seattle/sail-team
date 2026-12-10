@@ -227,7 +227,7 @@ function Report({ plan, inputs, report }: { plan: FinancialPlan; inputs: PlanInp
             ? areaPlans.map((p) => ({
                 key: reportKey(p),
                 name: reportName(p),
-                programs: mtdcRows(offerings[reportKey(p)] ?? [], results.indirect!.program_mtdc_cents),
+                programs: mtdcRows(offerings[reportKey(p)] ?? [], results.lines, results.indirect!.program_mtdc_cents),
               }))
             : []
         }

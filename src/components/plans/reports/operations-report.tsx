@@ -40,7 +40,7 @@ export interface AreaMtdc {
 
 /**
  * The year's indirect costs, the programs' MTDC they're allocated by, and the indirect cost rate, as platform stored
- * them, then each program's MTDC and its share, by program area. What each program takes is on the Overview.
+ * them, then each program's MTDC, its share, and the indirect costs allocated to it by that share, by program area.
  */
 function IndirectByMtdc({ totals, areas }: { totals: IndirectTotals; areas: AreaMtdc[] }) {
   const every = areas.flatMap((a) => a.programs);
@@ -64,6 +64,7 @@ function IndirectByMtdc({ totals, areas }: { totals: IndirectTotals; areas: Area
             <TableHead className={pinned}>Program</TableHead>
             <TableHead className="text-right">MTDC</TableHead>
             <TableHead className="text-right">Share of MTDC</TableHead>
+            <TableHead className="text-right">Indirect costs</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -71,13 +72,14 @@ function IndirectByMtdc({ totals, areas }: { totals: IndirectTotals; areas: Area
             <Fragment key={a.key}>
               <TableRow highlight={false}>
                 <TableCell className={`${pinned} pt-4 font-medium`}>{a.name}</TableCell>
-                <TableCell colSpan={2} />
+                <TableCell colSpan={3} />
               </TableRow>
               {a.programs.map((p) => (
                 <TableRow key={p.name}>
                   <TableCell className={`${pinned} pl-6`}>{p.name}</TableCell>
                   <Amount cents={p.mtdc_cents} />
                   <TableCell className="text-right tabular-nums">{exactShare(p.share)}</TableCell>
+                  <Amount cents={p.indirect_cents} />
                 </TableRow>
               ))}
             </Fragment>
@@ -88,6 +90,7 @@ function IndirectByMtdc({ totals, areas }: { totals: IndirectTotals; areas: Area
             <TableCell className={pinned}>All programs</TableCell>
             <Amount cents={add(every, (p) => p.mtdc_cents)} />
             <TableCell className="text-right tabular-nums">{exactShare(add(every, (p) => p.share ?? 0))}</TableCell>
+            <Amount cents={add(every, (p) => p.indirect_cents)} />
           </SubtotalRow>
         </TableFooter>
       </Table>

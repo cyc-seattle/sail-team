@@ -55,11 +55,11 @@ function ShareTable({
 
 /**
  * The year as Form 990 groups it: revenue by source (Part VIII), by the top line of each revenue account's Form 990 line,
- * with cost of goods sold netted from other revenue, and expenses by function (Part IX).
+ * with cost of goods sold netted from other revenue, beside expenses by function (Part IX).
  */
 export function Form990Report({ year }: { year: YearTotals }) {
   return (
-    <>
+    <div className="grid items-start gap-8 lg:grid-cols-2">
       <ReportSection id="revenue-by-source" title="Revenue by source">
         <ShareTable
           label="Revenue by source"
@@ -86,6 +86,6 @@ export function Form990Report({ year }: { year: YearTotals }) {
           ]}
         />
       </ReportSection>
-    </>
+    </div>
   );
 }

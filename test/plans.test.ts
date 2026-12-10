@@ -336,13 +336,14 @@ describe("a Financial Plan's reports", () => {
     expect(indirect.indirect_cost_rate).toBeCloseTo(indirect.indirect_cents / indirect.program_mtdc_cents, 4);
   });
 
-  it("gives each program its MTDC and its share of every program's", async () => {
+  it("gives each program its MTDC, its share of every program's, and the indirect costs it takes", async () => {
     const { results } = await plan(ids.budget);
     const { offerings } = await inputs(ids.budget);
     const every = Object.values(offerings).flatMap((own) => withResults(own, results!.pnl));
-    const rows = mtdcRows(every, results!.indirect!.program_mtdc_cents);
+    const rows = mtdcRows(every, results!.lines, results!.indirect!.program_mtdc_cents);
     expect(rows.reduce((t, r) => t + r.mtdc_cents, 0)).toBe(results!.indirect!.program_mtdc_cents);
     expect(rows.reduce((t, r) => t + (r.share ?? 0), 0)).toBeCloseTo(1, 6);
+    expect(rows.reduce((t, r) => t + r.indirect_cents, 0)).toBe(results!.indirect!.indirect_cents);
   });
 
   it("gives the programs every indirect cost platform allocated", async () => {

@@ -34,14 +34,14 @@ export const Default: Story = {
 
 /**
  * After the indirect costs, the year's indirect costs, the programs' MTDC and the indirect cost rate, as platform stored
- * them, then each program's MTDC and its share. What each program takes is on the Overview.
+ * them, then each program's MTDC, its share, and the indirect costs allocated to it.
  */
 export const IndirectCostsByMtdc: Story = {
   play: async ({ canvas }) => {
     const section = canvas.getByRole("region", { name: "Indirect costs by MTDC" });
     await expect(section).toHaveTextContent(/Indirect cost rate\d+\.\d%/);
     const table = within(section).getByRole("table", { name: "Indirect costs by MTDC" });
-    await expect(within(table).queryByRole("columnheader", { name: "Indirect costs" })).toBeNull();
+    await expect(within(table).getByRole("columnheader", { name: "Indirect costs" })).toBeVisible();
     await expect(table.querySelector("tfoot")).toHaveTextContent("100.0%");
     await expect(within(table).getByRole("row", { name: /^Opti Green/ })).toBeVisible();
     const headings = canvas.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);

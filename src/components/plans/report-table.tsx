@@ -44,8 +44,11 @@ export function SubtotalRow({
   );
 }
 
-/** How strong the biggest figure's tint is, as a share of the money color: light enough to keep the number readable. */
-const STRONGEST = 24;
+/**
+ * How strong a tint is, as a share of the money color: from a floor that the smallest figure still shows, to a ceiling
+ * that keeps the number readable. Red's runs stronger, since the same share of it reads paler than green's.
+ */
+const TINT = { positive: { least: 8, most: 26 }, negative: { least: 12, most: 38 } };
 
 /**
  * A cell tinted green above zero and red below, stronger the bigger its figure is against `most`, the biggest in its
@@ -62,7 +65,9 @@ export function TintedCell({
   className?: string;
   children: ReactNode;
 }) {
-  const strength = most === 0 ? 0 : Math.round((Math.abs(cents) / most) * STRONGEST);
+  const range = cents < 0 ? TINT.negative : TINT.positive;
+  const strength =
+    most === 0 || cents === 0 ? 0 : Math.round(range.least + (Math.abs(cents) / most) * (range.most - range.least));
   const color = cents < 0 ? "--money-negative" : "--money-positive";
   return (
     <TableCell
