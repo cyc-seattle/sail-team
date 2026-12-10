@@ -866,21 +866,21 @@ describe("withBonusesExplained", () => {
     { key: "year", term_id: null, term: null },
   ];
   const bonuses = [
-    { owner: "pd", term_id: "t-spring", bonus_cents: 1_069_624, bonus_rate: 0.9, net_cents: 1_188_471 },
+    { owner: "pd", term_id: "t-spring", bonus_cents: 900_000, bonus_rate: 0.9, net_cents: 1_000_000 },
     { owner: "pd", term_id: null, bonus_cents: 9_000, bonus_rate: 0.9, net_cents: 10_000 },
   ];
 
   it("adds one step to a bonus share: its term's bonus, at its rate, of the term's bonus base", () => {
     const [share, wages] = withBonusesExplained(
       [
-        line("bonus:pd", 103_358, "$1,033.58 = $10,696.24 bonus × $5,578.20 revenue ÷ $57,727.14 revenue"),
+        line("bonus:pd", 225_000, "$2,250.00 = $9,000.00 bonus × $1,000.00 revenue ÷ $4,000.00 revenue"),
         line("coach_wages:spring", 100, "x"),
       ],
       offerings,
       bonuses,
     );
     expect(share!.explanation).toBe(
-      "$1,033.58 = $10,696.24 bonus × $5,578.20 revenue ÷ $57,727.14 revenue\n$10,696.24 Spring bonus = 90% × $11,884.71 bonus base",
+      "$2,250.00 = $9,000.00 bonus × $1,000.00 revenue ÷ $4,000.00 revenue\n$9,000.00 Spring bonus = 90% × $10,000.00 bonus base",
     );
     expect(wages!.explanation).toBe("x");
   });
