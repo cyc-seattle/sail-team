@@ -74,7 +74,7 @@ Feature: Seeing the Financial Plans
       Then its Statement of activity shows $10,000 of operating revenue and net operating income of $5,000
       And Programs has a row for Youth Racing, its camp, Adult Sailing, and all programs
       And the camp's row shows revenue of $10,000 and net of $5,000
-      And the camp's fee is $1,000 a participant, and each participant costs $500
+      And per participant, the camp takes in $1,000 and nets $500
       And its revenue by source shows $10,000 of program service revenue, all of it Youth Racing's
       And I can switch to Calendar, Assumptions, Youth Racing, Adult Sailing, Non-program, and Fundraising and capital
 

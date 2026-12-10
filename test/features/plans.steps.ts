@@ -198,10 +198,12 @@ Then("the camp's row shows revenue of $10,000 and net of $5,000", async ({ page,
   await expect(amountIn(programs(page), camp(club), 8)).toHaveText("$5,000");
 });
 
-Then("the camp's fee is $1,000 a participant, and each participant costs $500", async ({ page, club }) => {
-  const fees = page.getByRole("table", { name: "Fees and costs" });
-  await expect(amountIn(fees, camp(club), 1)).toHaveText("$1,000");
-  await expect(amountIn(fees, camp(club), 2)).toHaveText("$500");
+Then("per participant, the camp takes in $1,000 and nets $500", async ({ page, club }) => {
+  await page.getByRole("combobox", { name: "Show amounts" }).click();
+  await page.getByRole("option", { name: "Per participant" }).click();
+  // After its target and capacity.
+  await expect(amountIn(programs(page), camp(club), 3)).toHaveText("$1,000");
+  await expect(amountIn(programs(page), camp(club), 7)).toHaveText("$500");
 });
 
 Then(
