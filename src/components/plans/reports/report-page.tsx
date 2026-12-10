@@ -1,4 +1,5 @@
 import { Children, type ReactNode } from "react";
+import { cn } from "@/lib/utils";
 import type { InForce } from "@/model/financial-plans";
 import { PageHeader } from "../page-header";
 import { PlanStatus, type VersionState } from "../version-badge";
@@ -25,6 +26,8 @@ export interface ReportPageProps {
   release?: string | null;
   /** Every warning the engine left on it, counted beside its name. */
   warnings?: PlanWarning[];
+  /** Fills the window, for a report wider than any page, such as the Calendar's year of weeks. */
+  wide?: boolean;
   children: ReactNode;
 }
 
@@ -39,10 +42,11 @@ export function ReportPage({
   actions,
   release = null,
   warnings = [],
+  wide = false,
   children,
 }: ReportPageProps) {
   return (
-    <main className="mx-auto grid max-w-6xl gap-6 p-card">
+    <main className={cn("mx-auto grid gap-6 p-card", !wide && "max-w-6xl")}>
       <PageHeader
         title={name}
         badge={
