@@ -10,7 +10,7 @@ const kinds: Record<string, string> = {
   bonus_program_twice: "Program named twice in a bonus",
   bonus_without_offerings: "Bonus with no offerings",
   bonus_without_revenue: "Bonus with no revenue",
-  booking_cost_center: "Booking with no product or program area",
+  booking_cost_center: "Salaried hours not charged to one program, area or pool",
   breakeven_above_target: "Breaks even above target",
   // Saved before platform stopped warning about it.
   capacity_below_max: "Allocated capacity below capacity",
@@ -20,6 +20,7 @@ const kinds: Record<string, string> = {
   closed_date: "On a closed day",
   closed_date_in_area_plan: "Closed day in a program area's plan",
   cost_off_programs: "Cost moved off programs",
+  expense_on_organization: "Cost not charged to a program",
   many_rates: "More than one set of rates",
   never_breaks_even: "Never breaks even",
   no_charter_rate: "No charter rate",
@@ -31,6 +32,7 @@ const kinds: Record<string, string> = {
   no_indirect_cost_rate: "No indirect cost rate",
   no_max_capacity: "No capacity",
   no_mtdc: "Nothing in MTDC",
+  // Saved before platform split a salary over its allocated hours (cyc-seattle/platform#505).
   no_paid_hours_for_tax: "No hours a year for a tax",
   no_program_mtdc: "No program with MTDC",
   no_program_settings: "No staff level or sailors per coach",
@@ -50,6 +52,7 @@ const kinds: Record<string, string> = {
   payroll_tax_basis: "Payroll tax with no basis",
   pool_without_offerings: "Indirect cost pool with no offerings",
   position_double_booked: "Position double-booked",
+  // Saved before platform split a salary over its allocated hours (cyc-seattle/platform#505).
   position_over_hours_a_year: "Booked past its hours a year",
   // Saved before platform split a salary by booked hours (cyc-seattle/platform#500).
   position_overbooked: "Charged more than its salary",
@@ -57,6 +60,7 @@ const kinds: Record<string, string> = {
   program_area_without_offerings: "Program area with no offerings",
   program_without_area: "Program with no program area",
   revenue_account_differs: "Revenue account ignored",
+  salary_not_allocated: "Salary with no hours charged",
   short_of_boats: "Too few boats",
   short_of_powerboats: "Too few powerboats",
   short_of_staff: "Too few staff",

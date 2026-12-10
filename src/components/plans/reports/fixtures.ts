@@ -105,8 +105,8 @@ export const summerStatement = {
   indirect: [
     account(null, "Management and general", 3_900_000, [
       line(
-        "Executive Director: rest of salary",
-        "Management and general: Executive Director: salary not charged to coaching or bookings",
+        "Executive Director: Management and general",
+        "Management and general: Executive Director: $90,000 salary × 1,248 hours ÷ 2,080 hours allocated",
         2_700_000,
       ),
       line("Insurance", "Management and general: Insurance", 900_000),
@@ -780,19 +780,13 @@ export const reportAssumptions: OperationsAssumptions = {
       key: "ed",
       name: "Executive Director",
       annual_salary_cents: 9_000_000,
-      paid_hours_per_year: 2_080,
-      ga_share: 0.6,
       hourly_coaching_rate_cents: null,
-      remainder_pool: "Management and general",
     },
     {
       key: "pd",
       name: "Program Director",
       annual_salary_cents: 6_500_000,
-      paid_hours_per_year: 2_080,
-      ga_share: 0.1,
       hourly_coaching_rate_cents: 3_500,
-      remainder_pool: "Program admin",
     },
   ],
   charges: [
@@ -902,6 +896,7 @@ export const reportAssumptions: OperationsAssumptions = {
     },
   ],
   salariedHours: [
+    { key: "ed-mg", position: "Executive Director", booked_to: "Management and general", hours: 1_248 },
     { key: "pd-summer", position: "Program Director", booked_to: "Summer", hours: 400 },
     { key: "pd-jpod", position: "Program Director", booked_to: "J-Pod", hours: 120.5 },
   ],
@@ -1391,13 +1386,16 @@ const rowWarning = (
 
 /** Warnings about one row each, which show on that row: on Assumptions, Operations, and a program area's tables. */
 export const rowWarnings: PlanWarning[] = [
-  rowWarning(
-    "r1",
-    "position_over_hours_a_year",
-    "pd",
-    "non-program",
-    "Program Director is booked for 2,200 hours, more than their 2,080 hours a year. 2,000 on programs, 200 on management and general.",
-  ),
+  {
+    ...rowWarning(
+      "r1",
+      "salary_not_allocated",
+      "pd",
+      "non-program",
+      "Program Director's salary isn't allocated to anything. Book their hours to a program area or to Management and general.",
+    ),
+    severity: "error",
+  },
   rowWarning(
     "r2",
     "bonus_without_revenue",

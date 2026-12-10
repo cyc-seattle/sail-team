@@ -677,9 +677,11 @@ type Line = Pick<
     >
   >;
 
-/** Contributions and grants, and what it costs to raise them. */
+/** Contributions and grants, and what it costs to raise them, every cost charged to Fundraising among them. */
 const isFundraising = (line: Line) =>
-  line.revenue ? line.source === "contributions_and_grants" : line.function === "fundraising";
+  line.revenue
+    ? line.source === "contributions_and_grants"
+    : line.function === "fundraising" || line.cost_center_type === "fundraising";
 
 /** The lines of what the club sells and runs: neither contributions and grants, nor fundraising, nor capital. */
 export const operating = <T extends Line>(lines: T[]) => lines.filter((l) => !l.capital && !isFundraising(l));

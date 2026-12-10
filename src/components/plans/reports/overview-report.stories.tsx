@@ -104,6 +104,21 @@ export const Programs: Story = {
   },
 };
 
+/** With every cost charged where it belongs, nothing is left off the programs, so that row isn't shown. */
+export const NothingOffPrograms: Story = {
+  args: {
+    operations: {
+      ...operationsSplit,
+      organization: { revenue_cents: 0, direct_cents: 0, indirect_cents: 0 },
+    },
+  },
+  play: async ({ canvas }) => {
+    const table = canvas.getByRole("table", { name: "Programs" });
+    const foot = [...table.querySelectorAll("tfoot tr")].map((r) => r.querySelector("td")?.textContent);
+    await expect(foot).toEqual(["All programs", "Other revenue", "Net operating income"]);
+  },
+};
+
 /**
  * Sorting by Net ranks every program, highest first, each with its area's name, with only their total under them;
  * pressing it again turns it around.
