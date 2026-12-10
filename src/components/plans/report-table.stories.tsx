@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ColumnGroups, SubtotalRow } from "./report-table";
+import { ColumnGroups, SubtotalRow, TintedCell, WithShare } from "./report-table";
 
 function Example() {
   const row = (name: string, a: string, b: string, c: string, d: string) => [name, a, b, c, d];
@@ -70,5 +70,46 @@ export const GroupsAndSubtotals: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByRole("columnheader", { name: "Per participant" })).toHaveAttribute("colspan", "2");
     await expect(canvas.getByRole("row", { name: /^All programs/ })).toBeVisible();
+  },
+};
+
+/** Revenue with its share of the column's total beside it, and net tinted green or red, stronger the bigger it is. */
+export const SharesAndTints: Story = {
+  render: () => {
+    const rows = [
+      { name: "Youth Beginner", revenue: 94_969, net: 18_537 },
+      { name: "Teen Sailing", revenue: 57_455, net: -4_233 },
+      { name: "J Pod", revenue: 21_115, net: -7_378 },
+    ];
+    const total = rows.reduce((t, r) => t + r.revenue, 0);
+    const most = Math.max(...rows.map((r) => Math.abs(r.net)));
+    const dollars = (n: number) => `${n < 0 ? "−" : ""}$${Math.abs(n).toLocaleString("en-US")}`;
+    return (
+      <Table aria-label="Programs">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Program</TableHead>
+            <TableHead className="text-right">Revenue</TableHead>
+            <TableHead className="text-right">Net</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((r) => (
+            <TableRow key={r.name}>
+              <TableCell>{r.name}</TableCell>
+              <TableCell className="text-right tabular-nums">
+                <WithShare share={r.revenue / total}>{dollars(r.revenue)}</WithShare>
+              </TableCell>
+              <TintedCell cents={r.net} most={most} className="tabular-nums">
+                {dollars(r.net)}
+              </TintedCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    );
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("row", { name: /^Youth Beginner/ })).toHaveTextContent("55%");
   },
 };

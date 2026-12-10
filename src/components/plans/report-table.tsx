@@ -1,5 +1,5 @@
-import type { ComponentProps } from "react";
-import { TableHead, TableRow } from "@/components/ui/table";
+import type { ComponentProps, ReactNode } from "react";
+import { TableCell, TableHead, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 
 /**
@@ -41,5 +41,49 @@ export function SubtotalRow({
       )}
       {...props}
     />
+  );
+}
+
+const sharePercent = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 0 });
+
+/** A figure with its share of its column's total beside it, muted, in a column of its own width so the shares line up. */
+export function WithShare({ share, children }: { share: number | null; children: ReactNode }) {
+  return (
+    <span className="inline-flex items-baseline justify-end gap-2">
+      {children}
+      <span className="w-9 text-right text-xs text-muted-foreground tabular-nums">
+        {share === null ? "" : sharePercent.format(share)}
+      </span>
+    </span>
+  );
+}
+
+/** How strong the biggest figure's tint is, as a share of the money color: light enough to keep the number readable. */
+const STRONGEST = 24;
+
+/**
+ * A cell tinted green above zero and red below, stronger the bigger its figure is against `most`, the biggest in its
+ * column either way, so a column of nets reads at a glance whether or not it's sorted.
+ */
+export function TintedCell({
+  cents,
+  most,
+  className,
+  children,
+}: {
+  cents: number;
+  most: number;
+  className?: string;
+  children: ReactNode;
+}) {
+  const strength = most === 0 ? 0 : Math.round((Math.abs(cents) / most) * STRONGEST);
+  const color = cents < 0 ? "--money-negative" : "--money-positive";
+  return (
+    <TableCell
+      className={cn("text-right", className)}
+      style={{ background: `color-mix(in oklab, var(${color}) ${strength}%, transparent)` }}
+    >
+      {children}
+    </TableCell>
   );
 }

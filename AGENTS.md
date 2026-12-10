@@ -103,8 +103,9 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   by source, by the top line of each revenue account's Form 990 line (platform's `revenueSource`, over every
   `form_990_lines` row), with the organization's cost of goods sold account netted from other revenue, and expenses by
   function (`yearOf`), then Line items: every account, split into the programs' own, their indirect costs, and the
-  organization's (`lineItems`). Programs is each program from revenue to net under its area (`programRows`), with a
-  bar under each figure (`src/components/cell-bar.tsx`); sorted by a figure, it's one ranked list. Fees and costs sets
+  organization's (`lineItems`). Programs is each program from revenue to net under its area (`programRows`): revenue's
+  and each cost's share of every program's beside it, and gross margin and net tinted green or red by size
+  (`src/components/plans/report-table.tsx`); sorted by a figure, it's one ranked list. Fees and costs sets
   each program's fee beside what a participant costs, indirect costs included, and the same an hour on the water.
   Operations' Indirect costs by MTDC shows the year's indirect costs, the programs' MTDC and the indirect cost rate, all
   as platform stored them in `plan_results` (cyc-seattle/platform#498), then each program's MTDC and its share

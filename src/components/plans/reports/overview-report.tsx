@@ -1,8 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";
-import { CellBar } from "@/components/cell-bar";
-import { barScale, type BarScale } from "@/model/bar-scale";
 import { InlineMarkdown } from "@/components/inline-markdown";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
@@ -36,7 +34,7 @@ import { distinct } from "@/model/warnings";
 import { cn } from "@/lib/utils";
 import { Figure } from "../figure";
 import { Money } from "../money";
-import { ColumnGroups, SubtotalRow } from "../report-table";
+import { ColumnGroups, SubtotalRow, TintedCell, WithShare } from "../report-table";
 import { WarningCount } from "../warning-mark";
 import { CollapsibleSection } from "./collapsible-section";
 import { NotesList } from "./notes-list";
@@ -182,59 +180,58 @@ interface Listed extends Steps {
   explained?: Explained | undefined;
 }
 
-/** The bars' scales: one for revenue and costs, one for gross and net, so a column's bars compare across columns. */
-interface Scales {
-  money: BarScale;
-  net: BarScale;
+/**
+ * What a program's row is measured against: each column's total, for the shares of revenue and costs, and the biggest
+ * gross margin and net either way, for their tints.
+ */
+interface Sizes {
+  total: Steps;
+  gross: number;
+  net: number;
 }
 
-function Barred({ cents, scale, signed = false }: { cents: number; scale?: BarScale | undefined; signed?: boolean }) {
-  const money = <Money cents={cents} colored={signed} whole />;
-  return (
-    <TableCell className="text-right">
-      {scale ? (
-        <CellBar value={cents} scale={scale} signed={signed}>
-          {money}
-        </CellBar>
-      ) : (
-        money
-      )}
-    </TableCell>
-  );
-}
-
-/** Revenue to net. Revenue opens to how it's calculated, where platform says. Bars only for a program's own row. */
+/**
+ * Revenue to net. Revenue opens to how it's calculated, where platform says. A program's own row, given `sizes`, shows
+ * revenue's and costs' shares of every program's, and tints gross margin and net by size.
+ */
 function StepCells({
   row,
   label,
-  scales,
+  sizes,
 }: {
   row: Steps & { explained?: Explained | undefined };
   label: string;
-  scales?: Scales;
+  sizes?: Sizes;
 }) {
   // Only where the figure is the P&L row's own, so an explanation never sits beside another number.
   const how = row.explained?.revenue_cents === row.revenue_cents ? row.explained.revenue_explanation : null;
-  const figure = (
-    <Figure how={how} label={`${label} revenue`}>
-      <Money cents={row.revenue_cents} whole />
-    </Figure>
+  const share = (cents: number, of: number) => (of === 0 ? null : cents / of);
+  const shared = (cents: number, of: number, figure: ReactNode) => (
+    <TableCell className="text-right">
+      {sizes ? <WithShare share={share(cents, of)}>{figure}</WithShare> : figure}
+    </TableCell>
   );
+  const signed = (cents: number, most: number) =>
+    sizes ? (
+      <TintedCell cents={cents} most={most}>
+        <Money cents={cents} whole />
+      </TintedCell>
+    ) : (
+      <Amount cents={cents} colored />
+    );
   return (
     <>
-      <TableCell className="text-right">
-        {scales ? (
-          <CellBar value={row.revenue_cents} scale={scales.money}>
-            {figure}
-          </CellBar>
-        ) : (
-          figure
-        )}
-      </TableCell>
-      <Barred cents={row.direct_cents} scale={scales?.money} />
-      <Barred cents={grossMarginOf(row)} scale={scales?.net} signed />
-      <Barred cents={row.indirect_cents} scale={scales?.money} />
-      <Barred cents={netOf(row)} scale={scales?.net} signed />
+      {shared(
+        row.revenue_cents,
+        sizes?.total.revenue_cents ?? 0,
+        <Figure how={how} label={`${label} revenue`}>
+          <Money cents={row.revenue_cents} whole />
+        </Figure>,
+      )}
+      {shared(row.direct_cents, sizes?.total.direct_cents ?? 0, <Money cents={row.direct_cents} whole />)}
+      {signed(grossMarginOf(row), sizes?.gross ?? 0)}
+      {shared(row.indirect_cents, sizes?.total.indirect_cents ?? 0, <Money cents={row.indirect_cents} whole />)}
+      {signed(netOf(row), sizes?.net ?? 0)}
     </>
   );
 }
@@ -283,11 +280,12 @@ function Programs({
   };
   const byArea = [...areas].sort((a, b) => a.name.localeCompare(b.name)).map((a) => ({ area: a, rows: listed(a) }));
   const every = byArea.flatMap((a) => a.rows);
-  const scales: Scales = {
-    money: barScale(every.flatMap((r) => [r.revenue_cents, r.direct_cents, r.indirect_cents])),
-    net: barScale(every.flatMap((r) => [grossMarginOf(r), netOf(r)])),
-  };
   const total = totalOf(areas);
+  const sizes: Sizes = {
+    total,
+    gross: Math.max(0, ...every.map((r) => Math.abs(grossMarginOf(r)))),
+    net: Math.max(0, ...every.map((r) => Math.abs(netOf(r)))),
+  };
   const operating: Steps = {
     revenue_cents: total.revenue_cents + operations.other.revenue_cents + operations.organization.revenue_cents,
     direct_cents: total.direct_cents + operations.other.direct_cents + operations.organization.direct_cents,
@@ -307,7 +305,7 @@ function Programs({
       <StepCells
         row={r}
         label={r.name === CHARGED ? `${r.area_name}, ${CHARGED.toLowerCase()}` : r.name}
-        scales={scales}
+        sizes={sizes}
       />
     </TableRow>
   );
