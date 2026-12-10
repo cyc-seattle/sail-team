@@ -125,7 +125,8 @@ function ForSelect({
       <SelectTrigger size="sm" aria-label="Show revenue and expenses for">
         <SelectValue />
       </SelectTrigger>
-      <SelectContent alignItemWithTrigger={false} align="start">
+      {/* As wide as its longest name, which the trigger's width would cut off. */}
+      <SelectContent alignItemWithTrigger={false} align="start" className="w-max">
         <SelectItem value="all">{area}</SelectItem>
         {programs.map((p) => (
           <Fragment key={p.program}>
