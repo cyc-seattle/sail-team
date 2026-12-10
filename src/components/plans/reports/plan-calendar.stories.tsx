@@ -96,3 +96,18 @@ export const ABlockOfOne: Story = {
     await expect(canvas.getAllByText("4 sailor-owned 420s")[0]).toBeVisible();
   },
 };
+
+/**
+ * A day's light shows beside its hours, with its sunrise and sunset, so a fall practice shows it runs past dark. It
+ * opens to the day's dawns and dusks.
+ */
+export const AfterDark: Story = {
+  args: { day: "2027-11-16" },
+  play: async ({ canvas, canvasElement }) => {
+    await expect(canvas.getByText("Sunrise 7:16 AM")).toBeVisible();
+    await expect(canvas.getByText("Sunset 4:31 PM")).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Daylight" }));
+    const light = await within(canvasElement.ownerDocument.body).findByRole("dialog", { name: "Daylight" });
+    await expect(light).toHaveTextContent("Civil dusk5:05 PM");
+  },
+};

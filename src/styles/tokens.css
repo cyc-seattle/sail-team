@@ -68,6 +68,11 @@
   /* An activity with no offering, so no program to take a color from, under the same words. */
   --program-none: oklch(0.48 0.01 265);
 
+  /* A day's light on the Calendar: the sky from sunrise to sunset, night past nautical dusk, and the line at each. */
+  --daylight: oklch(0.86 0.06 236);
+  --night: oklch(0.301 0.097 279.6);
+  --sun-line: oklch(0.301 0.097 279.6 / 0.5);
+
   --radius: 0.625rem;
   --card-spacing: 1rem;
   --card-spacing-sm: 0.75rem;
@@ -93,6 +98,9 @@
   --ring: oklch(0.55 0.012 257);
   --row-hover: oklch(0.215 0.007 265);
   --changed: oklch(0.3 0.045 92);
+  --daylight: oklch(0.62 0.09 236);
+  --night: oklch(0.4 0.097 279.6);
+  --sun-line: oklch(0.97 0.003 247 / 0.4);
 
   --success: oklch(0.74 0.14 150);
   --warning: oklch(0.74 0.14 70);

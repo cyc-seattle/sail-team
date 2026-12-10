@@ -116,7 +116,9 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   leaves out the year; the one with no name covers the whole year, and the reports head it with the year. Under its
   term and program, an offering is named by its session. Elsewhere, such as on the Calendar, it's labelled by platform's
   `offeringNames`: "J-Pod · Spring", "Guppies · Week 3". The Calendar shows every program area, and it and each area's
-  report keep their day in the address (`?day=<date>`). The engine's warnings and errors show where they apply (`placeOf` in `src/model/warnings.ts`): on a calendar
+  report keep their day in the address (`?day=<date>`). A Calendar day shows the light at CSC, by Shilshole Bay Marina, which suncalc works out in the browser
+  for the day in Seattle's time (`src/model/daylight.ts`): its sunrise and sunset, and a strip beside its hours fading
+  from daylight through civil twilight to night at nautical dawn and dusk, which opens to all six times. The engine's warnings and errors show where they apply (`placeOf` in `src/model/warnings.ts`): on a calendar
   day and its activity block, a program, or an offering's Enrollment row. Each program area's report lists its own in a table,
   and the Overview those about no area, with each area's count beside it. The count beside a plan's status on every
   report links there. Each report's header is where a
