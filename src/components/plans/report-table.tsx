@@ -1,6 +1,36 @@
 import type { ComponentProps, ReactNode } from "react";
 import { TableCell, TableHead, TableRow } from "@/components/ui/table";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import type { Per } from "@/model/reports";
+
+const pers: { value: Per; name: string }[] = [
+  { value: "overall", name: "Overall" },
+  { value: "participant", name: "Per participant" },
+  { value: "hour", name: "Per hour" },
+];
+
+/** Whether a table's money shows in all, or for each participant, or for each hour on the water. */
+export function PerSelect({ per, onChange }: { per: Per; onChange: (per: Per) => void }) {
+  return (
+    <Select
+      items={pers.map((p) => ({ value: p.value, label: p.name }))}
+      value={per}
+      onValueChange={(value) => value && onChange(value as Per)}
+    >
+      <SelectTrigger size="sm" aria-label="Show amounts">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent alignItemWithTrigger={false} align="start">
+        {pers.map((p) => (
+          <SelectItem key={p.value} value={p.value}>
+            {p.name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
 
 /**
  * A header row naming groups of columns, such as Per participant over Fee and Cost. Each name sits over a rule that

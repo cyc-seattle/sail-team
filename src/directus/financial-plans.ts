@@ -11,6 +11,7 @@ import {
   type Plan,
   type PlanLine,
   type PnlRow,
+  type ResultBonus,
   type ResultWarning,
   type Results,
   type Totals,
@@ -117,7 +118,7 @@ async function readPlans(setId: string): Promise<Plan[]> {
  */
 async function readResults(setId: string, organizationId: string): Promise<Results | null> {
   const bySet = { financial_plan_id: { _eq: setId } };
-  const [totals, pnl, lines, warnings, capital, pools, form990Lines, cogsAccounts] = await Promise.all([
+  const [totals, pnl, lines, warnings, capital, pools, form990Lines, cogsAccounts, bonuses] = await Promise.all([
     readAll<
       Totals & {
         calculated_at: string | null;
@@ -218,6 +219,21 @@ async function readResults(setId: string, organizationId: string): Promise<Resul
       { _and: [{ organization_id: { _eq: organizationId } }, { cost_type: { _eq: "cogs" } }] },
       ["account_id"],
     ),
+    readAll<
+      Omit<ResultBonus, "owner" | "explanation" | "bonus_rate"> & {
+        bonus_owner_id: string;
+        bonus_explanation: string | null;
+        // A decimal, which Directus returns as a string.
+        bonus_rate: string | null;
+      }
+    >("plan_result_bonuses", bySet, [
+      "bonus_owner_id",
+      "term_id",
+      "bonus_cents",
+      "bonus_rate",
+      "net_cents",
+      "bonus_explanation",
+    ]),
   ]);
   if (!totals[0]) {
     return null;
@@ -262,6 +278,12 @@ async function readResults(setId: string, organizationId: string): Promise<Resul
     })),
     warnings: warnings.map(({ plan_id, ...w }) => ({ ...w, plan: plan_id })),
     capital: capital.map(({ item_id, ...c }) => ({ ...c, key: item_id })).sort((a, b) => a.rank - b.rank),
+    bonuses: bonuses.map(({ bonus_owner_id, bonus_explanation, bonus_rate, ...b }) => ({
+      ...b,
+      owner: bonus_owner_id,
+      bonus_rate: bonus_rate === null ? null : Number(bonus_rate),
+      explanation: bonus_explanation,
+    })),
   };
 }
 

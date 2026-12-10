@@ -251,6 +251,21 @@ export interface ResultWarning {
   date: string | null;
 }
 
+/** A bonus owner's bonus for one term, such as the Performance Director's in Spring. */
+export interface ResultBonus {
+  /** Its owner, whose share each offering's `bonus:<owner>` line is. */
+  owner: string;
+  /** The term it's paid on, or null for the offerings in no term, whose bonus is worked out on the year. */
+  term_id: string | null;
+  bonus_cents: number;
+  /** Its programs' bonus rate, or null when they differ. 0.9 is 90%. */
+  bonus_rate: number | null;
+  /** The bonus base it's figured on: its programs' net after their shared costs. */
+  net_cents: number;
+  /** How the bonus is calculated from each program's bonus base, the result first, one step a line. */
+  explanation: string | null;
+}
+
 /** A Financial Plan's P&L, as platform last calculated it: for a draft, after its latest change; for a frozen one, once. */
 /** One planned capital purchase, in the order platform ranks them, with how far the year's money goes. */
 export interface CapitalResult {
@@ -277,6 +292,8 @@ export interface Results {
   warnings: ResultWarning[];
   /** None in results calculated before capital was ranked. */
   capital: CapitalResult[];
+  /** None in results calculated before platform stored bonuses. */
+  bonuses: ResultBonus[];
 }
 
 /**

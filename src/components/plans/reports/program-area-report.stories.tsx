@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import {
   closedDays,
   doublehandedOfferings,
@@ -7,15 +7,13 @@ import {
   summerSchedule,
   doublehandedPrograms,
   doublehandedNotes,
-  doublehandedTotal,
-  summerTotal,
-  doublehandedStatement,
+  doublehandedLines,
+  summerLines,
   summerOfferings,
   summerPrograms,
   summerNotes,
   summerFixedCosts,
   summerStaffTime,
-  summerStatement,
   warnings,
 } from "./fixtures";
 import { withPlanEditing } from "../../../../.storybook/with-plan-editing";
@@ -32,8 +30,7 @@ const meta = {
     area: "Doublehanded",
     notes: doublehandedNotes,
     warnings: warnings.filter((w) => w.area === "doublehanded"),
-    statement: doublehandedStatement,
-    total: doublehandedTotal,
+    lines: doublehandedLines,
     programs: doublehandedPrograms,
     offerings: doublehandedOfferings,
     fixedCosts: [],
@@ -44,35 +41,51 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/** Rows of a table, as the cells' text. */
+const rowsOf = (table: HTMLElement) =>
+  [...table.querySelectorAll("tbody tr")].map((r) => [...r.querySelectorAll("td")].map((c) => c.textContent));
+
 /** Offerings run term by term, in the order the terms start, whatever order they were planned in. */
 export const Doublehanded: Story = {
   play: async ({ canvas }) => {
-    const table = canvas.getByRole("table", { name: "Fees" });
-    const names = [...table.querySelectorAll("tbody button")].map((b) => b.textContent).filter(Boolean);
-    await expect(names.slice(0, 4)).toEqual(["J-Pod Spring", "K-Pod Spring", "L-Pod Spring", "J-Pod Summer"]);
+    const names = rowsOf(canvas.getByRole("table", { name: "Offerings" })).map((r) => r[0]);
+    await expect(names.filter((n) => n?.includes("-Pod ")).slice(0, 4)).toEqual([
+      "J-Pod Spring",
+      "K-Pod Spring",
+      "L-Pod Spring",
+      "J-Pod Summer",
+    ]);
     await expect(canvas.getByRole("list", { name: "J-Pod notes" })).not.toBeVisible();
   },
 };
 
-/** Capacity and Allocated capacity say what they mean on hover. */
-export const EnrollmentHelp: Story = {
+const headsOf = (table: HTMLElement) => [...table.querySelectorAll("thead th")].map((h) => h.textContent);
+const money = ["Revenue", "Direct costs", "Gross margin", "Indirect costs", "Net"];
+
+/** Choosing how the money shows, from the dropdown beside the heading. */
+const show = async (as: string) => {
+  await userEvent.click(screen.getByRole("combobox", { name: "Show amounts" }));
+  await userEvent.click(await screen.findByRole("option", { name: as }));
+  // Closed, so nothing it leaves behind is read.
+  await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+};
+
+/**
+ * In all, just the money; per participant, each offering's fee, target, capacity and break even first; per hour, its
+ * hours on the water. Break even says what it means on hover.
+ */
+export const Columns: Story = {
   play: async ({ canvas }) => {
-    const table = canvas.getByRole("table", { name: "Enrollment" });
-    await expect([...table.querySelectorAll("thead th")].map((h) => h.textContent)).toEqual([
-      "Offering",
-      "Break even",
-      "Capacity",
-      "Allocated capacity",
-      "Target",
-      "Sailor-days",
-      "Sailor-hours",
-    ]);
-    await userEvent.hover(within(table).getByRole("button", { name: "What Allocated capacity means" }));
-    const help = await within(document.body).findByText(
-      "The most participants the boats allocated to its activity blocks can seat",
-    );
+    const table = canvas.getByRole("table", { name: "Offerings" });
+    await expect(headsOf(table)).toEqual(["Offering", ...money]);
+    await show("Per participant");
+    await expect(headsOf(table)).toEqual(["Offering", "Fee", "Target", "Capacity", "Break even", ...money]);
+    await userEvent.hover(within(table).getByRole("button", { name: "What Break even means" }));
+    const help = await within(document.body).findByText("The fewest enrollments at which its net is zero or more");
     // The popover fades in.
     await waitFor(() => expect(help).toBeVisible());
+    await show("Per hour");
+    await expect(headsOf(table)).toEqual(["Offering", "Hours", ...money]);
   },
 };
 
@@ -89,8 +102,7 @@ export const Summer: Story = {
     area: "Summer",
     notes: summerNotes,
     warnings: warnings.filter((w) => w.area === "summer"),
-    statement: summerStatement,
-    total: summerTotal,
+    lines: summerLines,
     programs: summerPrograms,
     offerings: summerOfferings,
     areaKey: "summer",
@@ -110,17 +122,13 @@ export const Calendar: Story = {
   },
 };
 
-/** Rows of a table, as the cells' text. */
-const rowsOf = (table: HTMLElement) =>
-  [...table.querySelectorAll("tbody tr")].map((r) => [...r.querySelectorAll("td")].map((c) => c.textContent));
-
 /**
- * Budget runs term by term, then program by program, each with its subtotal, then what's charged to the area itself,
- * then the total.
+ * Offerings run term by term, then program by program, each with its subtotal, then what's outside its programs, then
+ * the total.
  */
-export const Budget: Story = {
+export const Offerings: Story = {
   play: async ({ canvas }) => {
-    const rows = rowsOf(canvas.getByRole("table", { name: "Budget" }));
+    const rows = rowsOf(canvas.getByRole("table", { name: "Offerings" }));
     await expect(rows.slice(0, 5).map((r) => r[0])).toEqual([
       "Spring",
       "J-Pod",
@@ -129,21 +137,77 @@ export const Budget: Story = {
       "K-Pod Spring",
     ]);
     // Summer's coaches cost more than its sailors pay.
-    await expect(rows.find((r) => r[0] === "Summer")?.[3]).toMatch(/^−/);
-    await expect(rows.at(-2)).toEqual(["Charged to the program area", "$0", "$7,000", "−$7,000"]);
-    // The same as the statement above it.
-    await expect(rows.at(-1)).toEqual(["Total", "$93,000", "$85,000", "$8,000"]);
+    await expect(rows.find((r) => r[0] === "Summer")?.at(-1)).toMatch(/^−/);
+    await expect(rows.at(-2)).toEqual(["Outside its programs", "$0", "$7,000", "−$7,000", "$0", "−$7,000"]);
+    // The same as the revenue and expenses under it.
+    await expect(rows.at(-1)).toEqual(["Total", "$93,000", "$69,400", "$23,600", "$15,600", "$8,000"]);
+    const statement = rowsOf(canvas.getByRole("table", { name: "Revenue and expenses" }));
+    await expect(statement.find((r) => r[0] === "Total revenue")?.[1]).toBe("$93,000");
   },
 };
 
-/** Enrollment adds up all but Break even; Fees only groups. */
-export const Subtotals: Story = {
+/** Per participant divides each row's money by its own target; target and capacity add up, fee and break even don't. */
+export const PerParticipant: Story = {
+  args: { per: "participant" },
   play: async ({ canvas }) => {
-    const enrollment = rowsOf(canvas.getByRole("table", { name: "Enrollment" }));
-    await expect(enrollment[0]).toEqual(["Spring", "", "48", "48", "34", "748", "2,244"]);
-    await expect(enrollment.at(-1)).toEqual(["Total", "", "128", "128", "86", "1,892", "5,676"]);
-    const fees = rowsOf(canvas.getByRole("table", { name: "Fees" }));
-    await expect(fees[0]).toEqual(["Spring", ""]);
+    const rows = rowsOf(canvas.getByRole("table", { name: "Offerings" }));
+    await expect(rows[0]?.slice(0, 5)).toEqual(["Spring", "", "34", "48", ""]);
+    // Only offerings, $93,000 over a target of 86; what's outside its programs has no participants.
+    await expect(rows.at(-1)?.slice(0, 6)).toEqual(["Total", "", "86", "128", "", "$1,081"]);
+    await expect(rows.some((r) => r[0] === "Outside its programs")).toBe(false);
+  },
+};
+
+/** Per hour divides by the offerings' hours on the water, to the cent. */
+export const PerHour: Story = {
+  args: { per: "hour" },
+  play: async ({ canvas }) => {
+    // $93,000 over 8 offerings of 66 hours.
+    await expect(
+      rowsOf(canvas.getByRole("table", { name: "Offerings" }))
+        .at(-1)
+        ?.slice(0, 3),
+    ).toEqual(["Total", "528", "$176.14"]);
+  },
+};
+
+/** A program's or an offering's name shows its revenue and expenses alone, and the dropdown shows the whole area again. */
+export const ShowsItsStatement: Story = {
+  play: async ({ canvas }) => {
+    const offerings = canvas.getByRole("table", { name: "Offerings" });
+    const statement = canvas.getByRole("table", { name: "Revenue and expenses" });
+    const revenue = () => rowsOf(statement).find((r) => r[0] === "Total revenue")?.[1];
+    const all = revenue();
+    // J-Pod in Spring, the first of its terms.
+    await userEvent.click(within(offerings).getAllByRole("link", { name: "J-Pod" })[0]!);
+    await expect(canvas.getByRole("combobox", { name: "Show revenue and expenses for" })).toHaveTextContent("J-Pod");
+    // Every term's J-Pod, added up.
+    const keys = new Set(doublehandedOfferings.filter((o) => o.program === "J-Pod").map((o) => o.key));
+    const jPod = doublehandedLines
+      .filter((l) => l.revenue && keys.has(l.cost_center_id ?? ""))
+      .reduce((t, l) => t + l.amount_cents, 0);
+    await expect(revenue()).toBe(`$${Math.round(jPod / 100).toLocaleString("en-US")}`);
+    await userEvent.click(within(offerings).getByRole("link", { name: "J-Pod Spring" }));
+    await expect(canvas.getByRole("combobox", { name: "Show revenue and expenses for" })).toHaveTextContent(
+      "J-Pod · Spring",
+    );
+    await userEvent.click(canvas.getByRole("combobox", { name: "Show revenue and expenses for" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Doublehanded" }));
+    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+    await expect(revenue()).toBe(all);
+  },
+};
+
+/** One offering's bonus opens to its share, then its term's bonus at its rate of the term's bonus base. */
+export const BonusExplained: Story = {
+  args: { show: "offering:J-Pod-Spring" },
+  play: async ({ canvas }) => {
+    const statement = canvas.getByRole("table", { name: "Revenue and expenses" });
+    const bonus = within(statement).getByRole("row", { name: /7230 Bonuses/ });
+    await userEvent.click(within(bonus).getByRole("button"));
+    await expect(await screen.findByRole("dialog", { name: "How Bonuses is calculated" })).toHaveTextContent(
+      /Spring bonus = 90% × \$[\d,.]+ bonus base$/,
+    );
   },
 };
 
@@ -151,7 +215,7 @@ export const Subtotals: Story = {
 export const WholeYear: Story = {
   args: Summer.args!,
   play: async ({ canvas }) => {
-    const rows = rowsOf(canvas.getByRole("table", { name: "Fees" }));
+    const rows = rowsOf(canvas.getByRole("table", { name: "Offerings" }));
     const terms = rows.filter((r) => r[0] === "Summer" || r[0] === "2027").map((r) => r[0]);
     await expect(terms).toEqual(["2027", "Summer"]);
   },

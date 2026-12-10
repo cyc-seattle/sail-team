@@ -4,13 +4,11 @@ import {
   defaultSort,
   netOf,
   nextSort,
-  enrollment,
   lineAmounts,
   numberedOfferings,
   onWaterMinutes,
   productsOf,
   reportOffering,
-  fees,
   notesOf,
   yearOf,
   sortRows,
@@ -22,10 +20,10 @@ import {
   type ReportOffering,
   withResults,
   byTermAndProgram,
-  chargedToArea,
-  explainedBy,
   pnlRows,
-  areaTotal,
+  divisorOf,
+  perUnit,
+  withBonusesExplained,
 } from "../src/model/reports.ts";
 
 const row = (name: string, revenue: number, offerings = 1): OverviewRow => ({
@@ -145,44 +143,6 @@ describe("numberedOfferings", () => {
       inTerm("Guppies", "Week 3", "2027-07-05", "summer", "Summer"),
     ]);
     expect(groups[0]?.offerings.map((o) => o.label)).toEqual(["Guppies · Week 3 · Jul 5", "Guppies · Week 3 · Jul 12"]);
-  });
-});
-
-describe("fees", () => {
-  const guppies = [
-    { ...offering("Guppies", "Week 1", "2027-06-21"), fee_cents: 40_000, estimated: 5, days: 5, hours: 20 },
-    { ...offering("Guppies", "Week 2", "2027-06-28"), fee_cents: 20_000, estimated: 5, days: 5, hours: 20 },
-  ];
-
-  it("averages each program's fees over its sailors, days and hours", () => {
-    expect(fees(guppies)).toEqual([
-      {
-        name: "Guppies",
-        per_offering_cents: 30_000,
-        per_day_cents: 6_000,
-        per_hour_cents: 1_500,
-        cost_per_participant_cents: 0,
-        cost_per_hour_cents: 0,
-      },
-    ]);
-  });
-
-  it("divides what the offerings cost, their indirect costs included, by their participants and their hours", () => {
-    const costed = guppies.map((o) => ({ ...o, expense_cents: 150_000 }));
-    expect(fees(costed)[0]).toMatchObject({ cost_per_participant_cents: 30_000, cost_per_hour_cents: 1_500 });
-  });
-
-  it("has no cost an hour for offerings with no hours on the water", () => {
-    expect(fees(guppies.map((o) => ({ ...o, hours: 0 })))[0]!.cost_per_hour_cents).toBeNull();
-  });
-
-  it("lists programs A to Z", () => {
-    const offerings = [
-      { ...offering("Youth Intermediate", "Week 2", "2027-06-28") },
-      { ...offering("Teen Sailing", "Week 1", "2027-06-21") },
-      { ...offering("Youth Beginner", "Week 1", "2027-06-21") },
-    ];
-    expect(fees(offerings).map((f) => f.name)).toEqual(["Teen Sailing", "Youth Beginner", "Youth Intermediate"]);
   });
 });
 
@@ -379,21 +339,6 @@ describe("activityOf", () => {
   });
 });
 
-describe("enrollment", () => {
-  const offerings = [
-    { ...offering("J-Pod", "Fall", "2027-09-07"), estimated: 10, capacity: 16, days: 20 },
-    { ...offering("K-Pod", "Spring", "2027-03-02"), estimated: 12, capacity: 16, days: 20 },
-    { ...offering("J-Pod", "Spring", "2027-03-01"), estimated: 8, capacity: 16, days: 20 },
-  ];
-
-  it("adds up each program, A to Z", () => {
-    expect(enrollment(offerings)).toEqual([
-      { name: "J-Pod", offerings: 2, sailors: 18, capacity: 32, sailor_days: 360 },
-      { name: "K-Pod", offerings: 1, sailors: 12, capacity: 16, sailor_days: 240 },
-    ]);
-  });
-});
-
 describe("notesOf", () => {
   it("trims each note, dropping blank ones", () => {
     expect(notesOf(["Two coaches on the water.", "  ", "  Keep a RIB ashore.  "])).toEqual([
@@ -554,34 +499,8 @@ describe("withResults", () => {
   });
 });
 
-describe("explainedBy", () => {
-  const row = {
-    revenue_cents: 1_000,
-    expense_cents: 800,
-    revenue_explanation: "$10.00 = $5.00 Week 1 + $5.00 Week 2",
-    expense_explanation: "$8.00 = $6.00 direct costs + $2.00 indirect costs",
-  };
-
-  it("keeps a row's explanation beside its own amount", () => {
-    expect(explainedBy({ revenue_cents: 1_000, expense_cents: 800 }, row)).toEqual(row);
-  });
-
-  it("leaves out an explanation whose amount isn't the figure shown", () => {
-    expect(explainedBy({ revenue_cents: 1_000, expense_cents: 700 }, row)).toEqual({
-      revenue_cents: 1_000,
-      expense_cents: 700,
-      revenue_explanation: row.revenue_explanation,
-      expense_explanation: null,
-    });
-    expect(explainedBy({ revenue_cents: 1_000, expense_cents: 800 }, undefined)).toMatchObject({
-      revenue_explanation: null,
-      expense_explanation: null,
-    });
-  });
-});
-
 describe("pnlRows", () => {
-  it("finds each program's and program area's row, and an area's total with its explanations", () => {
+  it("finds each program's and program area's row", () => {
     const pnl = [
       { level: "offering" as const, subject_id: "w1", revenue_cents: 1, expense_cents: 1 },
       {
@@ -601,12 +520,6 @@ describe("pnlRows", () => {
     ];
     const rows = pnlRows(pnl);
     expect([...rows.keys()]).toEqual(["product:guppies", "program_area:summer"]);
-    expect(areaTotal(pnl, "summer")).toEqual({
-      revenue_cents: 3,
-      expense_cents: 3,
-      revenue_explanation: "a",
-      expense_explanation: null,
-    });
   });
 });
 
@@ -838,18 +751,64 @@ describe("byTermAndProgram", () => {
   });
 });
 
-describe("chargedToArea", () => {
+describe("withBonusesExplained", () => {
+  const line = (key: string, cents: number, explanation: string | null, cost_center_id = "spring") => ({
+    key,
+    name: key,
+    account_number: null,
+    account_name: "Account",
+    amount_cents: cents,
+    revenue: false,
+    capital: false,
+    function: "program" as const,
+    cost_center_id,
+    explanation,
+  });
   const offerings = [
-    { ...offering("J-Pod", "Spring", "2027-03-01"), revenue_cents: 100, expense_cents: 60 },
-    { ...offering("K-Pod", "Spring", "2027-03-01"), revenue_cents: 80, expense_cents: 70 },
+    { key: "spring", term_id: "t-spring", term: "Spring" },
+    { key: "year", term_id: null, term: null },
+  ];
+  const bonuses = [
+    { owner: "pd", term_id: "t-spring", bonus_cents: 1_069_624, bonus_rate: 0.9, net_cents: 1_188_471 },
+    { owner: "pd", term_id: null, bonus_cents: 9_000, bonus_rate: 0.9, net_cents: 10_000 },
   ];
 
-  it("is the area's total less its offerings', or nothing when they match", () => {
-    expect(chargedToArea(offerings, { revenue_cents: 180, expense_cents: 170 })).toEqual({
-      revenue_cents: 0,
-      expense_cents: 40,
-    });
-    expect(chargedToArea(offerings, { revenue_cents: 180, expense_cents: 130 })).toBeNull();
-    expect(chargedToArea(offerings, null)).toBeNull();
+  it("adds one step to a bonus share: its term's bonus, at its rate, of the term's bonus base", () => {
+    const [share, wages] = withBonusesExplained(
+      [
+        line("bonus:pd", 103_358, "$1,033.58 = $10,696.24 bonus × $5,578.20 revenue ÷ $57,727.14 revenue"),
+        line("coach_wages:spring", 100, "x"),
+      ],
+      offerings,
+      bonuses,
+    );
+    expect(share!.explanation).toBe(
+      "$1,033.58 = $10,696.24 bonus × $5,578.20 revenue ÷ $57,727.14 revenue\n$10,696.24 Spring bonus = 90% × $11,884.71 bonus base",
+    );
+    expect(wages!.explanation).toBe("x");
+  });
+
+  it("names no term for offerings in none, and leaves a bonus whose programs' rates differ as it is", () => {
+    const [year] = withBonusesExplained([line("bonus:pd", 100, "a", "year")], offerings, bonuses);
+    expect(year!.explanation).toBe("a\n$90.00 bonus = 90% × $100.00 bonus base");
+    const [mixed] = withBonusesExplained([line("bonus:pd", 100, "a")], offerings, [
+      { ...bonuses[0]!, bonus_rate: null },
+    ]);
+    expect(mixed!.explanation).toBe("a");
+  });
+});
+
+describe("divisorOf", () => {
+  const offerings = [
+    { estimated: 8, hours: 90 },
+    { estimated: 2, hours: 10 },
+  ];
+
+  it("is 1 in all, the participants for each, or the offerings' hours on the water", () => {
+    expect(divisorOf(offerings, "overall")).toBe(1);
+    expect(divisorOf(offerings, "participant")).toBe(10);
+    expect(divisorOf(offerings, "hour")).toBe(100);
+    expect(perUnit(1_000, 3)).toBe(333);
+    expect(perUnit(1_000, 0)).toBeNull();
   });
 });

@@ -1,16 +1,27 @@
 import { createFileRoute } from "@tanstack/react-router";
+import type { Per } from "@/model/reports";
 import { PlanReport } from "../-plan-report";
 
-/** The calendar's day, kept in the address, on the Calendar and on a program area's report. */
+/**
+ * Kept in the address: the calendar's day, on the Calendar and on a program area's report, and on a program area's
+ * report, whether its Offerings show their money for each participant or hour on the water, and what its revenue and
+ * expenses are for.
+ */
 export interface CalendarSearch {
   day?: string;
+  per?: Exclude<Per, "overall"> | undefined;
+  /** What a program area's revenue and expenses show: `program:<name>` or `offering:<id>`, or the whole area. */
+  for?: string | undefined;
 }
 
 const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const isPer = (v: unknown): v is Exclude<Per, "overall"> => v === "participant" || v === "hour";
 
 export const Route = createFileRoute("/plans/financial/$setId/$planId")({
   validateSearch: (search: Record<string, unknown>): CalendarSearch => ({
     ...(isDay(search["day"]) && { day: search["day"] }),
+    ...(isPer(search["per"]) && { per: search["per"] }),
+    ...(typeof search["for"] === "string" && /^(program|offering):/.test(search["for"]) && { for: search["for"] }),
   }),
   component: Report,
 });

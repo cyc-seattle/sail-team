@@ -129,7 +129,7 @@ Feature: Seeing the Financial Plans
       Then it shows $12,000 of revenue, without my reloading the page
       And its offering's fee shows $1,200
 
-  Rule: A program area's report shows its programs' settings and notes, and each offering's enrollment and fees
+  Rule: A program area's report shows its programs' settings and notes, and each offering's fee and target in its budget
 
     Scenario: An offering's target and fee, and its program's settings
       Given I'm a planner who can read plans
@@ -137,7 +137,7 @@ Feature: Seeing the Financial Plans
       And its program is led by a Lead coach, at 5 sailors per coach, with the note "Sail in pairs"
       And I've signed in
       When I open Youth Racing's report in the draft
-      Then its offering's enrollment shows a target of 10 sailors, and its fees a fee of $1,000
+      Then its offering's budget shows a fee of $1,000 and a target of 10 participants
       And its assumptions show the program's Lead coach, 5 sailors per coach, and the note "Sail in pairs"
 
   Rule: The Overview shows the Financial Plan's note and the notes every program follows, and Assumptions the rates every plan uses

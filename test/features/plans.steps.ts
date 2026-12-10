@@ -370,7 +370,7 @@ Then("it shows $12,000 of revenue, without my reloading the page", async ({ page
 Then("its offering's fee shows $1,200", async ({ page, club }) => {
   await expect(
     page
-      .getByRole("table", { name: "Fees", exact: true })
+      .getByRole("table", { name: "Budget", exact: true })
       .getByRole("row", { name: `Beginner camp ${club.run} ${OFFERING}` })
       .getByRole("cell")
       .nth(1),
@@ -425,15 +425,14 @@ Then("that day's practice shows no staff or boats", async ({ page, club }) => {
   await expect(practice.getByRole("list", { name: "Staff and boats" })).toHaveCount(0);
 });
 
-Then("its offering's enrollment shows a target of 10 sailors, and its fees a fee of $1,000", async ({ page, club }) => {
+Then("its offering's budget shows a fee of $1,000 and a target of 10 participants", async ({ page, club }) => {
   // Its row, named for its program and its session (with no program in its name, its own name), not the program's own row above it.
-  const cells = (table: string) =>
-    page
-      .getByRole("table", { name: table, exact: true })
-      .getByRole("row", { name: `Beginner camp ${club.run} ${OFFERING}` })
-      .getByRole("cell");
-  await expect(cells("Enrollment").nth(4)).toHaveText("10");
-  await expect(cells("Fees").nth(1)).toHaveText("$1,000");
+  const cells = page
+    .getByRole("table", { name: "Budget", exact: true })
+    .getByRole("row", { name: `Beginner camp ${club.run} ${OFFERING}` })
+    .getByRole("cell");
+  await expect(cells.nth(1)).toHaveText("$1,000");
+  await expect(cells.nth(2)).toHaveText("10");
 });
 
 Then(
@@ -793,9 +792,9 @@ Then("the program has no notes", async ({ page }) => {
   await expect(await program(page)).toContainText("No notes.");
 });
 
-/** The offering's fee, in the Fees table. */
+/** The offering's fee, in the Budget. */
 const feeField = (page: Page) =>
-  page.getByRole("table", { name: "Fees", exact: true }).getByRole("textbox", { name: /fee$/ });
+  page.getByRole("table", { name: "Budget", exact: true }).getByRole("textbox", { name: /fee$/ });
 
 When("I change the offering's fee to $1,200", async ({ page }) => {
   await feeField(page).fill("1200");
@@ -838,5 +837,5 @@ Then("I see no way to change its notes or settings", async ({ page }) => {
   const section = await assumptions(page);
   await expect(section.getByRole("button", { name: "Add note" })).toHaveCount(0);
   await expect(section.getByRole("textbox")).toHaveCount(0);
-  await expect(page.getByRole("table", { name: "Fees", exact: true }).getByRole("textbox")).toHaveCount(0);
+  await expect(page.getByRole("table", { name: "Budget", exact: true }).getByRole("textbox")).toHaveCount(0);
 });

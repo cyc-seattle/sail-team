@@ -103,12 +103,15 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   operating revenue, variable costs (the 6000 accounts, cost of goods sold among them) and general and administrative
   (every other cost) to the net operating income, then outside support (contributions and grants less fundraising) to
   the change in net assets, and capital purchases to the net change in cash. Each account sits under its parent in the
-  chart of accounts. Programs is each program from revenue to net under its area (`programRows`), then other revenue
-  and what's not charged to a program (the Operations Plan's lines on no offering, `operationsSplit`) to the same net
-  operating income; revenue and each cost have their share of every program's in a narrow column of their own, and
-  sorted by a figure it's one ranked list, with gross margin and net tinted green or red by size
-  (`src/components/plans/report-table.tsx`). Fees and costs sets
-  each program's fee beside what a participant costs, indirect costs included, and the same an hour on the water.
+  chart of accounts. Programs is each program's target and capacity, then its revenue to net, under its area
+  (`programRows`), then other revenue and what's not charged to a program (the Operations Plan's lines on no offering,
+  `operationsSplit`) to the same net operating income; revenue and each cost have their share of every program's in a
+  narrow column of their own, each program's MTDC sits before its indirect costs, with the indirect cost rate platform
+  stored worked out under the table, and sorted by a figure it's one ranked list, with gross margin and net tinted
+  green or red by size (`src/components/plans/report-table.tsx`). Programs and each program area's Budget show their
+  money Overall, Per participant or Per hour (`PerSwitch`, kept in the address as `?per=`): each row's own figures over
+  its own target, or its participants' hours on the water (`divisorOf`); shares, MTDC and the rows with no
+  participants show only Overall.
   Operations' Indirect costs by MTDC shows the year's indirect costs, the programs' MTDC and the indirect cost rate, all
   as platform stored them in `plan_results` (cyc-seattle/platform#498), then each program's MTDC, its share, and the indirect costs allocated to it
   (`mtdcRows`). The app never calculates the rate. `/plans` lists every Financial Plan under its year,
@@ -121,7 +124,10 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   `/plans/financial/<set>/<report>` its other reports: `form-990`, `calendar`, `rates` (Assumptions), a Program Plan's
   program area id, the same in every Financial Plan, or `non-program`, Operations'. The Overview's
   Notes, closed at first, show the Financial Plan's note, then the Operations Plan's notes. Storage, on Assumptions, lists the lines on the Storage account, 7351 under 7350 Occupancy/Rent:
-  what each program area pays, then what every product pays as indirect costs. A program area's report groups offerings by term: one of the
+  what each program area pays, then what every product pays as indirect costs. A program area's Budget is each offering's fee, target, capacity, break even and hours, then
+  its revenue to net, under its program and term, and what's outside its programs. Every row opens to the lines it adds
+  up, each in its own column (`budgetLinesOf`, `mergedLines`); a line opens to platform's explanation, and an
+  offering's bonus line to the term's bonus calculation from `plan_result_bonuses`. A program area's report groups offerings by term: one of the
   Operations Plan's `plan_terms`, which an offering names by `term_id` (cyc-seattle/platform#457). A term's name
   leaves out the year; the one with no name covers the whole year, and the reports head it with the year. Under its
   term and program, an offering is named by its session. Elsewhere, such as on the Calendar, it's labelled by platform's
@@ -131,7 +137,7 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   for the day in Seattle's time (`src/model/daylight.ts`): a strip beside its hours, over the hour lines, fading
   from daylight through civil twilight to night at nautical dawn and dusk, with a line and an icon at sunrise and sunset,
   which opens to all six times. The report pages hold no explanatory captions. The engine's warnings and errors show where they apply (`placeOf` in `src/model/warnings.ts`): on a calendar
-  day and its activity block, a program, or an offering's Enrollment row. Each program area's report lists its own in a table,
+  day and its activity block, a program, or an offering's row in Budget. Each program area's report lists its own in a table,
   and the Overview those about no area, with each area's count beside it, but for capital's: they show on their rows in
   Capital purchases, and are marked on Cash's Capital purchases row (`isCapital`). The count beside a plan's status on every
   report links there. Each report's header is where a

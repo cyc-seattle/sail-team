@@ -19,8 +19,8 @@ import {
   withResults,
   overviewRows,
   planWarnings,
-  statementOf,
-  offeringNamesOf,
+  areaStatementOf,
+  stepsOf,
   storageOf,
   totalOf,
   yearOf,
@@ -296,31 +296,30 @@ describe("a Financial Plan's reports", () => {
     expect(year.other_cents).toBeGreaterThan(0);
   });
 
-  it("splits a program area's indirect costs out by pool", async () => {
+  it("puts a program area's revenue, direct costs and indirect costs under their accounts, adding up to its lines", async () => {
     const { results } = await plan(ids.budget);
-    const { indirect } = statementOf(results!.lines.filter((l) => l.plan === ids.summerBudget));
-    expect(indirect.map((a) => [a.number, a.name])).toEqual([
-      [null, "Management and general"],
-      [null, "Program admin"],
-    ]);
-    expect(indirect[0]!.lines!.map((l) => l.name)).toContain("Insurance");
+    const lines = results!.lines.filter((l) => l.plan === ids.summerBudget);
+    const statement = areaStatementOf(lines);
+    const total = (cents: number, ...parts: { cents: number }[]) =>
+      expect(parts.reduce((t, p) => t + p.cents, 0)).toBe(cents);
+    const steps = stepsOf(lines);
+    total(steps.revenue_cents, statement.revenue);
+    total(steps.direct_cents, statement.direct);
+    total(steps.indirect_cents, statement.indirect);
+    const names = statement.indirect.groups.flatMap((g) => g.accounts.map((a) => a.name));
+    expect(names).toContain("Insurance");
   });
 
-  it("opens each account to its lines, and a line on offerings to each program's, then each offering's", async () => {
+  it("narrows to one offering, where an account made of one line opens to its explanation", async () => {
     const { results } = await plan(ids.budget);
     const { offerings } = await inputs(ids.budget);
-    const { direct } = statementOf(
-      results!.lines.filter((l) => l.plan === ids.summerBudget),
-      offeringNamesOf(offerings[ids.summer] ?? []),
-    );
-    const wages = direct.find((a) => a.name === "Coach wages")!;
-    expect(wages.lines!.reduce((total, l) => total + l.cents, 0)).toBe(wages.cents);
-    const coaching = wages.lines!.find((l) => l.name === "Coach wages")!;
-    // The line adds up offerings, so only each offering's own explains itself.
-    expect(coaching.explanation).toBeNull();
-    const [guppies] = coaching.programs!;
-    expect(guppies!.cents).toBe(guppies!.offerings.reduce((t, o) => t + o.cents, 0));
-    expect(guppies!.offerings[0]!.explanation).toMatch(/^\$[\d,]+\.\d\d = /);
+    const lines = results!.lines.filter((l) => l.plan === ids.summerBudget);
+    const [first] = offerings[ids.summer] ?? [];
+    const own = areaStatementOf(lines, new Set([first!.key]));
+    const all = areaStatementOf(lines);
+    expect(own.revenue.cents).toBeLessThan(all.revenue.cents);
+    const accounts = own.direct.groups.flatMap((g) => g.accounts);
+    expect(accounts.some((a) => a.explanation && /^\$[\d,]+\.\d\d = /.test(a.explanation))).toBe(true);
   });
 
   it("adds each indirect cost back up from every offering's share", async () => {
