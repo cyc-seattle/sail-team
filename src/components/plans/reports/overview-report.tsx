@@ -412,11 +412,22 @@ function ActivityRow({
   );
 }
 
-function Result({ name, cents, total = false }: { name: ReactNode; cents: number; total?: boolean }) {
+/** A subtotal row: a section's total, plain, or a result, such as the net operating income, tinted by its sign. */
+function Result({
+  name,
+  cents,
+  total = false,
+  result = true,
+}: {
+  name: ReactNode;
+  cents: number;
+  total?: boolean;
+  result?: boolean;
+}) {
   return (
     <SubtotalRow total={total}>
       <TableCell className={pinned}>{name}</TableCell>
-      <Amount cents={cents} colored />
+      <Amount cents={cents} colored={result} />
     </SubtotalRow>
   );
 }
@@ -451,7 +462,7 @@ function ActivityRows({ title, section, total }: { title: string; section: Activ
           ))}
         </Fragment>
       ))}
-      <Result name={total} cents={section.cents} />
+      <Result name={total} cents={section.cents} result={false} />
     </>
   );
 }
