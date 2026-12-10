@@ -327,7 +327,6 @@ function Programs({
     indirect_cents: total.indirect_cents + operations.other.indirect_cents + operations.organization.indirect_cents,
   };
   const overall = per === "overall";
-  // Shown only when the Operations Plan has something off its programs (cyc-seattle/platform#505).
   const isCharged = (s: Steps) => s.revenue_cents !== 0 || s.direct_cents !== 0 || s.indirect_cents !== 0;
   const head = (key: SortKey, words: string) => (
     <SortHead sortKey={key} sort={sort} onSort={setSort}>

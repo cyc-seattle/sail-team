@@ -351,7 +351,7 @@ function SalariedHoursTable({
 }) {
   return (
     <TableSection title="Salaried hours" level={3}>
-      <RateTable label="Salaried hours" head={["Position", "Booked to", "Hours"]} text={["Booked to"]}>
+      <RateTable label="Salaried hours" head={["Position", "Charged to", "Hours"]} text={["Charged to"]}>
         {hours.map((h) => (
           <TableRow key={h.key}>
             <NameCell warnings={about(warnings, h.key)}>{h.position}</NameCell>
