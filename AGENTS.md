@@ -126,8 +126,10 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   written, and its programs' settings, fixed costs, staff time, and its offerings' capacity, target and fee are held
   until Apply, which writes each table's rows in one request and waits for platform's new numbers. A draft's
   Assumptions groups the Operations Plan's inputs under Staff, Revenue, Resources, Other costs and Calendar, and a Plan
-  Admin changes its numbers, staff levels and dates there, held until Apply the same way; names stay as they are, except
-  the rates', and a charge's kinds of product, a payroll tax's kind, and Storage, which is a result, don't change. Whether a cost
+  Admin changes its numbers, staff levels and dates there, held until Apply the same way, a salaried position's salary,
+  hours a year, hourly rate and management and general share included; names stay as they are, except the rates', and a
+  charge's kinds of product, a payroll tax's kind, and Storage, which is a result, don't change. A salary is set, never
+  worked out from hours, and a bonus with no term is paid for each term its programs run in. Whether a cost
   counts in MTDC is its account's (`included_in_mtdc`), so it shows but doesn't change there. A club plan's
   old address, `/plans/club/<set>`, sends people to its
   Financial Plan.

@@ -11,6 +11,7 @@ export type HeldTable =
   | "plan_rates"
   | "plan_revenue_charges"
   | "plan_salaried_bookings"
+  | "plan_salaried_positions"
   | "plan_staff_levels";
 
 export type HeldValue = string | number | boolean | null;

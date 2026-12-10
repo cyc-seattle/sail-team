@@ -21,7 +21,6 @@ import { cn } from "@/lib/utils";
 import { AccountTable, type AccountTableGroup } from "./account-table";
 import { HeldDate, HeldNumber, HeldSelect, HeldText } from "./held-field";
 import { usePlanEditing } from "./plan-editing";
-import { NoteInfo } from "./note-info";
 import { WarningMark } from "./warning-mark";
 import { reportSections } from "./reports/report-page";
 
@@ -120,23 +119,6 @@ function NameCell({ children, warnings }: { children: ReactNode; warnings: PlanW
   );
 }
 
-/** A salary, with what it comes to an hour over its paid hours behind an info icon. */
-function SalaryCell({ cents, hours }: { cents: number; hours: number | null }) {
-  return (
-    <Num>
-      <span className="inline-flex items-center gap-1">
-        {hours ? (
-          <NoteInfo
-            label="Per hour"
-            note={`${formatCents(Math.round(cents / hours))} an hour, over ${hours.toLocaleString("en-US")} paid hours`}
-          />
-        ) : null}
-        {money(cents, true)}
-      </span>
-    </Num>
-  );
-}
-
 /**
  * Each bonus, by the position it pays, with each of its programs' bonus rate and shared cost rate, which a Plan Writer
  * changes in place.
@@ -157,7 +139,9 @@ function BonusesTable({ bonuses, warnings }: { bonuses: Bonus[]; warnings: PlanW
   return (
     <TableSection title="Bonuses" level={3}>
       <RateTable label="Bonuses" head={["Position", "Program", "Bonus rate", "Shared cost rate"]} text={["Program"]}>
-        {byAccount(bonuses.map((b) => ({ ...b, name: b.position ?? b.role_name }))).map((b) => (
+        {byAccount(
+          bonuses.map((b) => ({ ...b, name: [b.position ?? b.role_name, b.term].filter(Boolean).join(" · ") })),
+        ).map((b) => (
           <Fragment key={b.key}>
             <TableRow className="bg-muted/50 font-medium">
               <TableCell colSpan={4}>
@@ -183,12 +167,18 @@ function BonusesTable({ bonuses, warnings }: { bonuses: Bonus[]; warnings: PlanW
   );
 }
 
-/** The salaried positions: what each is paid, and the hours booked to programs. */
+/**
+ * The salaried positions: what each is paid, which is set here and never worked out from hours, and the hours booked
+ * to programs. A Plan Writer changes each one's pay in place.
+ */
 function SalariedStaff({ a, warnings }: { a: OperationsAssumptions; warnings: PlanWarning[] }) {
+  const editable = !!usePlanEditing()?.can.positions;
   const pools = new Set(a.positions.map((p) => p.remainder_pool));
   // Where the rest of each salary goes is said once when it's the same for every position.
   const samePool = pools.size === 1 ? [...pools][0] : undefined;
-  const head = ["Position", "Salary", "Paid hours", "Coaching rate", "Management and general share"];
+  const head = ["Position", "Salary", "Hours a year", "Hourly rate", "Management and general share"];
+  type Position = OperationsAssumptions["positions"][number];
+  const field = (p: Position, name: string) => ({ table: "plan_salaried_positions" as const, id: p.key, field: name });
   return (
     <TableSection title="Salaried staff" level={3}>
       <RateTable
@@ -199,10 +189,51 @@ function SalariedStaff({ a, warnings }: { a: OperationsAssumptions; warnings: Pl
         {a.positions.map((p) => (
           <TableRow key={p.key}>
             <NameCell warnings={about(warnings, p.key)}>{p.name}</NameCell>
-            <SalaryCell cents={p.annual_salary_cents} hours={p.paid_hours_per_year} />
-            <Num>{count(p.paid_hours_per_year)}</Num>
-            <Num>{money(p.hourly_coaching_rate_cents)}</Num>
-            <Num>{share(p.ga_share)}</Num>
+            {editable ? (
+              <>
+                <Num>
+                  <HeldNumber
+                    refTo={field(p, "annual_salary_cents")}
+                    was={p.annual_salary_cents}
+                    kind="dollars"
+                    label={`${p.name} salary`}
+                  />
+                </Num>
+                <Num>
+                  <HeldNumber
+                    refTo={field(p, "paid_hours_per_year")}
+                    was={p.paid_hours_per_year}
+                    kind="count"
+                    optional
+                    label={`${p.name} hours a year`}
+                  />
+                </Num>
+                <Num>
+                  <HeldNumber
+                    refTo={field(p, "hourly_coaching_rate_cents")}
+                    was={p.hourly_coaching_rate_cents}
+                    kind="dollars"
+                    optional
+                    label={`${p.name} hourly rate`}
+                  />
+                </Num>
+                <Num>
+                  <HeldNumber
+                    refTo={field(p, "ga_share")}
+                    was={p.ga_share}
+                    kind="percent"
+                    label={`${p.name} management and general share`}
+                  />
+                </Num>
+              </>
+            ) : (
+              <>
+                <Num>{money(p.annual_salary_cents, true)}</Num>
+                <Num>{count(p.paid_hours_per_year)}</Num>
+                <Num>{money(p.hourly_coaching_rate_cents)}</Num>
+                <Num>{share(p.ga_share)}</Num>
+              </>
+            )}
             {samePool === undefined && <TableCell>{p.remainder_pool ?? none}</TableCell>}
           </TableRow>
         ))}

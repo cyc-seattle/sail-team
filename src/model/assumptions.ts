@@ -95,6 +95,8 @@ export type Bonus = Pick<PlanBonusOwner, "role_name"> &
     account: Account;
     /** The salaried position it pays, if any. */
     position: string | null;
+    /** The one term it's paid for, or null when it's paid for each term its programs run in. */
+    term: string | null;
   };
 
 /** One of a bonus's programs: its share of the program's bonus base, and the set charge on its MTDC for shared costs. */
