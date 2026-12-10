@@ -22,6 +22,13 @@ export interface PlanEditing {
     bonuses: boolean;
     /** Each salaried position's pay, on Assumptions. */
     positions: boolean;
+    /** The rest of the Operations Plan's inputs, on Assumptions. */
+    levelRates: boolean;
+    salariedHours: boolean;
+    payrollTaxes: boolean;
+    charges: boolean;
+    boatRates: boolean;
+    closedDays: boolean;
   };
   /** Saves the area's notes, or a program's by its row's id, as soon as they're written; absent when they can't be. */
   saveAreaNotes?: ((notes: string[]) => Promise<void>) | undefined;

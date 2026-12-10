@@ -21,6 +21,6 @@ export const Storage: Story = {
 export const NoStorage: Story = {
   args: { costs: [] },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText(/no storage costs/)).toBeVisible();
+    await expect(canvas.getByText("No storage costs")).toBeVisible();
   },
 };
