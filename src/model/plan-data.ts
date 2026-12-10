@@ -9,7 +9,6 @@ export const decimalFields: Record<string, readonly string[]> = {
   plan_labor_lines: ["hours"],
   plan_payroll_taxes: ["wage_share", "hourly_cents"],
   plan_revenue_charges: ["rate"],
-  plan_salaried_positions: ["ga_share"],
   plan_salaried_bookings: ["hours"],
   plan_bonus_owner_products: ["bonus_rate", "shared_cost_rate"],
   boat_classes: ["footprint_sq_ft"],

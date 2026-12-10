@@ -386,8 +386,7 @@ function operations(plan: string): Copy {
   capital("Six Optis", 2_100_000, 2);
   capital("Float repairs", 1_200_000, 3);
   capital("Sail locker", 500_000, 4);
-  // Capital entered the old way, as a budget line, which has no rank.
-  line("Trailer", accounts.equipment, 500_000, "org", null);
+  capital("Trailer", 500_000, 5);
   line("Storage dock upkeep", accounts.boats, 300_000, "offering", c.id("Boat storage"));
   laborLine(c, "Winter boat repairs", "Instructor", 120, "pool", c.id("Program admin"), accounts.boats);
   c.add("plan_closed_dates", "Fourth of July", { date: "2027-07-05", name: "Independence Day, observed" });
