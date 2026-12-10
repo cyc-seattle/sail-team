@@ -76,8 +76,8 @@ describe("scheduleOf", () => {
           { activity_id: "a", staff_level: "Coach", position: null, count: 2, pay: null },
         ],
         boats: [
-          { activity_id: "a", boat_class: "420", count: 3, chartered: null, sailor_owned: 3 },
-          { activity_id: "a", boat_class: "RIB", count: 1, chartered: 1, sailor_owned: null },
+          { activity_id: "a", boat_class: "420", max_capacity: 2, count: 3, chartered: null, sailor_owned: 3 },
+          { activity_id: "a", boat_class: "RIB", max_capacity: 0, count: 1, chartered: 1, sailor_owned: null },
         ],
         costs: [
           { activity_id: "a", name: "Van rental", amount_cents: 40_000, at: null },
@@ -101,10 +101,10 @@ describe("scheduleOf", () => {
             [
               "1 Head Coach, by the hour",
               "2 Coaches",
-              "1 RIB",
+              "1 powerboat",
               "3 420s",
               "3 sailor-owned 420s",
-              "1 chartered RIB",
+              "1 chartered powerboat",
               "Food $450.50",
               "Hotel $900 (6 nights × $150)",
               "Van rental $400",
@@ -123,8 +123,8 @@ describe("scheduleOf's parts", () => {
     const row = { id: "a", offering_id: "o", date: "2027-07-05", kind: "practice" as const };
     const at = { uses_boats: true, start_time: null, end_time: null, on_water_minutes: null };
     const boats = [
-      { activity_id: "a", boat_class: "Qube", count: 1, chartered: null, sailor_owned: null },
-      { activity_id: "a", boat_class: "Harpoon", count: 2, chartered: null, sailor_owned: null },
+      { activity_id: "a", boat_class: "Qube", max_capacity: 1, count: 1, chartered: null, sailor_owned: null },
+      { activity_id: "a", boat_class: "Harpoon", max_capacity: 6, count: 2, chartered: null, sailor_owned: null },
     ];
     const partsOf = (order: typeof boats) =>
       scheduleOf([{ id: "x", date: "2027-07-05", name: null }], [{ ...row, ...at, block_id: "x" }], {
@@ -141,17 +141,17 @@ describe("scheduleOf's parts", () => {
     const [block] = scheduleOf([{ id: "x", date: "2027-07-05", name: null }], [{ ...row, ...at, block_id: "x" }], {
       staff: [{ activity_id: "a", staff_level: "Coach", position: null, count: 2, pay: null }],
       boats: [
-        { activity_id: "a", boat_class: "Opti", count: 6, chartered: null, sailor_owned: null },
-        { activity_id: "a", boat_class: "RIB", count: 2, chartered: 1, sailor_owned: null },
-        { activity_id: "a", boat_class: "420", count: 0, chartered: 2, sailor_owned: null },
+        { activity_id: "a", boat_class: "Opti", max_capacity: 1, count: 6, chartered: null, sailor_owned: null },
+        { activity_id: "a", boat_class: "RIB", max_capacity: 0, count: 2, chartered: 1, sailor_owned: null },
+        { activity_id: "a", boat_class: "420", max_capacity: 2, count: 0, chartered: 2, sailor_owned: null },
       ],
       costs: [],
     });
     expect(block?.activities[0]?.parts).toEqual([
       "2 Coaches",
-      "2 RIBs",
+      "2 powerboats",
       "6 Optis",
-      "1 chartered RIB",
+      "1 chartered powerboat",
       "2 chartered 420s",
     ]);
   });
