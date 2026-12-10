@@ -561,6 +561,7 @@ const programDirectorBonus: Bonus = {
   ],
   account: { number: "5030", name: "Salaries" },
   position: "Program Director",
+  term: null,
 };
 
 const fixedCost = (
@@ -706,6 +707,7 @@ export const reportAssumptions: OperationsAssumptions = {
       programs: [{ key: "summer-opti-camp", program: "Opti Camp", bonus_rate: 0.08, shared_cost_rate: 0.2 }],
       account: { number: "5030", name: "Salaries" },
       position: null,
+      term: "Summer",
     },
   ],
   fixedCosts: [

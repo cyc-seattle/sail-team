@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, userEvent, within } from "storybook/test";
 import { withPlanEditing } from "../../../.storybook/with-plan-editing";
 import { OperationsAssumptionsView } from "./assumptions";
 import { reportAssumptions } from "./reports/fixtures";
@@ -13,10 +13,10 @@ type Story = StoryObj<typeof meta>;
 
 export const Operations: Story = {
   play: async ({ canvas }) => {
-    await userEvent.hover(
-      within(canvas.getByRole("row", { name: /Executive Director/ })).getByRole("button", { name: "Per hour" }),
+    // A salary is set, so it shows as it is, with no hourly figure worked out from it.
+    await expect(canvas.getByRole("row", { name: /Executive Director/ })).toHaveTextContent(
+      /^Executive Director\$90,0002,080—60%$/,
     );
-    await waitFor(async () => expect(await screen.findByText("$43.27 an hour, over 2,080 paid hours")).toBeVisible());
     await expect(canvas.getByRole("row", { name: /Card fees/ })).toHaveTextContent("programs and charters");
     await expect(canvas.getByRole("row", { name: /Volunteer Coach/ })).toHaveTextContent("Volunteer");
     // Fuel, upkeep and charter for the year; how many boats CSC has is platform's asset list, not the plan's.
@@ -40,7 +40,7 @@ export const EditingRates: Story = {
   },
 };
 
-/** Every bonus, under the position it pays, with each of its programs' bonus rate and shared cost rate. */
+/** Every bonus, under the position it pays and the one term it's for, if any, with each of its programs' bonus rate and shared cost rate. */
 export const Bonuses: Story = {
   play: async ({ canvas }) => {
     const rows = within(canvas.getByRole("table", { name: "Bonuses" })).getAllByRole("row");
@@ -50,7 +50,7 @@ export const Bonuses: Story = {
       "Guppies10%15%",
       "J-Pod10%15%",
       "Opti Camp5%20%",
-      "5030Summer Director",
+      "5030Summer Director · Summer",
       "Opti Camp8%20%",
     ]);
   },
@@ -67,6 +67,23 @@ export const EditingBonuses: Story = {
     await userEvent.clear(shared);
     await userEvent.type(shared, "18{Enter}");
     await expect(canvas.getByText(/1 change/)).toBeVisible();
+  },
+};
+
+/** A Plan Writer changes a salaried position's salary, hours a year and hourly rate in place, held until Apply. */
+export const EditingSalaries: Story = {
+  decorators: [
+    withPlanEditing({ settings: false, fixedCosts: false, staffTime: false, offerings: false, positions: true }),
+  ],
+  play: async ({ canvas }) => {
+    const salary = canvas.getByRole("textbox", { name: "Program Director salary" });
+    await expect(salary).toHaveValue("65,000");
+    await userEvent.clear(salary);
+    await userEvent.type(salary, "20000{Enter}");
+    const hourly = canvas.getByRole("textbox", { name: "Executive Director hourly rate" });
+    await expect(hourly).toHaveValue("");
+    await userEvent.type(hourly, "28.50{Enter}");
+    await expect(canvas.getByText(/2 changes/)).toBeVisible();
   },
 };
 

@@ -74,7 +74,10 @@ type StaffLevelRow = Pick<PlanStaffLevel, "hourly_rate_cents"> & {
   };
 };
 
-type BonusRow = Pick<PlanBonusOwner, "id" | "role_name" | "position_id"> & { account_id: Account };
+type BonusRow = Pick<PlanBonusOwner, "id" | "role_name" | "position_id"> & {
+  account_id: Account;
+  term_id: { name: string | null } | null;
+};
 
 /** The plan's staff levels with their rates, by role, then grade, as planning lists them. */
 function staffLevelsInOrder(rows: StaffLevelRow[]): OperationsAssumptions["staffLevels"] {
@@ -129,7 +132,13 @@ async function operationsAssumptions(
         fuel_per_hour_cents?: number | null;
         charter_per_day_cents?: number | null;
       }>("plan_boat_rates", [operations], ["*", "boat_class_id.id", "boat_class_id.name"]),
-      rowsOf<BonusRow>("plan_bonus_owners", planIds, ["id", "role_name", "position_id", ...accountFields]),
+      rowsOf<BonusRow>("plan_bonus_owners", planIds, [
+        "id",
+        "role_name",
+        "position_id",
+        "term_id.name",
+        ...accountFields,
+      ]),
       rowsOf<{
         id: string;
         bonus_owner_id: string;
@@ -173,6 +182,8 @@ async function operationsAssumptions(
       account: { number: b.account_id.number, name: b.account_id.name },
       // A bonus naming a position that isn't there pays no one.
       position: (b.position_id && positionName.get(b.position_id)) ?? null,
+      // The term with no name is the whole year.
+      term: b.term_id ? (b.term_id.name ?? "The year") : null,
     }))
     .sort((a, b) => a.role_name.localeCompare(b.role_name));
   return {

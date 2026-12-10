@@ -1,11 +1,12 @@
-/** The plan tables whose values a report changes, held until Apply: a Program Plan's, or Assumptions' rates and bonuses. */
+/** The plan tables whose values a report changes, held until Apply: a Program Plan's, or Assumptions' rates, bonuses and salaries. */
 export type HeldTable =
   | "plan_programs"
   | "plan_bonus_owner_products"
   | "plan_budget_lines"
   | "plan_labor_lines"
   | "plan_offerings"
-  | "plan_rates";
+  | "plan_rates"
+  | "plan_salaried_positions";
 
 export type HeldValue = string | number | boolean | null;
 
