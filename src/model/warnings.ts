@@ -31,8 +31,7 @@ const kinds: Record<string, string> = {
   no_indirect_cost_rate: "No indirect cost rate",
   no_max_capacity: "No capacity",
   no_mtdc: "Nothing in MTDC",
-  no_paid_hours: "No paid hours",
-  no_paid_hours_for_tax: "No paid hours for a tax",
+  no_paid_hours_for_tax: "No hours a year for a tax",
   no_program_mtdc: "No program with MTDC",
   no_program_settings: "No staff level or sailors per coach",
   no_rate: "No trip rate",
@@ -51,6 +50,8 @@ const kinds: Record<string, string> = {
   payroll_tax_basis: "Payroll tax with no basis",
   pool_without_offerings: "Indirect cost pool with no offerings",
   position_double_booked: "Position double-booked",
+  position_over_hours_a_year: "Booked past its hours a year",
+  // Saved before platform split a salary by booked hours (cyc-seattle/platform#500).
   position_overbooked: "Charged more than its salary",
   product_without_offerings: "Product with no offerings",
   program_area_without_offerings: "Program area with no offerings",

@@ -7,6 +7,7 @@ import {
   type PlanWarning,
   type ReportOffering,
 } from "@/model/reports";
+import { daylightOn, formatMinutes, type Daylight } from "@/model/daylight";
 import { distinct, placeOf, warningCount, worstOf } from "@/model/warnings";
 import {
   blocksOn,
@@ -28,6 +29,7 @@ import {
 } from "@/model/schedule";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { Sunrise, Sunset } from "lucide-react";
 import { SeverityIcon, WarningList } from "../warning-mark";
 import { SpanGrid, type SpanRow } from "./span-grid";
 
@@ -273,7 +275,7 @@ export function PlanCalendar({
     0,
     Math.floor(Math.min(8 * 60, ...placed.map((p) => p.start - (p.block.activities.length > 1 ? 20 : 0))) / 60),
   );
-  const last = Math.ceil(Math.max(17 * 60, ...placed.map((p) => p.end)) / 60);
+  const last = Math.ceil(Math.max(20 * 60, ...placed.map((p) => p.end)) / 60);
   const hours = Array.from({ length: last - first }, (_, i) => first + i);
   const top = (m: number) => ((m - first * 60) / 60) * HOUR;
   const programOf = (key: string) => offerings.get(key)?.program ?? key;
@@ -284,7 +286,7 @@ export function PlanCalendar({
   const ordered = (list: DayActivity[]) => [...list].sort((x, y) => x.from - y.from || rankOf(x) - rankOf(y));
   const choose = (d: string) => onDayChange(d);
   const closed = closedOn(today);
-
+  const light = daylightOn(today);
   return (
     <div className="grid gap-6">
       <div className="grid gap-2">
@@ -334,10 +336,21 @@ export function PlanCalendar({
             {longDay(today)}
             {closed && <span className="font-normal text-muted-foreground"> · Closed for {closed.name}</span>}
           </DayHeading>
+          <p className="flex items-center gap-3 text-sm text-muted-foreground">
+            <span className="flex items-center gap-1">
+              <Sunrise aria-hidden className="size-4" />
+              Sunrise {formatMinutes(light.sunrise)}
+            </span>
+            <span className="flex items-center gap-1">
+              <Sunset aria-hidden className="size-4" />
+              Sunset {formatMinutes(light.sunset)}
+            </span>
+          </p>
         </div>
         {warningsOn(today).length > 0 && <WarningList warnings={warningsOn(today)} className="max-w-3xl text-sm" />}
 
-        <div className="relative rounded-lg border bg-card" style={{ height: hours.length * HOUR }}>
+        <div className="relative overflow-hidden rounded-lg border bg-card" style={{ height: hours.length * HOUR }}>
+          <DaylightStrip light={light} from={first * 60} to={last * 60} top={top} />
           {hours.map((h, i) => (
             <div key={h} className="absolute inset-x-0 border-t first:border-t-0" style={{ top: i * HOUR }}>
               <span className="absolute top-1 left-2 text-xs text-muted-foreground">{hourName(h)}</span>
@@ -545,6 +558,81 @@ function ActivityBox({
         </ul>
       )}
     </div>
+  );
+}
+
+const LIGHT: [keyof Daylight, string][] = [
+  ["nauticalDawn", "Nautical dawn"],
+  ["dawn", "Civil dawn"],
+  ["sunrise", "Sunrise"],
+  ["sunset", "Sunset"],
+  ["dusk", "Civil dusk"],
+  ["nauticalDusk", "Nautical dusk"],
+];
+
+/**
+ * The day's light beside its hours, where no block covers it: daylight from sunrise to sunset, fading to night at
+ * nautical dawn and dusk, with a line across the day at sunrise and sunset. It opens to all six times.
+ */
+function DaylightStrip({
+  light,
+  from,
+  to,
+  top,
+}: {
+  light: Daylight;
+  from: number;
+  to: number;
+  top: (m: number) => number;
+}) {
+  const at = (m: number) => `${((m - from) / (to - from)) * 100}%`;
+  const civil = "color-mix(in oklab, var(--daylight), var(--night))";
+  const background = `linear-gradient(to bottom, ${[
+    `var(--night) ${at(light.nauticalDawn)}`,
+    `${civil} ${at(light.dawn)}`,
+    `var(--daylight) ${at(light.sunrise)}`,
+    `var(--daylight) ${at(light.sunset)}`,
+    `${civil} ${at(light.dusk)}`,
+    `var(--night) ${at(light.nauticalDusk)}`,
+  ].join(", ")})`;
+  return (
+    <>
+      {[light.sunrise, light.sunset].map(
+        (m) =>
+          m > from &&
+          m < to && (
+            <div
+              key={m}
+              aria-hidden
+              className="absolute right-0 left-12 border-t border-sun-line"
+              style={{ top: top(m) }}
+            />
+          ),
+      )}
+      <Popover>
+        <PopoverTrigger
+          openOnHover
+          delay={100}
+          aria-label="Daylight"
+          className="group absolute inset-y-0 left-10 w-5 cursor-pointer outline-none"
+        >
+          <span
+            className="absolute inset-y-0 right-0.5 w-2 group-focus-visible:ring-[3px] group-focus-visible:ring-ring/50"
+            style={{ background }}
+          />
+        </PopoverTrigger>
+        <PopoverContent side="right" className="w-auto text-xs" aria-label="Daylight">
+          <dl className="grid grid-cols-[auto_auto] gap-x-3 gap-y-0.5">
+            {LIGHT.map(([key, name]) => (
+              <div key={key} className="contents">
+                <dt className="text-muted-foreground">{name}</dt>
+                <dd className="text-right tabular-nums">{formatMinutes(light[key])}</dd>
+              </div>
+            ))}
+          </dl>
+        </PopoverContent>
+      </Popover>
+    </>
   );
 }
 

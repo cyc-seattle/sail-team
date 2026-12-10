@@ -181,6 +181,7 @@ describe("reading a Financial Plan's inputs from Directus", () => {
         ],
         account: { number: "5030", name: "Salaries" },
         position: "Program Director",
+        term: null,
       },
     ]);
     expect(operations?.boatRates.find((b) => b.boat_class === "Sailqube")).toMatchObject({

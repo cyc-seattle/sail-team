@@ -124,7 +124,9 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   term and program, an offering is named by its session. Elsewhere, such as on the Calendar, it's labelled by platform's
   `offeringNames`: "J-Pod · Spring", "Guppies · Week 3". The Calendar shows every program area, each area's row with its participants each week, and a last row with every
   program's; it and each area's
-  report keep their day in the address (`?day=<date>`). The engine's warnings and errors show where they apply (`placeOf` in `src/model/warnings.ts`): on a calendar
+  report keep their day in the address (`?day=<date>`). A Calendar day shows the light at CSC, by Shilshole Bay Marina, which suncalc works out in the browser
+  for the day in Seattle's time (`src/model/daylight.ts`): its sunrise and sunset, and a strip beside its hours fading
+  from daylight through civil twilight to night at nautical dawn and dusk, which opens to all six times. The engine's warnings and errors show where they apply (`placeOf` in `src/model/warnings.ts`): on a calendar
   day and its activity block, a program, or an offering's Enrollment row. Each program area's report lists its own in a table,
   and the Overview those about no area, with each area's count beside it. The count beside a plan's status on every
   report links there. Each report's header is where a
@@ -133,7 +135,7 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   (`src/hooks/use-plan-edits.ts`, `src/directus/plan-edits.ts`): its notes and its programs' notes save as they're
   written, and its programs' settings, fixed costs, staff time, and its offerings' capacity, target and fee are held
   until Apply, which writes each table's rows in one request and waits for platform's new numbers. On a draft's
-  Assumptions, the year's rates and each bonus's rates for each program are held until Apply the same way. Whether a cost
+  Assumptions, the year's rates, each bonus's rates for each program, and each salaried position's salary, hours a year, hourly rate and management and general share are held until Apply the same way. A salary is set, never worked out from hours, and a bonus with no term is paid for each term its programs run in. Whether a cost
   counts in MTDC is its account's (`included_in_mtdc`), so it shows but doesn't change there. A club plan's
   old address, `/plans/club/<set>`, sends people to its
   Financial Plan.

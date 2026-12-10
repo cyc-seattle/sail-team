@@ -12,8 +12,8 @@ importers:
         specifier: ^1.9.0
         version: 1.9.0(@date-fns/tz@1.5.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@cyc-seattle/platform':
-        specifier: ^25.0.0
-        version: 25.0.0(@pulumi/gcp@10.2.0(typescript@5.9.3))(@pulumi/kubernetes@4.34.2(typescript@5.9.3))(@pulumi/pulumi@3.272.0(typescript@5.9.3))
+        specifier: ^26.0.0
+        version: 26.0.0(@pulumi/gcp@10.2.0(typescript@5.9.3))(@pulumi/kubernetes@4.34.2(typescript@5.9.3))(@pulumi/pulumi@3.272.0(typescript@5.9.3))
       '@directus/sdk':
         specifier: ^27.1.0
         version: 27.1.0
@@ -68,6 +68,9 @@ importers:
       sonner:
         specifier: ^2.0.8
         version: 2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      suncalc:
+        specifier: ^2.1.4
+        version: 2.1.4
       tailwindcss:
         specifier: ^4.3.3
         version: 4.3.3
@@ -382,8 +385,8 @@ packages:
   '@cucumber/tag-expressions@9.1.0':
     resolution: {integrity: sha512-bvHjcRFZ+J1TqIa9eFNO1wGHqwx4V9ZKV3hYgkuK/VahHx73uiP4rKV3JVrvWSMrwrFvJG6C8aEwnCWSvbyFdQ==}
 
-  '@cyc-seattle/platform@25.0.0':
-    resolution: {integrity: sha512-J1ObE6D2uyiw6xZXnT/SPkMHvfJQTsjYyAc5U6SgVKapyrK70CqgYaKpfZOFYZwkT9xkS8POkTZuhtLmW1ZQog==}
+  '@cyc-seattle/platform@26.0.0':
+    resolution: {integrity: sha512-32pWCeQmaS21VP/Nuio0OJ9u5ZQxwdoHCe+4Ktdds5/jBex0ki52+2gdjRItU254ciA8nu+mFgihEhSquojfOw==}
     engines: {node: '>=22.18'}
     peerDependencies:
       '@pulumi/gcp': ^8 || ^10.0.0
@@ -4158,6 +4161,9 @@ packages:
   style-to-object@2.0.2:
     resolution: {integrity: sha512-QmbXPUylqU80HAgTOJeEOdbA40W9KtxmjMhQy+tq+b8F2aoh3aQLuy82hh2jm2qsC9hR9eI0+eQidTMydKcqRA==}
 
+  suncalc@2.1.4:
+    resolution: {integrity: sha512-V7oSdbSezigEpbqnNWKujDlZaE/QA/0w5IbP/vXX+eIF+EtiE8e9BkSapsOFZc84jJkI3QlklYTWtMqzj9tZQg==}
+
   supports-color@7.2.0:
     resolution: {integrity: sha512-qpCAvRl9stuOHveKsn7HncJRvv501qIacKzQlO/+Lwxc9+0q2wLyv4Dfvt80/DPn2pqOBsJdDiogXGR9+OvwRw==}
     engines: {node: '>=8'}
@@ -4889,7 +4895,7 @@ snapshots:
 
   '@cucumber/tag-expressions@9.1.0': {}
 
-  '@cyc-seattle/platform@25.0.0(@pulumi/gcp@10.2.0(typescript@5.9.3))(@pulumi/kubernetes@4.34.2(typescript@5.9.3))(@pulumi/pulumi@3.272.0(typescript@5.9.3))':
+  '@cyc-seattle/platform@26.0.0(@pulumi/gcp@10.2.0(typescript@5.9.3))(@pulumi/kubernetes@4.34.2(typescript@5.9.3))(@pulumi/pulumi@3.272.0(typescript@5.9.3))':
     dependencies:
       zod: 4.6.7
     optionalDependencies:
@@ -8805,6 +8811,8 @@ snapshots:
   style-to-object@2.0.2:
     dependencies:
       inline-style-parser: 0.2.9
+
+  suncalc@2.1.4: {}
 
   supports-color@7.2.0:
     dependencies:

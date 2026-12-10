@@ -38,7 +38,7 @@ a spreadsheet. Read-only reports keep plain tables.
 ## Changing a plan on its report
 
 A draft program area's report is where a Plan Writer changes its assumptions, and a draft's Assumptions where they
-change the year's rates and each bonus's rates for each program (`usePlanEdits` in `src/hooks/use-plan-edits.ts`). Its numbers are platform's, calculated from what's saved, so what changes them waits.
+change the year's rates, each bonus's rates for each program, and each salaried position's pay (`usePlanEdits` in `src/hooks/use-plan-edits.ts`). Its numbers are platform's, calculated from what's saved, so what changes them waits.
 
 - Notes save as they're written (`EditableNotes`): click a note to change it, Enter or clicking away saves it, Escape
   puts it back, and a blank note is dropped. Add note, above the list, opens a new one at the top. A note holds 280 characters at most. Delete saves at once, with Undo.

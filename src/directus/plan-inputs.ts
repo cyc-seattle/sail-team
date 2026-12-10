@@ -74,7 +74,10 @@ type StaffLevelRow = Pick<PlanStaffLevel, "hourly_rate_cents"> & {
   };
 };
 
-type BonusRow = Pick<PlanBonusOwner, "id" | "role_name" | "position_id"> & { account_id: Account };
+type BonusRow = Pick<PlanBonusOwner, "id" | "role_name" | "position_id"> & {
+  account_id: Account;
+  term_id: { name: string | null } | null;
+};
 
 /** The plan's staff levels with their rates, by role, then grade, as planning lists them. */
 function staffLevelsInOrder(rows: StaffLevelRow[]): OperationsAssumptions["staffLevels"] {
@@ -91,6 +94,7 @@ function staffLevelsInOrder(rows: StaffLevelRow[]): OperationsAssumptions["staff
 async function operationsAssumptions(
   operations: string,
   planIds: string[],
+  year: number,
 ): Promise<Omit<OperationsAssumptions, "fixedCosts" | "staffTime">> {
   const [rates, payrollTaxes, staffLevels, positions, charges, boatRates, bonuses, bonusProducts, bookings, closed] =
     await Promise.all([
@@ -129,7 +133,13 @@ async function operationsAssumptions(
         fuel_per_hour_cents?: number | null;
         charter_per_day_cents?: number | null;
       }>("plan_boat_rates", [operations], ["*", "boat_class_id.id", "boat_class_id.name"]),
-      rowsOf<BonusRow>("plan_bonus_owners", planIds, ["id", "role_name", "position_id", ...accountFields]),
+      rowsOf<BonusRow>("plan_bonus_owners", planIds, [
+        "id",
+        "role_name",
+        "position_id",
+        "term_id.name",
+        ...accountFields,
+      ]),
       rowsOf<{
         id: string;
         bonus_owner_id: string;
@@ -173,6 +183,8 @@ async function operationsAssumptions(
       account: { number: b.account_id.number, name: b.account_id.name },
       // A bonus naming a position that isn't there pays no one.
       position: (b.position_id && positionName.get(b.position_id)) ?? null,
+      // The term with no name is the whole year, which the reports head with the year.
+      term: b.term_id ? (b.term_id.name ?? String(year)) : null,
     }))
     .sort((a, b) => a.role_name.localeCompare(b.role_name));
   return {
@@ -295,7 +307,7 @@ const productFields = (path: string) =>
  * A Financial Plan's inputs, read from the plans it holds. They're read again only when its numbers are, since platform
  * calculates those again after every change to them (`useFinancialPlan`).
  */
-export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id">, plans: Plan[]) =>
+export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id" | "fiscal_year">, plans: Plan[]) =>
   queryOptions({
     queryKey: ["plan-inputs", set.id, plans.map((p) => p.id).join(",")],
     queryFn: async (): Promise<PlanInputs> => {
@@ -373,7 +385,7 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id">, plans: Pl
           "sailboats_per_powerboat",
           "notes",
         ]),
-        ops ? operationsAssumptions(ops.id, planIds) : null,
+        ops ? operationsAssumptions(ops.id, planIds, set.fiscal_year) : null,
         rowsOf<BudgetRow>("plan_budget_lines", planIds, [
           "plan_id",
           "id",

@@ -31,6 +31,7 @@ export function withPlanEditing(can: Partial<PlanEditing["can"]> = {}): Decorato
         staffTime: true,
         offerings: true,
         rates: false,
+        positions: false,
         ...can,
       },
       saveAreaNotes: async () => {},
