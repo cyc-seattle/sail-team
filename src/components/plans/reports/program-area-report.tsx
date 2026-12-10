@@ -25,6 +25,7 @@ import { Money } from "../money";
 import { NoteInfo } from "../note-info";
 import { CollapsibleSection } from "./collapsible-section";
 import { OfferingName } from "./offering-name";
+import { SubtotalRow } from "../report-table";
 import { ReportSection } from "./report-page";
 import { NotesList } from "./notes-list";
 import { WarningMark } from "../warning-mark";
@@ -272,6 +273,17 @@ const enrollmentHead: Column[] = [
 const feeHead: Column[] = [{ name: "Fee" }, { name: "Per day" }, { name: "Per hour" }];
 const budgetHead: Column[] = [{ name: "Revenue" }, { name: "Expenses" }, { name: "Net" }];
 
+/** A term's or a program's row: a subtotal when the table adds up, or just a heading over its offerings. */
+function GroupRow({ sums, className, children }: { sums: boolean; className: string; children: ReactNode }) {
+  return sums ? (
+    <SubtotalRow>{children}</SubtotalRow>
+  ) : (
+    <TableRow highlight={false} className={className}>
+      {children}
+    </TableRow>
+  );
+}
+
 /**
  * Offerings by term, then by program, each with its name first and then `cells`. Given `sums`, each term's and
  * program's row shows its subtotals; `footer` adds rows at the end, such as a total. The term rows are left out when
@@ -319,14 +331,14 @@ function GroupedTable({
         {terms.map(({ key, term, programs: own }) => (
           <Fragment key={key}>
             {showTerms && (
-              <TableRow highlight={false} className="font-semibold">
+              <GroupRow sums={!!sums} className="font-semibold">
                 <TableCell className={cn(pinned, "pt-4")}>{term ?? year ?? ""}</TableCell>
                 {subtotals(own.flatMap((p) => p.offerings))}
-              </TableRow>
+              </GroupRow>
             )}
             {own.map(({ program, offerings: listed }) => (
               <Fragment key={program}>
-                <TableRow highlight={false} className="font-medium">
+                <GroupRow sums={!!sums} className="font-medium">
                   <TableCell className={cn(pinned, showTerms ? "pl-5" : "pt-4")}>
                     <span className="inline-flex items-center gap-1">
                       {program}
@@ -334,7 +346,7 @@ function GroupedTable({
                     </span>
                   </TableCell>
                   {subtotals(listed)}
-                </TableRow>
+                </GroupRow>
                 {listed.map((o) => (
                   <TableRow key={o.key}>
                     <TableCell className={cn(pinned, showTerms ? "pl-10" : "pl-6")}>
@@ -418,8 +430,6 @@ function EnrollmentSums({ offerings }: { offerings: ReportOffering[] }) {
     </>
   );
 }
-
-const totalRow = "border-t-2 font-semibold";
 
 export interface ProgramAreaReportProps {
   /** The program area's name, such as Summer. */
@@ -527,10 +537,10 @@ export function ProgramAreaReport({
                   <InOut money={charged} label="Charged to the program area" />
                 </TableRow>
               )}
-              <TableRow highlight={false} className={totalRow}>
+              <SubtotalRow total>
                 <TableCell className={pinned}>Total</TableCell>
                 <InOut money={total ?? moneyOf(offerings)} label={area} />
-              </TableRow>
+              </SubtotalRow>
             </>
           }
         />
@@ -558,10 +568,10 @@ export function ProgramAreaReport({
           )}
           sums={(own) => <EnrollmentSums offerings={own} />}
           footer={
-            <TableRow highlight={false} className={totalRow}>
+            <SubtotalRow total>
               <TableCell className={pinned}>Total</TableCell>
               <EnrollmentSums offerings={offerings} />
-            </TableRow>
+            </SubtotalRow>
           }
         />
       </ReportSection>

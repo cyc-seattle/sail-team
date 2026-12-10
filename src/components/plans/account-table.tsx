@@ -2,6 +2,7 @@ import { ChevronRightIcon } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import { SubtotalRow } from "./report-table";
 import type { PlanWarning } from "@/model/reports";
 import { NoteInfo } from "./note-info";
 import { WarningMark } from "./warning-mark";
@@ -183,15 +184,11 @@ export function AccountTable({
               <AccountRows key={row.key} row={row} columns={columns} indent={indent} />
             ))}
             {group.footers?.map((f) => (
-              <TableRow
-                key={f.name}
-                highlight={false}
-                className={f.result ? "bg-muted/50 font-semibold" : "font-medium"}
-              >
+              <SubtotalRow key={f.name} total={!!f.result}>
                 <TableCell />
                 <TableCell>{f.name}</TableCell>
                 <Values columns={columns} values={f.values} />
-              </TableRow>
+              </SubtotalRow>
             ))}
           </Fragment>
         ))}

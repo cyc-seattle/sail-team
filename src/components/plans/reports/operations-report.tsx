@@ -5,6 +5,7 @@ import type { AccountAmount, CapitalItem, IndirectCost, MtdcRow, PlanWarning, Pr
 import { about } from "@/model/warnings";
 import { AccountTable } from "../account-table";
 import { Money } from "../money";
+import { SubtotalRow } from "../report-table";
 import { WarningMark } from "../warning-mark";
 import { FundraisingCapitalReport } from "./fundraising-capital-report";
 import { ReportSection } from "./report-page";
@@ -83,11 +84,11 @@ function IndirectByMtdc({ totals, areas }: { totals: IndirectTotals; areas: Area
           ))}
         </TableBody>
         <TableFooter className="bg-transparent">
-          <TableRow>
+          <SubtotalRow total>
             <TableCell className={pinned}>All programs</TableCell>
             <Amount cents={add(every, (p) => p.mtdc_cents)} />
             <TableCell className="text-right tabular-nums">{exactShare(add(every, (p) => p.share ?? 0))}</TableCell>
-          </TableRow>
+          </SubtotalRow>
         </TableFooter>
       </Table>
     </ReportSection>
@@ -153,12 +154,12 @@ export function OperationsReport({
             ))}
           </TableBody>
           <TableFooter className="bg-transparent">
-            <TableRow>
+            <SubtotalRow total>
               <TableCell className={pinned}>Total</TableCell>
               <Amount cents={total.revenue_cents} />
               <Amount cents={total.direct_cents} />
               <Amount cents={total.revenue_cents - total.direct_cents} colored />
-            </TableRow>
+            </SubtotalRow>
           </TableFooter>
         </Table>
       </div>

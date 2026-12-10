@@ -106,13 +106,17 @@ export const Programs: Story = {
     await expect(within(table).getByRole("columnheader", { name: "Gross margin" })).toBeVisible();
     await expect(within(table).getByRole("link", { name: "Summer" })).toBeVisible();
     await expect(within(table).getByRole("row", { name: /^Guppies/ })).toBeVisible();
-    await expect(within(table).getByRole("row", { name: /^Charged to the program area/ })).toBeVisible();
+    // What Doublehanded spends outside its programs, under it.
+    await expect(within(table).getByRole("row", { name: /^Outside its programs/ })).toBeVisible();
     const foot = [...table.querySelectorAll("tfoot tr")].map((r) => r.querySelector("td")?.textContent);
     await expect(foot).toEqual(["All programs", "Other revenue", "Not charged to a program", "Operating net"]);
   },
 };
 
-/** Sorting by Net ranks every program, highest first, each with its area's name; pressing it again turns it around. */
+/**
+ * Sorting by Net ranks every program, highest first, each with its area's name, with only their total under them;
+ * pressing it again turns it around.
+ */
 export const ProgramsByNet: Story = {
   play: async ({ canvas }) => {
     const table = canvas.getByRole("table", { name: "Programs" });
@@ -121,14 +125,20 @@ export const ProgramsByNet: Story = {
     await expect(within(table).queryByRole("link", { name: "Summer" })).toBeNull();
     const nets = [...table.querySelectorAll("tbody tr")].map((r) => money(r.querySelectorAll("td")[5]!.textContent));
     await expect(nets).toEqual([...nets].sort((a, b) => b - a));
-    await expect(within(table).getByRole("row", { name: /^Doublehanded: charged to the program area/ })).toBeVisible();
+    // Only programs: an area's own costs aren't a program, and the total is the only other row.
+    await expect(within(table).queryByRole("row", { name: /^Outside its programs/ })).toBeNull();
+    const foot = [...table.querySelectorAll("tfoot tr")].map((r) => r.querySelector("td")?.textContent);
+    await expect(foot).toEqual(["All programs"]);
     await userEvent.click(within(table).getByRole("button", { name: "Net" }));
     const after = [...table.querySelectorAll("tbody tr")].map((r) => money(r.querySelectorAll("td")[5]!.textContent));
     await expect(after).toEqual([...after].sort((a, b) => a - b));
   },
 };
 
-/** Enrollment, in participants, then each program's fee beside what a participant costs, and the same an hour. */
+/**
+ * Enrollment, in participants, then each program's fee beside what a participant costs and what's left, and the same an
+ * hour.
+ */
 export const EnrollmentAndFees: Story = {
   play: async ({ canvas }) => {
     const enrollment = canvas.getByRole("table", { name: "Enrollment" });
@@ -136,8 +146,9 @@ export const EnrollmentAndFees: Story = {
     await expect(within(enrollment).getByRole("columnheader", { name: "Participant-days" })).toBeVisible();
     const fees = canvas.getByRole("table", { name: "Fees and costs" });
     await expect(enrollment.compareDocumentPosition(fees) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    await expect(fees).toHaveTextContent("Per participant");
-    await expect(fees).toHaveTextContent("Per hour");
+    await expect(within(fees).getByRole("columnheader", { name: "Per participant" })).toHaveAttribute("colspan", "3");
+    await expect(within(fees).getByRole("columnheader", { name: "Per hour" })).toHaveAttribute("colspan", "3");
+    await expect(within(fees).getAllByRole("columnheader", { name: "Net" })).toHaveLength(2);
     await expect(fees).not.toHaveTextContent("Week 1");
     await expect(fees.querySelector("tfoot")).toHaveTextContent("All programs");
   },
