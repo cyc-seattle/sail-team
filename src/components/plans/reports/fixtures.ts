@@ -964,10 +964,11 @@ export const year: YearTotals = (() => {
   };
 })();
 
-/** Each program area's part of program service revenue and program services, then the Operations Plan's. */
+/** Each program area's part of program service revenue and program services, A to Z, then the Operations Plan's. */
 export const form990Areas = [
   ...overviewRows
     .filter((r) => r.report !== "non-program")
+    .sort((a, b) => a.name.localeCompare(b.name))
     .map((r) => ({
       key: r.report,
       name: r.name,
@@ -987,6 +988,7 @@ export const nonProgram: NonProgram = (() => {
   const line = (name: string, cents: number): LineAmount => ({ name, explanation: null, cents });
   const insurance = 1_800_000;
   const rent = 2_000_000;
+  const scholarships = form990Areas.find((a) => a.key === "non-program")!.program_cents;
   return {
     other: [
       account("4320", "Merchandise sales", year.other_cents + 600_000, [
@@ -1001,7 +1003,7 @@ export const nonProgram: NonProgram = (() => {
       account("7350", "Occupancy", rent, [line("Clubhouse fee", 1_200_000), line("Dinghy floats", 800_000)]),
       account("7530", "Insurance", insurance, [line("Insurance", insurance)]),
     ],
-    program: [account("6120", "Scholarships", 990_000, [line("Scholarships", 990_000)])],
+    program: [account("6120", "Scholarships", scholarships, [line("Scholarships", scholarships)])],
     program_service: [],
   };
 })();
