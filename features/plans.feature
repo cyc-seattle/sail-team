@@ -25,8 +25,8 @@ Feature: Seeing the Financial Plans
   and archive one, from its report or right in Planning's list. In a draft, a Plan Writer also changes a program area's
   assumptions on its report: its notes and its programs' notes save as they're written, and its programs' settings,
   fixed costs, staff time, and its offerings' capacity, target and fee wait for Apply, which calculates the numbers
-  again. On Assumptions, a Plan Writer changes the year's rates and each bonus's rates for each program. Everything else about a plan is changed
-  through their AI. Every plan and number here is made up for the run.
+  again. On a draft's Assumptions, under Staff, Revenue, Resources, Other costs and Calendar, a Plan Admin changes the
+  Operations Plan's numbers, staff levels and dates the same way. Everything else about a plan is changed through their AI. Every plan and number here is made up for the run.
 
   Rule: Planning lists every Financial Plan in one table, under its year, newest first
 
@@ -153,6 +153,28 @@ Feature: Seeing the Financial Plans
       And I see the note "No more than 4 powerboats on the water"
       When I open the draft's Assumptions
       Then I see the coach's pay of $30.00 an hour
+
+  Rule: A Plan Admin changes a draft's Operations Plan on Assumptions
+
+    Scenario: A change to a coach's pay waits for Apply
+      Given I'm a Plan Admin
+      And a draft Financial Plan whose Operations Plan pays coaches $30 an hour and has $1,000 of office costs
+      And I've signed in
+      When I open the draft's Assumptions
+      And I change the coach's pay to $32 an hour
+      Then the coach's pay is marked changed, with 1 change to apply
+      When I apply the changes
+      Then the change is applied
+      When I reload the page
+      Then the coach's pay is $32 an hour
+
+    Scenario: A Plan Writer who isn't a Plan Admin can't change them
+      Given I'm a Plan Writer
+      And a draft Financial Plan whose Operations Plan pays coaches $30 an hour and has $1,000 of office costs
+      And I've signed in
+      When I open the draft's Assumptions
+      Then I see the coach's pay of $30.00 an hour
+      And I see no way to change the Assumptions
 
   Rule: A Plan Writer changes a draft program area's assumptions on its report
 

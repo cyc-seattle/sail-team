@@ -3,7 +3,7 @@ import { useBlocker } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import type { ApplyStatus } from "@/components/plans/apply-bar";
 import type { PlanEditing } from "@/components/plans/plan-editing";
-import { canUpdateFields, type Permissions } from "@/directus/access";
+import { canAdminPlans, canUpdateFields, type Permissions } from "@/directus/access";
 import { financialPlanQuery, type FinancialPlan } from "@/directus/financial-plans";
 import { applyRows, saveNotes } from "@/directus/plan-edits";
 import type { PlanInputs } from "@/directus/plan-inputs";
@@ -23,11 +23,17 @@ import { reportKey } from "@/model/reports";
 const tableWords: Record<HeldTable, string> = {
   plan_programs: "programs",
   plan_bonus_owner_products: "bonuses",
+  plan_boat_rates: "boat rates",
   plan_budget_lines: "fixed costs",
+  plan_closed_dates: "closed days",
   plan_labor_lines: "staff time",
   plan_offerings: "offerings",
+  plan_payroll_taxes: "payroll taxes",
   plan_rates: "rates",
+  plan_revenue_charges: "charges on revenue",
+  plan_salaried_bookings: "salaried hours",
   plan_salaried_positions: "salaried staff",
+  plan_staff_levels: "staff levels",
 };
 
 /** What went wrong applying a table's changes, in words. Directus says why in its first error. */
@@ -90,6 +96,9 @@ export function usePlanEdits(
     const assumptions = report === "rates";
     if (!draft || (!area && !assumptions)) return null;
     const can = (table: string, fields: string[]) => !!area && canUpdateFields(permissions, table, fields);
+    // Only a Plan Admin changes the Operations Plan; a Plan Writer may update the same tables in a Program Plan.
+    const ops = (table: string, fields: string[]) =>
+      assumptions && canAdminPlans(permissions) && canUpdateFields(permissions, table, fields);
     const editing: PlanEditing = {
       edits,
       hold: (ref, was, value, error) =>
@@ -100,12 +109,23 @@ export function usePlanEdits(
       staffLevels: (inputs?.operations?.staffLevels ?? []).map(({ id, name }) => ({ id, name })),
       can: {
         settings: can("plan_programs", ["staff_level_id", "sailors_per_coach", "sailboats_per_powerboat"]),
-        fixedCosts: can("plan_budget_lines", ["amount_cents"]),
-        staffTime: can("plan_labor_lines", ["staff_level_id", "hours"]),
+        fixedCosts: can("plan_budget_lines", ["amount_cents"]) || ops("plan_budget_lines", ["amount_cents"]),
+        staffTime:
+          can("plan_labor_lines", ["staff_level_id", "hours"]) || ops("plan_labor_lines", ["staff_level_id", "hours"]),
         offerings: can("plan_offerings", ["capacity", "target_enrollment", "price_cents"]),
-        rates: assumptions && canUpdateFields(permissions, "plan_rates", ["name", "amount_cents", "unit"]),
+        rates: ops("plan_rates", ["name", "amount_cents", "unit"]),
         bonuses:
           assumptions && canUpdateFields(permissions, "plan_bonus_owner_products", ["bonus_rate", "shared_cost_rate"]),
+        levelRates: ops("plan_staff_levels", ["hourly_rate_cents"]),
+        salariedHours: ops("plan_salaried_bookings", ["hours"]),
+        payrollTaxes: ops("plan_payroll_taxes", ["wage_share", "hourly_cents"]),
+        charges: ops("plan_revenue_charges", ["rate"]),
+        boatRates: ops("plan_boat_rates", [
+          "fuel_per_hour_cents",
+          "maintenance_per_boat_hour_cents",
+          "charter_per_day_cents",
+        ]),
+        closedDays: ops("plan_closed_dates", ["date"]),
         positions:
           assumptions &&
           canUpdateFields(permissions, "plan_salaried_positions", [
