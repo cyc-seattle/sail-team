@@ -14,6 +14,8 @@ export interface ScheduledActivity {
   on_water_minutes: number;
   /** Its staff, then its boats: the club's own, sailor-owned, then chartered, each as people say it, such as "3 Instructors". */
   parts: string[];
+  /** Which of its parts are paid by the hour, such as a salaried position coaching at an hourly rate. */
+  hourly?: string[];
 }
 
 /**
@@ -109,11 +111,7 @@ export function scheduleOf(blocks: BlockRow[], activities: ActivityRow[], parts:
   const partsOf = (id: string) => [
     ...parts.staff
       .filter((s) => s.activity_id === id)
-      .map((s) =>
-        s.position
-          ? `${counted(s.count, s.position)}${s.pay === "hourly" ? ", by the hour" : ""}`
-          : counted(s.count, s.staff_level ?? "staff"),
-      )
+      .map((s) => (s.position ? counted(s.count, s.position) : counted(s.count, s.staff_level ?? "staff")))
       .sort(),
     ...parts.boats
       .filter((b) => b.activity_id === id && (b.count > 0 || !b.chartered))
@@ -143,6 +141,9 @@ export function scheduleOf(blocks: BlockRow[], activities: ActivityRow[], parts:
     end_time: a.end_time,
     on_water_minutes: onWaterMinutes(a),
     parts: partsOf(a.id),
+    hourly: parts.staff
+      .filter((s) => s.activity_id === a.id && s.position && s.pay === "hourly")
+      .map((s) => counted(s.count, s.position!)),
   });
   const shared: ScheduleBlock[] = blocks.map((b) => {
     const own = activities

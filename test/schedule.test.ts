@@ -99,7 +99,7 @@ describe("scheduleOf", () => {
           [
             "a",
             [
-              "1 Head Coach, by the hour",
+              "1 Head Coach",
               "2 Coaches",
               "1 powerboat",
               "3 420s",
@@ -114,6 +114,8 @@ describe("scheduleOf", () => {
       ],
       [null, [["late", []]]],
     ]);
+    // A position paid by the hour is marked, not worded.
+    expect(schedule[0]?.activities[0]?.hourly).toEqual(["1 Head Coach"]);
     expect(schedule[0]?.activities[0]?.on_water_minutes).toBe(120);
   });
 });

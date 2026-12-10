@@ -516,7 +516,6 @@ function StatementOfActivity({
           <Result name="Net change in cash" cents={change - activity.capital_purchases_cents} total />
         </TableFooter>
       </Table>
-      <p className="px-2 text-sm text-muted-foreground">No gifts with donor restrictions are planned.</p>
     </ReportSection>
   );
 }

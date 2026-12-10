@@ -67,7 +67,6 @@ export const StatementOfActivity: Story = {
         .getByRole("row", { name: /^Capital purchases/ })
         .querySelector("button"),
     ).not.toBeNull();
-    await expect(canvas.getByText("No gifts with donor restrictions are planned.")).toBeVisible();
   },
 };
 

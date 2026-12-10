@@ -174,7 +174,6 @@ Then(
     await expect(amountIn(statement, "Total operating revenue", 1)).toHaveText("$10,000");
     await expect(amountIn(statement, "Net operating income", 1)).toHaveText("$5,000");
     await expect(amountIn(programs(page), "Net operating income", 8)).toHaveText("$5,000");
-    await expect(page.getByText("No gifts with donor restrictions are planned.")).toBeVisible();
   },
 );
 

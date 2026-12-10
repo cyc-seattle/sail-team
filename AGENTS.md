@@ -128,8 +128,9 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   `offeringNames`: "J-Pod · Spring", "Guppies · Week 3". The Calendar shows every program area, each area's row with its participants each week, and a last row with every
   program's; it and each area's
   report keep their day in the address (`?day=<date>`). A Calendar day shows the light at CSC, by Shilshole Bay Marina, which suncalc works out in the browser
-  for the day in Seattle's time (`src/model/daylight.ts`): its sunrise and sunset, and a strip beside its hours fading
-  from daylight through civil twilight to night at nautical dawn and dusk, which opens to all six times. The engine's warnings and errors show where they apply (`placeOf` in `src/model/warnings.ts`): on a calendar
+  for the day in Seattle's time (`src/model/daylight.ts`): a strip beside its hours, over the hour lines, fading
+  from daylight through civil twilight to night at nautical dawn and dusk, with a line and an icon at sunrise and sunset,
+  which opens to all six times. The report pages hold no explanatory captions. The engine's warnings and errors show where they apply (`placeOf` in `src/model/warnings.ts`): on a calendar
   day and its activity block, a program, or an offering's Enrollment row. Each program area's report lists its own in a table,
   and the Overview those about no area, with each area's count beside it, but for capital's: they show on their rows in
   Capital purchases, and are marked on Cash's Capital purchases row (`isCapital`). The count beside a plan's status on every

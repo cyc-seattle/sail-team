@@ -1,5 +1,5 @@
 import { programColor } from "@cyc-seattle/platform/planning";
-import type { CSSProperties } from "react";
+import { Fragment, type CSSProperties } from "react";
 import {
   AROUND,
   numberedOfferings,
@@ -29,7 +29,7 @@ import {
 } from "@/model/schedule";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { Sunrise, Sunset } from "lucide-react";
+import { Clock, Sunrise, Sunset } from "lucide-react";
 import { SeverityIcon, WarningList } from "../warning-mark";
 import { SpanGrid, type SpanRow } from "./span-grid";
 
@@ -106,6 +106,9 @@ function placeBlocks(blocks: DayBlock[]): Placed[] {
 const SHORT = 45;
 /** Room above a block for its name. */
 const NAMED = 18;
+
+/** The gap between two activities, across or down, so a block reads as one grid. */
+const GAP = 2;
 
 /**
  * Each of a block's activities' place across it, as fractions of its width: side by side with those it overlaps, and
@@ -310,9 +313,6 @@ export function PlanCalendar({
           chosen={weekOf(today)}
           onChoose={(w) => choose(all.find((b) => weekOf(b.date) === w)?.date ?? w)}
         />
-        <p className="text-sm text-muted-foreground">
-          Target enrollment of capacity, and each area&apos;s participants that week. Choose a week for its days.
-        </p>
       </div>
 
       <section aria-labelledby="calendar-day" className="grid gap-3">
@@ -336,16 +336,6 @@ export function PlanCalendar({
             {longDay(today)}
             {closed && <span className="font-normal text-muted-foreground"> · Closed for {closed.name}</span>}
           </DayHeading>
-          <p className="flex items-center gap-3 text-sm text-muted-foreground">
-            <span className="flex items-center gap-1">
-              <Sunrise aria-hidden className="size-4" />
-              Sunrise {formatMinutes(light.sunrise)}
-            </span>
-            <span className="flex items-center gap-1">
-              <Sunset aria-hidden className="size-4" />
-              Sunset {formatMinutes(light.sunset)}
-            </span>
-          </p>
         </div>
         {warningsOn(today).length > 0 && <WarningList warnings={warningsOn(today)} className="max-w-3xl text-sm" />}
 
@@ -373,6 +363,8 @@ export function PlanCalendar({
               const own = dayWarnings.filter((w) => p.block.activities.some((a) => a.key === w.subject));
               const at = columnsOf(activities);
               const inset = framed ? 4 : 0;
+              // The room inside the block's frame, which its activities share.
+              const room = `(100% - ${2 * inset}px)`;
               return (
                 <div
                   key={p.block.key}
@@ -393,7 +385,8 @@ export function PlanCalendar({
                   {framed && (
                     <span
                       aria-hidden
-                      className="absolute left-0 truncate font-medium"
+                      // Opaque, over any activity or block it overlaps, so it stays readable.
+                      className="absolute left-0 z-20 truncate rounded-sm bg-card px-1 font-medium"
                       style={{ top: -NAMED, height: NAMED, maxWidth: "100%" }}
                     >
                       {title}
@@ -411,9 +404,9 @@ export function PlanCalendar({
                           ...colorOf(p.block.key, a.offering_id),
                           top: top(a.from) - top(p.start) + inset,
                           // Only its own time, so a short setup never runs under the activities after it.
-                          height: Math.max(4, top(a.to) - top(a.from) - 2),
-                          left: `calc(${left * 100}% + ${inset}px)`,
-                          width: `calc(${width * 100}% - ${2 * inset + 2}px)`,
+                          height: Math.max(4, top(a.to) - top(a.from) - GAP),
+                          left: `calc(${room} * ${left} + ${inset}px)`,
+                          width: `calc(${room} * ${width} - ${GAP}px)`,
                         }}
                       />
                     );
@@ -437,10 +430,10 @@ export function PlanCalendar({
 }
 
 /**
- * One activity on the day: its program and session, or for one with no offering its kind, or Shared; its times, its
- * participants, and its staff and boats, one to a line. An offering's is a pale wash of its program's color with a bar
- * of it; setup, clean up and travel are hatched; and Shared, in a column too narrow to read across, is grey and turned
- * on its side, without its times. One too short to show its staff and boats opens to them.
+ * One activity on the day: its program, then its session (or for one with no offering its kind, or Shared), its times
+ * on a line of their own, its participants, and its staff and boats, one to a line. An offering's is a pale wash of its
+ * program's color with a bar of it; setup, clean up and travel are hatched; Shared is grey. One too short to show more
+ * than its name and times shows just those. Every one opens on hover to all of it, for what doesn't fit.
  */
 function ActivityBox({
   activity: a,
@@ -474,90 +467,70 @@ function ActivityBox({
       {a.continued && <> · Continued</>}
     </>
   );
-  if (short) {
-    return (
-      <Popover>
-        <PopoverTrigger
-          openOnHover
-          delay={100}
-          className={cn(
-            className,
-            "flex cursor-pointer items-center truncate py-0 leading-none outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-            length < 20 && "text-[0.625rem]",
-          )}
-          style={style}
-        >
+  // What it is under its name: its session, and its kind when it isn't a practice.
+  const what =
+    offering && !around ? [offering.own, ...(a.kind !== "practice" ? [kindLabel(a.kind)] : [])].join(" · ") : null;
+  const participants = offering && !around ? `${offering.estimated} of ${offering.capacity} participants` : null;
+  const parts = (className?: string) =>
+    a.parts.length > 0 && (
+      <ul aria-label="Staff and boats" className={className}>
+        {a.parts.map((part) => (
+          <li key={part} className="truncate">
+            <Part part={part} hourly={a.hourly} />
+          </li>
+        ))}
+      </ul>
+    );
+  return (
+    <Popover>
+      <PopoverTrigger
+        openOnHover
+        delay={100}
+        nativeButton={false}
+        render={<div />}
+        className={cn(
+          className,
+          "cursor-default outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+          short && "flex items-center py-0 leading-none",
+          short && length < 20 && "text-[0.625rem]",
+        )}
+        style={style}
+      >
+        {short ? (
           <span className="truncate">
             {label} {times}
           </span>
-        </PopoverTrigger>
-        <PopoverContent
-          side="bottom"
-          className="w-auto max-w-xs text-xs"
-          aria-label={`${program !== null && around ? `${name} · ${kindLabel(a.kind)}` : name}${a.continued ? " · Continued" : ""}, ${times}`}
-        >
-          <p>
-            {label} · {times}
-          </p>
-          {a.parts.length > 0 ? (
-            <ul>
-              {a.parts.map((part) => (
-                <li key={part}>{part}</li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-muted-foreground">No staff or boats</p>
-          )}
-        </PopoverContent>
-      </Popover>
-    );
-  }
-  if (shared) {
-    return (
-      <div className={cn(className, "p-0")} style={style}>
-        {/* Read from the bottom up, its name first, on the left. Clipping inside the turn keeps the name when the
-            column is too narrow for its staff and boats. */}
-        <div className="size-full rotate-180 overflow-hidden px-0.5 py-1 leading-tight [writing-mode:vertical-rl]">
-          <span className="block truncate">{label}</span>
-          {a.parts.length > 0 && (
-            <ul aria-label="Staff and boats" className="mr-1">
-              {a.parts.map((part) => (
-                <li key={part} className="truncate">
-                  {part}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className={className} style={style}>
-      <span className={cn("block truncate", !around && "text-sm")}>{label}</span>
-      <span className={cn("block truncate", !around && "text-muted-foreground")}>
-        {offering && !around && <>{offering.own} · </>}
-        {program !== null && !around && a.kind !== "practice" && <>{kindLabel(a.kind)} · </>}
-        {times}
-      </span>
-      {offering && !around && (
-        <span className="block truncate">
-          {offering.estimated} of {offering.capacity} participants
-        </span>
-      )}
-      {a.parts.length > 0 && (
-        <ul
-          aria-label="Staff and boats"
-          className={cn("mt-1", !around && "border-t border-(--program)/30 pt-1 text-muted-foreground")}
-        >
-          {a.parts.map((part) => (
-            <li key={part} className="truncate">
-              {part}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+        ) : (
+          <>
+            <span className={cn("block truncate", !around && "text-sm")}>{label}</span>
+            {what && <span className="block truncate text-muted-foreground">{what}</span>}
+            {/* Muted only on a program's pale wash: Shared's grey is too dark for it. */}
+            <span className={cn("block truncate", program !== null && !around && "text-muted-foreground")}>
+              {times}
+            </span>
+            {participants && <span className="block truncate">{participants}</span>}
+            {parts(
+              cn(
+                "mt-1",
+                !around && "border-t border-(--program)/30 pt-1",
+                program !== null && !around && "text-muted-foreground",
+              ),
+            )}
+          </>
+        )}
+      </PopoverTrigger>
+      <PopoverContent
+        side="bottom"
+        className="w-auto max-w-xs text-xs"
+        aria-label={`${program !== null && around ? `${name} · ${kindLabel(a.kind)}` : name}${a.continued ? " · Continued" : ""}, ${times}`}
+      >
+        <p>{label}</p>
+        {what && <p>{what}</p>}
+        <p>{times}</p>
+        {participants && <p>{participants}</p>}
+        {a.parts.length > 0 ? parts("mt-1") : <p className="text-muted-foreground">No staff or boats</p>}
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -597,16 +570,24 @@ function DaylightStrip({
   ].join(", ")})`;
   return (
     <>
-      {[light.sunrise, light.sunset].map(
-        (m) =>
+      {(
+        [
+          [light.sunrise, Sunrise],
+          [light.sunset, Sunset],
+        ] as const
+      ).map(
+        ([m, Icon]) =>
           m > from &&
           m < to && (
-            <div
-              key={m}
-              aria-hidden
-              className="absolute right-0 left-12 border-t border-sun-line"
-              style={{ top: top(m) }}
-            />
+            <Fragment key={m}>
+              <div aria-hidden className="absolute right-0 left-12 border-t border-sun-line" style={{ top: top(m) }} />
+              {/* Over the strip, so the line's end says which it is. */}
+              <Icon
+                aria-hidden
+                className="pointer-events-none absolute left-[2.6rem] z-20 size-4 -translate-y-1/2 rounded-full bg-card p-0.5 text-muted-foreground"
+                style={{ top: top(m) }}
+              />
+            </Fragment>
           ),
       )}
       <Popover>
@@ -614,7 +595,8 @@ function DaylightStrip({
           openOnHover
           delay={100}
           aria-label="Daylight"
-          className="group absolute inset-y-0 left-10 w-5 cursor-pointer outline-none"
+          // Over the hour lines, so the strip runs unbroken from top to bottom.
+          className="group absolute inset-y-0 left-10 z-10 w-5 cursor-pointer outline-none"
         >
           <span
             className="absolute inset-y-0 right-0.5 w-2 group-focus-visible:ring-[3px] group-focus-visible:ring-ring/50"
@@ -632,6 +614,22 @@ function DaylightStrip({
           </dl>
         </PopoverContent>
       </Popover>
+    </>
+  );
+}
+
+/** One of an activity's staff or boats, with a clock when it's a position paid by the hour. */
+function Part({ part, hourly = [] }: { part: string; hourly?: string[] | undefined }) {
+  if (!hourly.includes(part)) {
+    return <>{part}</>;
+  }
+  return (
+    <>
+      {part}{" "}
+      <span title="Paid by the hour" className="inline-flex align-middle">
+        <Clock aria-hidden className="size-3" />
+        <span className="sr-only">, paid by the hour</span>
+      </span>
     </>
   );
 }
