@@ -112,6 +112,7 @@ export function usePlanEdits(
             "annual_salary_cents",
             "paid_hours_per_year",
             "hourly_coaching_rate_cents",
+            "ga_share",
           ]),
       },
       saveAreaNotes:

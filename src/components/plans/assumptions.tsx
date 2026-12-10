@@ -219,15 +219,23 @@ function SalariedStaff({ a, warnings }: { a: OperationsAssumptions; warnings: Pl
                     label={`${p.name} hourly rate`}
                   />
                 </Num>
+                <Num>
+                  <HeldNumber
+                    refTo={field(p, "ga_share")}
+                    was={p.ga_share}
+                    kind="percent"
+                    label={`${p.name} management and general share`}
+                  />
+                </Num>
               </>
             ) : (
               <>
                 <Num>{money(p.annual_salary_cents, true)}</Num>
                 <Num>{count(p.paid_hours_per_year)}</Num>
                 <Num>{money(p.hourly_coaching_rate_cents)}</Num>
+                <Num>{share(p.ga_share)}</Num>
               </>
             )}
-            <Num>{share(p.ga_share)}</Num>
             {samePool === undefined && <TableCell>{p.remainder_pool ?? none}</TableCell>}
           </TableRow>
         ))}
