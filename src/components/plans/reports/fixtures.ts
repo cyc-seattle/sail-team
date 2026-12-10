@@ -8,16 +8,15 @@ import type {
   AccountAmount,
   InAndOut,
   CapitalItem,
-  IndirectCost,
   LineAmount,
   Activity,
   ActivityAccount,
   ActivityGroup,
   ActivitySection,
   MtdcRow,
+  NonProgram,
   OverviewRow,
   PlanWarning,
-  Product,
   ProgramRow,
   ProgramSettings,
   ReportOffering,
@@ -59,14 +58,14 @@ export const overviewRows: OverviewRow[] = [
 /** Every report a Financial Plan has, in the order the switcher lists them. */
 export const reports = [
   { key: "overview", name: "Overview" },
-  { key: "form-990", name: "Form 990" },
   { key: "calendar", name: "Calendar" },
   { key: "rates", name: "Assumptions" },
   ...overviewRows
     .filter((r) => r.offerings > 0)
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((r) => ({ key: r.report, name: r.name })),
-  { key: "non-program", name: "Operations" },
+  { key: "non-program", name: "Non-program" },
+  { key: "fundraising", name: "Fundraising and capital" },
 ];
 
 const account = (number: string | null, name: string, cents: number, lines?: LineAmount[]): AccountAmount => ({
@@ -548,47 +547,6 @@ export const summerTotal = totalOf(summerStatement);
 fit(summerOfferings, summerTotal, 900_000);
 
 /** What CSC sells outside the programs. */
-export const products: Product[] = [
-  { name: "Boat storage", revenue_cents: 1_500_000, direct_cents: 300_000 },
-  { name: "Charters", id: "product-charters", revenue_cents: 700_000, direct_cents: 450_000 },
-  { name: "Merchandise", revenue_cents: 200_000, direct_cents: 150_000 },
-];
-
-export const indirectCosts: IndirectCost[] = [
-  {
-    number: "6010",
-    name: "Director's salary",
-    pool: "Management and general",
-    total_cents: 5_400_000,
-  },
-  {
-    number: "6110",
-    name: "Insurance",
-    pool: "Management and general",
-    total_cents: 1_800_000,
-  },
-  {
-    number: "6210",
-    name: "Accounting",
-    pool: "Management and general",
-    total_cents: 600_000,
-  },
-  {
-    number: "6220",
-    name: "Clubspot and QuickBooks",
-    pool: "Management and general",
-    total_cents: 450_000,
-  },
-  {
-    number: "6020",
-    name: "Program Director",
-    pool: "Program admin",
-    total_cents: 3_300_000,
-  },
-  { number: "6310", name: "Clubhouse fee", pool: "Space", total_cents: 1_200_000 },
-  { number: "6320", name: "Dinghy floats", pool: "Space", total_cents: 800_000 },
-];
-
 export const fundraising = {
   revenue: [
     account("4510", "Individual gifts", 3_000_000),
@@ -1003,6 +961,50 @@ export const year: YearTotals = (() => {
     management_cents: indirect,
     fundraising_cents: 1_050_000,
     capital_purchases_cents: 7_800_000,
+  };
+})();
+
+/** Each program area's part of program service revenue and program services, A to Z, then the Operations Plan's. */
+export const form990Areas = [
+  ...overviewRows
+    .filter((r) => r.report !== "non-program")
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((r) => ({
+      key: r.report,
+      name: r.name,
+      program_service_cents: r.revenue_cents,
+      program_cents: r.direct_cents,
+    })),
+  {
+    key: "non-program",
+    name: "Non-program",
+    program_service_cents: 0,
+    program_cents: overviewRows.find((r) => r.report === "non-program")!.direct_cents,
+  },
+];
+
+/** What no program area holds, by Form 990 group, adding up to the year's other revenue and management and general. */
+export const nonProgram: NonProgram = (() => {
+  const line = (name: string, cents: number): LineAmount => ({ name, explanation: null, cents });
+  const insurance = 1_800_000;
+  const rent = 2_000_000;
+  const scholarships = form990Areas.find((a) => a.key === "non-program")!.program_cents;
+  return {
+    other: [
+      account("4320", "Merchandise sales", year.other_cents + 600_000, [
+        line("Merchandise", year.other_cents + 600_000),
+      ]),
+      account("6220", "Cost of goods sold", -600_000, [line("Cost of goods sold", -600_000)]),
+    ],
+    management: [
+      account("7210", "Salaried wages", year.management_cents - insurance - rent, [
+        line("Director's salary", year.management_cents - insurance - rent),
+      ]),
+      account("7350", "Occupancy", rent, [line("Clubhouse fee", 1_200_000), line("Dinghy floats", 800_000)]),
+      account("7530", "Insurance", insurance, [line("Insurance", insurance)]),
+    ],
+    program: [account("6120", "Scholarships", scholarships, [line("Scholarships", scholarships)])],
+    program_service: [],
   };
 })();
 

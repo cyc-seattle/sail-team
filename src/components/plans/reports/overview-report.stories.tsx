@@ -4,12 +4,14 @@ import { withRouter } from "../../../../.storybook/with-router";
 import {
   activity,
   costedOfferings,
+  form990Areas,
   operationsNotes,
   operationsSplit,
   overviewPrograms,
   overviewRows,
   rowWarnings,
   warnings,
+  year,
 } from "./fixtures";
 import { OverviewReport } from "./overview-report";
 
@@ -28,6 +30,7 @@ const meta = {
     offerings: costedOfferings,
     warnings,
     activity,
+    form990: { year, areas: form990Areas },
   },
 } satisfies Meta<typeof OverviewReport>;
 export default meta;
@@ -35,8 +38,18 @@ type Story = StoryObj<typeof meta>;
 
 const money = (text: string | null) => Number((text ?? "").replace(/[^\d-−]/g, "").replace("−", "-"));
 
+/** Revenue and expenses, as Form 990 groups them, come first, linking to the reports that hold each line. */
+export const RevenueAndExpensesFirst: Story = {
+  play: async ({ canvas }) => {
+    const headings = canvas.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    await expect(headings.indexOf("Revenue and expenses")).toBe(headings.indexOf("Statement of activity") - 1);
+    const section = canvas.getByRole("region", { name: "Revenue and expenses" });
+    await expect(within(section).getByRole("link", { name: "Management and general" })).toBeVisible();
+  },
+};
+
 /**
- * The Statement of activity comes first: operating revenue, variable costs and general and administrative to the net
+ * The Statement of activity follows: operating revenue, variable costs and general and administrative to the net
  * operating income, which is the Programs table's, then outside support to the change in net assets, and capital
  * purchases to the net change in cash.
  */

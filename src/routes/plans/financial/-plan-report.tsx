@@ -6,7 +6,7 @@ import { FinancialPlanActions } from "@/components/plans/financial-plan-actions"
 import { PlanEditingProvider } from "@/components/plans/plan-editing";
 import { OlderNumbers } from "@/components/plans/older-numbers";
 import { OperationsReport } from "@/components/plans/reports/operations-report";
-import { Form990Report } from "@/components/plans/reports/form-990-report";
+import { FundraisingCapitalReport } from "@/components/plans/reports/fundraising-capital-report";
 import { OverviewReport } from "@/components/plans/reports/overview-report";
 import { ProgramAreaReport, type ProgramAreaReportProps } from "@/components/plans/reports/program-area-report";
 import { PlanCalendar, type PlanCalendarProps } from "@/components/plans/reports/plan-calendar";
@@ -31,7 +31,7 @@ import { fromOlderEngine, platformRelease } from "@/model/financial-plans";
 import {
   capitalList,
   fundraisingOf,
-  indirectCostsOf,
+  nonProgramOf,
   activityOf,
   operationsSplit,
   programRows,
@@ -39,20 +39,20 @@ import {
   offeringNamesOf,
   planWarnings,
   pnlRows,
-  productsOf,
   reportKey,
   reportName,
   reportsOf,
   statementOf,
-  mtdcRows,
   withResults,
   areaTotal,
   storageOf,
   yearOf,
+  yearByReport,
 } from "@/model/reports";
 
 /**
- * One report of a Financial Plan, by its key: `overview`, `calendar`, `rates`, a Program Plan's id, or `non-program`.
+ * One report of a Financial Plan, by its key: `overview`, `calendar`, `rates`, a Program Plan's id, `non-program`, or
+ * `fundraising`.
  */
 export function PlanReport({ setId, report }: { setId: string; report: string }) {
   const session = useSession();
@@ -167,6 +167,11 @@ function Report({ plan, inputs, report }: { plan: FinancialPlan; inputs: PlanInp
     .filter((p) => p.kind === "program_area")
     .sort((a, b) => reportName(a).localeCompare(reportName(b)));
   const operationsLines = results.lines.filter((l) => l.plan === operations?.id);
+  const keyOf = (id: string | null) => {
+    const plan = plans.find((p) => p.id === id);
+    return plan ? reportKey(plan) : "non-program";
+  };
+  const byReport = yearByReport(results.lines, keyOf);
   if (report === "overview") {
     const rows = overviewRows(plans, results.lines, inputs.offerings);
     return (
@@ -183,12 +188,17 @@ function Report({ plan, inputs, report }: { plan: FinancialPlan; inputs: PlanInp
         warnings={warnings}
         explained={pnlRows(results.pnl)}
         activity={activityOf(results.lines)}
+        form990={{
+          year: yearOf(results.lines),
+          areas: [...areaPlans, ...(operations ? [operations] : [])].map((p) => ({
+            key: reportKey(p),
+            name: reportName(p),
+            ...(byReport.get(reportKey(p)) ?? { program_service_cents: 0, program_cents: 0 }),
+          })),
+        }}
         positions={inputs.operations?.positions.map((p) => p.key) ?? []}
       />
     );
-  }
-  if (report === "form-990") {
-    return <Form990Report year={yearOf(results.lines)} />;
   }
   if (report === "calendar") {
     return (
@@ -215,22 +225,15 @@ function Report({ plan, inputs, report }: { plan: FinancialPlan; inputs: PlanInp
   }
   if (report === "non-program") {
     return (
-      <OperationsReport
-        products={productsOf(operationsLines, inputs.products)}
-        indirect={indirectCostsOf(results.lines)}
+      <OperationsReport year={nonProgramOf(results.lines, (id) => keyOf(id) === "non-program")} warnings={warnings} />
+    );
+  }
+  if (report === "fundraising") {
+    return (
+      <FundraisingCapitalReport
         fundraising={fundraisingOf(results.lines)}
         capital={capitalList(results, inputs.capital)}
         warnings={warnings}
-        totals={results.indirect}
-        mtdc={
-          results.indirect
-            ? areaPlans.map((p) => ({
-                key: reportKey(p),
-                name: reportName(p),
-                programs: mtdcRows(offerings[reportKey(p)] ?? [], results.lines, results.indirect!.program_mtdc_cents),
-              }))
-            : []
-        }
       />
     );
   }
