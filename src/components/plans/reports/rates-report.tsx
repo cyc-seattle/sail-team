@@ -3,7 +3,7 @@ import type { PlanWarning, StorageCost } from "@/model/reports";
 import { OperationsAssumptionsView } from "../assumptions";
 import { StorageReport } from "./storage-report";
 
-/** The rates every plan in a Financial Plan uses, which only a Plan Admin changes, then what storage costs. */
+/** The Operations Plan's inputs, which every plan in a Financial Plan uses and only a Plan Admin changes, and what storage costs. */
 export function RatesReport({
   assumptions,
   storage,
@@ -15,9 +15,10 @@ export function RatesReport({
   warnings?: PlanWarning[];
 }) {
   return (
-    <>
-      <OperationsAssumptionsView assumptions={assumptions} warnings={warnings} />
-      <StorageReport costs={storage} />
-    </>
+    <OperationsAssumptionsView
+      assumptions={assumptions}
+      warnings={warnings}
+      storage={<StorageReport costs={storage} />}
+    />
   );
 }

@@ -68,7 +68,7 @@ type LaborRow = CostRow<Pick<PlanLaborLine, "id" | "name" | "hours" | "note">> &
 type Named = { name: string };
 
 /** A plan's rate for a staff level, with the level, its role and its grade from the catalog. */
-type StaffLevelRow = Pick<PlanStaffLevel, "hourly_rate_cents"> & {
+type StaffLevelRow = Pick<PlanStaffLevel, "id" | "hourly_rate_cents"> & {
   staff_level_id: Pick<StaffLevel, "id" | "name" | "grade"> & {
     role_id: { id: string; name: string; sort: number | null };
   };
@@ -81,6 +81,7 @@ function staffLevelsInOrder(rows: StaffLevelRow[]): OperationsAssumptions["staff
   const levels = rows.map((r) => ({ ...r.staff_level_id, role_id: r.staff_level_id.role_id.id, row: r }));
   const roles = rows.map((r) => r.staff_level_id.role_id);
   return sortStaffLevels(levels, roles).map(({ id, name, row }) => ({
+    key: row.id,
     id,
     name,
     hourly_rate_cents: row.hourly_rate_cents,
@@ -102,6 +103,7 @@ async function operationsAssumptions(
         "plan_staff_levels",
         [operations],
         [
+          "id",
           "hourly_rate_cents",
           "staff_level_id.id",
           "staff_level_id.name",

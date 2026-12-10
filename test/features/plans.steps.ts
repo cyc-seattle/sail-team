@@ -461,10 +461,35 @@ Then("I see the note {string}", async ({ page }, note: string) => {
   await expect(page.getByRole("list", { name: "Notes" }).getByRole("listitem")).toHaveText(note);
 });
 
+/** The coach's row in Hourly pay. */
+const coachPay = (page: Page, club: { run: string }) =>
+  page.getByRole("table", { name: "Staff levels" }).getByRole("row", { name: new RegExp(`Coach ${club.run}`) });
+
 Then("I see the coach's pay of $30.00 an hour", async ({ page, club }) => {
-  await expect(
-    page.getByRole("table", { name: "Staff levels" }).getByRole("row", { name: new RegExp(`Coach ${club.run}`) }),
-  ).toContainText("$30.00");
+  await expect(coachPay(page, club)).toContainText("$30.00");
+});
+
+When("I change the coach's pay to $32 an hour", async ({ page, club }) => {
+  const field = coachPay(page, club).getByRole("textbox");
+  await field.fill("32");
+  await field.press("Enter");
+});
+
+Then("the coach's pay is marked changed, with 1 change to apply", async ({ page, club }) => {
+  await expect(coachPay(page, club).getByRole("textbox")).toHaveAttribute("title", "Was $30");
+  await expect(page.getByRole("region", { name: "Changes" })).toContainText("1 change to apply.");
+});
+
+Then("the change is applied", async ({ page }) => {
+  await expect(page.getByRole("region", { name: "Changes" })).not.toContainText("to apply");
+});
+
+Then("the coach's pay is $32 an hour", async ({ page, club }) => {
+  await expect(coachPay(page, club).getByRole("textbox")).toHaveValue("32");
+});
+
+Then("I see no way to change the Assumptions", async ({ page }) => {
+  await expect(page.getByRole("main").getByRole("textbox")).toHaveCount(0);
 });
 
 // Warnings. A warning is found by the closed day's name, which the test sets, so platform can reword the rest.

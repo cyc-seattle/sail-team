@@ -10,6 +10,7 @@ import {
   type FixedCost,
   type OperationsAssumptions,
   type Rate,
+  type SalariedHours,
   type StaffTime,
 } from "@/model/assumptions";
 import { formatDay } from "@/model/dates";
@@ -18,11 +19,11 @@ import type { PlanWarning } from "@/model/reports";
 import { about } from "@/model/warnings";
 import { cn } from "@/lib/utils";
 import { AccountTable, type AccountTableGroup } from "./account-table";
-import { HeldNumber, HeldSelect, HeldText } from "./held-field";
+import { HeldDate, HeldNumber, HeldSelect, HeldText } from "./held-field";
 import { usePlanEditing } from "./plan-editing";
 import { NoteInfo } from "./note-info";
 import { WarningMark } from "./warning-mark";
-import { reportSections, SectionPair } from "./reports/report-page";
+import { reportSections } from "./reports/report-page";
 
 const none = <span className="text-muted-foreground">—</span>;
 // Prices, salaries and nightly rates are whole dollars; hourly and per-mile rates keep their cents.
@@ -51,10 +52,7 @@ function Num({ children, className }: { children: ReactNode; className?: string 
   return <TableCell className={cn("text-right tabular-nums", className)}>{children}</TableCell>;
 }
 
-/**
- * A titled part of the assumptions: a section of its own, with an h2, on the Assumptions tab, and a smaller one, with
- * an h3, inside a program area's.
- */
+/** A titled table of the assumptions, with an h3 under a part of Assumptions or a program area's assumptions. */
 export function TableSection({
   title,
   level,
@@ -157,7 +155,7 @@ function BonusesTable({ bonuses, warnings }: { bonuses: Bonus[]; warnings: PlanW
       formatShare(p[name])
     );
   return (
-    <TableSection title="Bonuses" level={2}>
+    <TableSection title="Bonuses" level={3}>
       <RateTable label="Bonuses" head={["Position", "Program", "Bonus rate", "Shared cost rate"]} text={["Program"]}>
         {byAccount(bonuses.map((b) => ({ ...b, name: b.position ?? b.role_name }))).map((b) => (
           <Fragment key={b.key}>
@@ -192,7 +190,7 @@ function SalariedStaff({ a, warnings }: { a: OperationsAssumptions; warnings: Pl
   const samePool = pools.size === 1 ? [...pools][0] : undefined;
   const head = ["Position", "Salary", "Paid hours", "Coaching rate", "Management and general share"];
   return (
-    <TableSection title="Salaried staff" level={2}>
+    <TableSection title="Salaried staff" level={3}>
       <RateTable
         label="Salaried staff"
         head={samePool === undefined ? [...head, "Rest goes to"] : head}
@@ -215,117 +213,331 @@ function SalariedStaff({ a, warnings }: { a: OperationsAssumptions; warnings: Pl
 }
 
 /**
- * The rates the Operations Plan sets for the year, each kind in its own section when it has any.
+ * A part of the assumptions, such as Staff, with an h2 over its tables' h3s. It's left out when none of its tables
+ * has rows.
+ */
+function Part({ title, shown, children }: { title: string; shown: boolean; children: ReactNode }) {
+  if (!shown) return null;
+  return (
+    <section aria-label={title} className="grid content-start gap-6">
+      <h2 className="text-lg font-medium">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+/**
+ * The Operations Plan's inputs for the year, which every plan's numbers come from, in parts: Staff, Revenue,
+ * Resources, Other costs and Calendar. A Plan Admin changes them in a draft, held until Apply.
  */
 export function OperationsAssumptionsView({
   assumptions: a,
   warnings = [],
+  storage,
 }: {
   assumptions: OperationsAssumptions;
   /** Every warning in the Financial Plan; each shows on the row it names. */
   warnings?: PlanWarning[];
+  /** What storage costs, read only, at the foot of Resources. */
+  storage?: ReactNode;
 }) {
+  const can = usePlanEditing()?.can;
+  const costs = a.fixedCosts.filter((l) => !l.revenue);
+  const revenue = a.fixedCosts.filter((l) => l.revenue);
   return (
     <div className={reportSections}>
-      <SectionPair>
-        {a.rates.length > 0 && <RatesTable rates={a.rates} warnings={warnings} />}
-        {a.payrollTaxes.length > 0 && (
-          <TableSection title="Payroll taxes" level={2}>
-            <RateTable label="Payroll taxes" head={["Tax", "Rate"]}>
-              {a.payrollTaxes.map((t) => (
-                <TableRow key={t.key}>
-                  <NameCell warnings={about(warnings, t.key)}>{t.name}</NameCell>
-                  <Num>
-                    {t.wage_share !== null
-                      ? `${formatShare(t.wage_share)} of wages`
-                      : t.hourly_cents !== null
-                        ? `${formatExactCents(t.hourly_cents)} an hour worked`
-                        : none}
-                  </Num>
-                </TableRow>
-              ))}
-            </RateTable>
-          </TableSection>
+      <Part
+        title="Staff"
+        shown={
+          a.staffLevels.length +
+            a.positions.length +
+            a.salariedHours.length +
+            a.bonuses.length +
+            a.payrollTaxes.length +
+            a.staffTime.length >
+          0
+        }
+      >
+        {a.staffLevels.length > 0 && (
+          <StaffLevelsTable levels={a.staffLevels} editable={!!can?.levelRates} warnings={warnings} />
         )}
-      </SectionPair>
-      {a.staffLevels.length > 0 && (
-        <TableSection title="Staff levels" level={2}>
-          <RateTable label="Staff levels" head={["Level", "Per hour"]}>
-            {a.staffLevels.map((l) => (
-              <TableRow key={l.id}>
-                <NameCell warnings={about(warnings, l.id)}>{l.name}</NameCell>
-                <Num>{l.hourly_rate_cents === 0 ? "Volunteer" : money(l.hourly_rate_cents)}</Num>
-              </TableRow>
-            ))}
-          </RateTable>
-        </TableSection>
-      )}
-      {a.positions.length > 0 && <SalariedStaff a={a} warnings={warnings} />}
-      {a.bonuses.length > 0 && <BonusesTable bonuses={a.bonuses} warnings={warnings} />}
-      {a.salariedHours.length > 0 && (
-        <TableSection title="Salaried hours on programs" level={2}>
-          <RateTable label="Salaried hours on programs" head={["Position", "Program", "Hours"]} text={["Program"]}>
-            {a.salariedHours.map((h) => (
-              <TableRow key={h.key}>
-                <NameCell warnings={about(warnings, h.key)}>{h.position}</NameCell>
-                <TableCell>{h.booked_to}</TableCell>
-                <Num>{count(h.hours)}</Num>
-              </TableRow>
-            ))}
-          </RateTable>
-        </TableSection>
-      )}
-      {a.charges.length > 0 && (
-        <TableSection title="Charges on revenue" level={2}>
-          <AccountTable
-            label="Charges on revenue"
-            nameHead="Charge"
-            columns={[{ head: "Rate" }, { head: "Applies to", text: true }, { head: mtdc, text: true }]}
-            groups={[
-              {
-                rows: byAccount(a.charges).map((c) => ({
-                  key: c.key,
-                  number: c.account.number,
-                  name: c.name,
-                  note: c.note,
-                  values: [share(c.rate), appliesTo(c.product_kinds), inMtdc(c.in_mtdc)],
-                })),
-              },
-            ]}
-          />
-        </TableSection>
-      )}
-      {a.boatRates.length > 0 && (
-        <TableSection title="Boat rates" level={2}>
-          <RateTable label="Boat rates" head={["Boat class", "Fuel per hour", "Upkeep per hour", "Charter per day"]}>
-            {[...a.boatRates]
-              .sort((x, y) => x.boat_class.localeCompare(y.boat_class, undefined, { numeric: true }))
-              .map((b) => (
-                <TableRow key={b.key}>
-                  <NameCell warnings={about(warnings, b.boat_class_id)}>{b.boat_class}</NameCell>
-                  <Num>{money(b.fuel_per_hour_cents)}</Num>
-                  <Num>{money(b.maintenance_per_boat_hour_cents)}</Num>
-                  <Num>{money(b.charter_per_day_cents, true)}</Num>
-                </TableRow>
-              ))}
-          </RateTable>
-        </TableSection>
-      )}
-      <BudgetLines costsTitle="Fixed costs" lines={a.fixedCosts} level={2} warnings={warnings} />
-      {a.staffTime.length > 0 && <StaffTimeTable lines={a.staffTime} level={2} warnings={warnings} />}
-      {a.closedDays.length > 0 && (
-        <TableSection title="Closed days" level={2}>
-          <RateTable label="Closed days" head={["Date", "Closed for"]} text={["Closed for"]}>
-            {a.closedDays.map((d) => (
-              <TableRow key={d.key}>
-                <TableCell className="tabular-nums">{formatDay(d.date)}</TableCell>
-                <TableCell>{d.name}</TableCell>
-              </TableRow>
-            ))}
-          </RateTable>
-        </TableSection>
-      )}
+        {a.positions.length > 0 && <SalariedStaff a={a} warnings={warnings} />}
+        {a.salariedHours.length > 0 && (
+          <SalariedHoursTable hours={a.salariedHours} editable={!!can?.salariedHours} warnings={warnings} />
+        )}
+        {a.bonuses.length > 0 && <BonusesTable bonuses={a.bonuses} warnings={warnings} />}
+        {a.payrollTaxes.length > 0 && (
+          <PayrollTaxes taxes={a.payrollTaxes} editable={!!can?.payrollTaxes} warnings={warnings} />
+        )}
+        {a.staffTime.length > 0 && <StaffTimeTable lines={a.staffTime} level={3} warnings={warnings} />}
+      </Part>
+      <Part title="Revenue" shown={a.charges.length + revenue.length > 0}>
+        {a.charges.length > 0 && <ChargesTable charges={a.charges} editable={!!can?.charges} warnings={warnings} />}
+        <BudgetTable title="Other revenue" lines={revenue} cost={false} level={3} warnings={warnings} />
+      </Part>
+      <Part title="Resources" shown={a.boatRates.length > 0 || !!storage}>
+        {a.boatRates.length > 0 && (
+          <BoatRatesTable rates={a.boatRates} editable={!!can?.boatRates} warnings={warnings} />
+        )}
+        {storage}
+      </Part>
+      <Part title="Other costs" shown={a.rates.length + costs.length > 0}>
+        {a.rates.length > 0 && <RatesTable rates={a.rates} warnings={warnings} />}
+        <BudgetTable title="Fixed costs" lines={costs} cost level={3} warnings={warnings} />
+      </Part>
+      <Part title="Calendar" shown={a.closedDays.length > 0}>
+        <ClosedDaysTable days={a.closedDays} editable={!!can?.closedDays} />
+      </Part>
     </div>
+  );
+}
+
+/** Each staff level's pay an hour; a volunteer's is 0. */
+function StaffLevelsTable({
+  levels,
+  editable,
+  warnings,
+}: {
+  levels: OperationsAssumptions["staffLevels"];
+  editable: boolean;
+  warnings: PlanWarning[];
+}) {
+  return (
+    <TableSection title="Staff levels" level={3}>
+      <RateTable label="Staff levels" head={["Staff level", "Per hour"]}>
+        {levels.map((l) => (
+          <TableRow key={l.id}>
+            <NameCell warnings={about(warnings, l.id)}>{l.name}</NameCell>
+            <Num>
+              {editable ? (
+                <HeldNumber
+                  refTo={{ table: "plan_staff_levels", id: l.key, field: "hourly_rate_cents" }}
+                  was={l.hourly_rate_cents}
+                  kind="dollars"
+                  label={`${l.name} per hour`}
+                />
+              ) : l.hourly_rate_cents === 0 ? (
+                "Volunteer"
+              ) : (
+                money(l.hourly_rate_cents)
+              )}
+            </Num>
+          </TableRow>
+        ))}
+      </RateTable>
+    </TableSection>
+  );
+}
+
+/** The hours of each salaried position booked to a program or a program area. */
+function SalariedHoursTable({
+  hours,
+  editable,
+  warnings,
+}: {
+  hours: SalariedHours[];
+  editable: boolean;
+  warnings: PlanWarning[];
+}) {
+  return (
+    <TableSection title="Salaried hours on programs" level={3}>
+      <RateTable label="Salaried hours on programs" head={["Position", "Program", "Hours"]} text={["Program"]}>
+        {hours.map((h) => (
+          <TableRow key={h.key}>
+            <NameCell warnings={about(warnings, h.key)}>{h.position}</NameCell>
+            <TableCell>{h.booked_to}</TableCell>
+            <Num>
+              {editable ? (
+                <HeldNumber
+                  refTo={{ table: "plan_salaried_bookings", id: h.key, field: "hours" }}
+                  was={h.hours}
+                  kind="decimal"
+                  label={`${h.position} hours on ${h.booked_to}`}
+                />
+              ) : (
+                count(h.hours)
+              )}
+            </Num>
+          </TableRow>
+        ))}
+      </RateTable>
+    </TableSection>
+  );
+}
+
+/** Each payroll tax: a share of wages, or an amount for each hour worked, such as L&I. Its kind isn't changed here. */
+function PayrollTaxes({
+  taxes,
+  editable,
+  warnings,
+}: {
+  taxes: OperationsAssumptions["payrollTaxes"];
+  editable: boolean;
+  warnings: PlanWarning[];
+}) {
+  const field = (t: { key: string }, name: string) => ({
+    table: "plan_payroll_taxes" as const,
+    id: t.key,
+    field: name,
+  });
+  return (
+    <TableSection title="Payroll taxes" level={3}>
+      <RateTable label="Payroll taxes" head={["Tax", "Rate"]}>
+        {taxes.map((t) => (
+          <TableRow key={t.key}>
+            <NameCell warnings={about(warnings, t.key)}>{t.name}</NameCell>
+            <Num>
+              {t.wage_share !== null ? (
+                editable ? (
+                  <span className="inline-flex items-center gap-2">
+                    <HeldNumber
+                      refTo={field(t, "wage_share")}
+                      was={t.wage_share}
+                      kind="percent"
+                      places={6}
+                      label={`${t.name} share of wages`}
+                    />
+                    of wages
+                  </span>
+                ) : (
+                  `${formatShare(t.wage_share)} of wages`
+                )
+              ) : t.hourly_cents !== null ? (
+                editable ? (
+                  <span className="inline-flex items-center gap-2">
+                    <HeldNumber
+                      refTo={field(t, "hourly_cents")}
+                      was={t.hourly_cents}
+                      kind="exactDollars"
+                      label={`${t.name} an hour worked`}
+                    />
+                    an hour worked
+                  </span>
+                ) : (
+                  `${formatExactCents(t.hourly_cents)} an hour worked`
+                )
+              ) : (
+                none
+              )}
+            </Num>
+          </TableRow>
+        ))}
+      </RateTable>
+    </TableSection>
+  );
+}
+
+/** Each charge on revenue: its rate, and what it applies to, which isn't changed here. */
+function ChargesTable({
+  charges,
+  editable,
+  warnings,
+}: {
+  charges: OperationsAssumptions["charges"];
+  editable: boolean;
+  warnings: PlanWarning[];
+}) {
+  return (
+    <TableSection title="Charges on revenue" level={3}>
+      <AccountTable
+        label="Charges on revenue"
+        nameHead="Charge"
+        columns={[{ head: "Rate" }, { head: "Applies to", text: true }, { head: mtdc, text: true }]}
+        groups={[
+          {
+            rows: byAccount(charges).map((c) => ({
+              key: c.key,
+              number: c.account.number,
+              name: c.name,
+              note: c.note,
+              warnings: about(warnings, c.key),
+              values: [
+                editable ? (
+                  <HeldNumber
+                    key="rate"
+                    refTo={{ table: "plan_revenue_charges", id: c.key, field: "rate" }}
+                    was={c.rate}
+                    kind="percent"
+                    label={`${c.name} rate`}
+                  />
+                ) : (
+                  share(c.rate)
+                ),
+                appliesTo(c.product_kinds),
+                inMtdc(c.in_mtdc),
+              ],
+            })),
+          },
+        ]}
+      />
+    </TableSection>
+  );
+}
+
+/** Each boat class's fuel and upkeep an hour on the water, and a day's charter. Fuel and charter may be none. */
+function BoatRatesTable({
+  rates,
+  editable,
+  warnings,
+}: {
+  rates: OperationsAssumptions["boatRates"];
+  editable: boolean;
+  warnings: PlanWarning[];
+}) {
+  type Field = "fuel_per_hour_cents" | "maintenance_per_boat_hour_cents" | "charter_per_day_cents";
+  const cell = (b: OperationsAssumptions["boatRates"][number], name: Field, words: string, whole = false) =>
+    editable ? (
+      <HeldNumber
+        refTo={{ table: "plan_boat_rates", id: b.key, field: name }}
+        was={b[name]}
+        kind="dollars"
+        optional={name !== "maintenance_per_boat_hour_cents"}
+        label={`${b.boat_class} ${words}`}
+      />
+    ) : (
+      money(b[name], whole)
+    );
+  return (
+    <TableSection title="Boat rates" level={3}>
+      <RateTable label="Boat rates" head={["Boat class", "Fuel per hour", "Upkeep per hour", "Charter per day"]}>
+        {[...rates]
+          .sort((x, y) => x.boat_class.localeCompare(y.boat_class, undefined, { numeric: true }))
+          .map((b) => (
+            <TableRow key={b.key}>
+              <NameCell warnings={about(warnings, b.boat_class_id)}>{b.boat_class}</NameCell>
+              <Num>{cell(b, "fuel_per_hour_cents", "fuel per hour")}</Num>
+              <Num>{cell(b, "maintenance_per_boat_hour_cents", "upkeep per hour")}</Num>
+              <Num>{cell(b, "charter_per_day_cents", "charter per day", true)}</Num>
+            </TableRow>
+          ))}
+      </RateTable>
+    </TableSection>
+  );
+}
+
+/** The days the club is closed, whose dates a Plan Admin changes. */
+function ClosedDaysTable({ days, editable }: { days: OperationsAssumptions["closedDays"]; editable: boolean }) {
+  return (
+    <TableSection title="Closed days" level={3}>
+      <RateTable label="Closed days" head={["Date", "Closed for"]} text={["Closed for"]}>
+        {days.map((d) => (
+          <TableRow key={d.key}>
+            <TableCell className="tabular-nums">
+              {editable ? (
+                <HeldDate
+                  refTo={{ table: "plan_closed_dates", id: d.key, field: "date" }}
+                  was={d.date}
+                  label={`${d.name} date`}
+                />
+              ) : (
+                formatDay(d.date)
+              )}
+            </TableCell>
+            <TableCell>{d.name}</TableCell>
+          </TableRow>
+        ))}
+      </RateTable>
+    </TableSection>
   );
 }
 
@@ -371,7 +583,6 @@ function BudgetTable({
   level: 2 | 3;
   warnings: PlanWarning[];
 }) {
-  // A Program Plan's lines are changed in place on its report; an Operations Plan's, not yet (cyc-seattle/sail-team#119).
   const editable = !!usePlanEditing()?.can.fixedCosts;
   if (lines.length === 0) {
     return null;
@@ -416,7 +627,7 @@ function RatesTable({ rates, warnings }: { rates: Rate[]; warnings: PlanWarning[
   const editable = !!usePlanEditing()?.can.rates;
   const field = (r: Rate, name: string) => ({ table: "plan_rates" as const, id: r.key, field: name });
   return (
-    <TableSection title="Rates" level={2}>
+    <TableSection title="Rates" level={3}>
       <RateTable label="Rates" head={["Rate", "Unit", "Amount"]} text={["Unit"]}>
         {rates.map((r) =>
           editable && r.listed ? (

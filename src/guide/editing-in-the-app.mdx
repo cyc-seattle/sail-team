@@ -37,13 +37,14 @@ a spreadsheet. Read-only reports keep plain tables.
 
 ## Changing a plan on its report
 
-A draft program area's report is where a Plan Writer changes its assumptions, and a draft's Assumptions where they
-change the year's rates and each bonus's rates for each program (`usePlanEdits` in `src/hooks/use-plan-edits.ts`). Its numbers are platform's, calculated from what's saved, so what changes them waits.
+A draft program area's report is where a Plan Writer changes its assumptions, and a draft's Assumptions where a Plan
+Admin changes the Operations Plan's: its numbers, staff levels and dates, under Staff, Revenue, Resources, Other costs
+and Calendar (`usePlanEdits` in `src/hooks/use-plan-edits.ts`). Its numbers are platform's, calculated from what's saved, so what changes them waits.
 
 - Notes save as they're written (`EditableNotes`): click a note to change it, Enter or clicking away saves it, Escape
   puts it back, and a blank note is dropped. Add note, above the list, opens a new one at the top. A note holds 280 characters at most. Delete saves at once, with Undo.
 - A value that changes the numbers, such as a program's sailors per coach or an offering's fee, is held in place
-  (`HeldNumber`, `HeldSelect`): tinted like a Data Table's changed cell, with what it was on hover, and
+  (`HeldNumber`, `HeldSelect`, `HeldDate`): tinted like a Data Table's changed cell, with what it was on hover, and
   outlined in red with the reason when it's wrong. A bar at the foot of the window counts the changes, with Discard and
   Apply, and says the numbers don't include them yet (`ApplyBar`).
 - Apply writes them, one request per table, then says it's recalculating until platform's new numbers arrive. A refused change stays held with why; the rest stay applied. Leaving the report with changes not applied

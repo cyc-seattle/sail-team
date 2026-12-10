@@ -55,8 +55,8 @@ export interface OperationsAssumptions {
   rates: Rate[];
   /** Each payroll tax, in the plan's order: a share of wages, or an amount for each hour worked, such as L&I. */
   payrollTaxes: (Pick<PlanPayrollTax, "name" | "wage_share" | "hourly_cents"> & Keyed)[];
-  /** Each staff level's rate, by role, then grade. A volunteer's is 0. */
-  staffLevels: (Pick<PlanStaffLevel, "hourly_rate_cents"> & { id: string; name: string })[];
+  /** Each staff level's rate, by role, then grade, keyed by its plan row; `id` is the catalog's level. A volunteer's is 0. */
+  staffLevels: (Pick<PlanStaffLevel, "hourly_rate_cents"> & Keyed & { id: string; name: string })[];
   positions: (Pick<PlanSalariedPosition, "name" | "annual_salary_cents" | "paid_hours_per_year" | "ga_share"> &
     Keyed & {
       /** What it's paid an hour to coach an offering that pays it by the hour. */

@@ -1,14 +1,15 @@
 import { useId, useState } from "react";
+import { DatePicker } from "@/components/date-picker";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { formatShare } from "@/model/assumptions";
 import { heldKey, parseNumber, type FieldRef, type Held, type HeldValue } from "@/model/held-edits";
-import { formatCents } from "@/model/money";
+import { formatDay } from "@/model/dates";
+import { formatCents, formatExactCents } from "@/model/money";
 import { usePlanEditing } from "./plan-editing";
 
-/** How a number is typed and shown. */
-export type NumberKind = "count" | "decimal" | "dollars" | "percent";
+/** How a number is typed and shown. `exactDollars` keeps fractions of a cent, as L&I's hourly rate has. */
+export type NumberKind = "count" | "decimal" | "dollars" | "exactDollars" | "percent";
 
 const shown = (kind: NumberKind, v: HeldValue): string => {
   if (v === null || v === undefined) return "";
@@ -17,8 +18,11 @@ const shown = (kind: NumberKind, v: HeldValue): string => {
     case "dollars":
       // Cents only when there are some, as a mileage rate has.
       return formatCents(v, v % 100 === 0).replace("$", "");
+    case "exactDollars":
+      return formatExactCents(v).replace("$", "");
     case "percent":
-      return formatShare(v).replace("%", "");
+      // To a payroll tax's six places of a share.
+      return (v * 100).toLocaleString("en-US", { maximumFractionDigits: 4 });
     default:
       return v.toLocaleString("en-US", { maximumFractionDigits: 2 });
   }
@@ -28,23 +32,31 @@ const shown = (kind: NumberKind, v: HeldValue): string => {
 const readable = (kind: NumberKind, v: HeldValue) =>
   v === null
     ? "none"
-    : kind === "dollars"
+    : kind === "dollars" || kind === "exactDollars"
       ? `$${shown(kind, v)}`
       : kind === "percent"
         ? `${shown(kind, v)}%`
         : shown(kind, v);
 
-/** The typed text as a stored value: cents for dollars, a share for a percentage. */
-function stored(kind: NumberKind, text: string, optional: boolean): { value: HeldValue; error?: string } {
+/** `n` rounded to `places` decimal places. */
+const round = (n: number, places: number) => Math.round(n * 10 ** places) / 10 ** places;
+
+/** The typed text as a stored value: cents for dollars, a share for a percentage, each to the places platform keeps. */
+function stored(
+  kind: NumberKind,
+  text: string,
+  optional: boolean,
+  places: number,
+): { value: HeldValue; error?: string } {
   const parsed = parseNumber(text, { optional, whole: kind === "count" });
   if (parsed.error) return { value: text, error: parsed.error };
   if (parsed.value === null) return { value: null };
   if (kind === "dollars") return { value: Math.round(parsed.value * 100) };
+  if (kind === "exactDollars") return { value: round(parsed.value * 100, 4) };
   if (kind === "percent") {
-    // The share as platform keeps it, to four places.
     return parsed.value > 100
       ? { value: text, error: "Can't be over 100%" }
-      : { value: Math.round(parsed.value * 100) / 10_000 };
+      : { value: round(parsed.value / 100, places) };
   }
   return { value: parsed.value };
 }
@@ -75,6 +87,7 @@ export function HeldNumber({
   kind,
   label,
   optional = false,
+  places = 4,
   className,
 }: {
   refTo: FieldRef;
@@ -83,6 +96,8 @@ export function HeldNumber({
   label: string;
   /** Whether it may be left blank, for none. */
   optional?: boolean;
+  /** The decimal places of a share platform keeps, such as 6 for a payroll tax's. */
+  places?: number;
   className?: string;
 }) {
   const editing = usePlanEditing()!;
@@ -92,12 +107,12 @@ export function HeldNumber({
   const problemId = useId();
   const commit = () => {
     if (text === null) return;
-    const next = stored(kind, text, optional);
+    const next = stored(kind, text, optional, places);
     editing.hold(refTo, held?.was ?? was, next.value, next.error);
     setText(null);
   };
   const look = heldLook(held, kind);
-  const unit = kind === "dollars" ? "$" : null;
+  const unit = kind === "dollars" || kind === "exactDollars" ? "$" : null;
   return (
     <span className={cn("inline-grid justify-items-end", className)}>
       <span className="relative inline-flex items-center">
@@ -224,5 +239,24 @@ export function HeldSelect({
         ))}
       </SelectContent>
     </Select>
+  );
+}
+
+/** A day held until Apply, such as a closed day's date, chosen from a calendar. It can't be cleared. */
+export function HeldDate({ refTo, was, label }: { refTo: FieldRef; was: string; label: string }) {
+  const editing = usePlanEditing()!;
+  const held = editing.edits[heldKey(refTo)];
+  const value = (held ? held.value : was) as string;
+  return (
+    <span className="inline-grid" title={held ? `Was ${formatDay(String(held.was))}` : undefined}>
+      <DatePicker
+        value={value}
+        required
+        // Its name holds the day it shows, as a name must hold a control's visible text.
+        label={`${label}, ${formatDay(value)}`}
+        onChange={(day) => day && editing.hold(refTo, held?.was ?? was, day)}
+        className={cn("h-7 w-40", held && "bg-changed! dark:bg-changed!")}
+      />
+    </span>
   );
 }

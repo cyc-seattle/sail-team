@@ -612,11 +612,11 @@ export const reportAssumptions: OperationsAssumptions = {
     { key: "li", name: "L&I", wage_share: null, hourly_cents: 45.235 },
   ],
   staffLevels: [
-    { id: "jr", name: "Junior Instructor", hourly_rate_cents: 0 },
-    { id: "l1", name: "Instructor", hourly_rate_cents: 2_200 },
-    { id: "l2", name: "Senior Instructor", hourly_rate_cents: 2_600 },
-    { id: "vc", name: "Volunteer Coach", hourly_rate_cents: 0 },
-    { id: "l3", name: "Coach", hourly_rate_cents: 3_200 },
+    { key: "level-jr", id: "jr", name: "Junior Instructor", hourly_rate_cents: 0 },
+    { key: "level-l1", id: "l1", name: "Instructor", hourly_rate_cents: 2_200 },
+    { key: "level-l2", id: "l2", name: "Senior Instructor", hourly_rate_cents: 2_600 },
+    { key: "level-vc", id: "vc", name: "Volunteer Coach", hourly_rate_cents: 0 },
+    { key: "level-l3", id: "l3", name: "Coach", hourly_rate_cents: 3_200 },
   ],
   positions: [
     {
@@ -726,6 +726,7 @@ export const reportAssumptions: OperationsAssumptions = {
       key: "repairs",
       name: "Winter boat repairs",
       staff_level: "Instructor",
+      staff_level_id: "instructor",
       hours: 120,
       account: { number: "5130", name: "Boat upkeep" },
       charged_to: "Program admin",
@@ -735,6 +736,7 @@ export const reportAssumptions: OperationsAssumptions = {
       key: "training",
       name: "Staff training week",
       staff_level: "Junior Instructor",
+      staff_level_id: "junior-instructor",
       hours: 240,
       account: { number: "5010", name: "Coach wages" },
       charged_to: "Summer",

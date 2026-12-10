@@ -11,8 +11,28 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/** Every input under the part a treasurer looks for it in: Staff, Revenue, Resources, Other costs and Calendar. */
 export const Operations: Story = {
   play: async ({ canvas }) => {
+    await expect(canvas.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "Staff",
+      "Revenue",
+      "Resources",
+      "Other costs",
+      "Calendar",
+    ]);
+    await expect(
+      within(canvas.getByRole("region", { name: "Staff" }))
+        .getAllByRole("heading", { level: 3 })
+        .map((h) => h.textContent),
+    ).toEqual([
+      "Staff levels",
+      "Salaried staff",
+      "Salaried hours on programs",
+      "Bonuses",
+      "Payroll taxes",
+      "Staff time outside programs",
+    ]);
     await userEvent.hover(
       within(canvas.getByRole("row", { name: /Executive Director/ })).getByRole("button", { name: "Per hour" }),
     );
@@ -79,11 +99,49 @@ export const CostsAndDays: Story = {
     await expect(within(within(costs).getByRole("row", { name: /Insurance/ })).getByRole("checkbox")).toBeChecked();
     await expect(costs).toHaveTextContent("Program admin");
     await expect(costs).not.toHaveTextContent("Spring gala gifts");
-    await expect(canvas.getByRole("table", { name: "Revenue" })).toHaveTextContent("Spring gala gifts");
+    await expect(canvas.getByRole("table", { name: "Other revenue" })).toHaveTextContent("Spring gala gifts");
     await expect(canvas.getByRole("row", { name: /Winter boat repairs/ })).toHaveTextContent("120");
     await expect(canvas.getByRole("row", { name: /Labor Day/ })).toHaveTextContent("Sep 6, 2027");
     const hours = canvas.getByRole("table", { name: "Salaried hours on programs" });
     await expect(within(hours).getByRole("row", { name: /J-Pod/ })).toHaveTextContent("120.5");
     await expect(canvas.getByRole("row", { name: /Program Director.*\$65,000/ })).toHaveTextContent("Program admin");
+  },
+};
+
+/** A Plan Admin changes the Operations Plan's numbers, staff levels and dates in a draft, held until Apply. */
+export const EditingAsPlanAdmin: Story = {
+  decorators: [
+    withPlanEditing({
+      settings: false,
+      offerings: false,
+      rates: true,
+      bonuses: true,
+      levelRates: true,
+      salariedHours: true,
+      payrollTaxes: true,
+      charges: true,
+      boatRates: true,
+      closedDays: true,
+    }),
+  ],
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("textbox", { name: "Coach per hour" })).toHaveValue("32");
+    await expect(canvas.getByRole("textbox", { name: "WA unemployment share of wages" })).toHaveValue("0.27");
+    await expect(canvas.getByRole("textbox", { name: "L&I an hour worked" })).toHaveValue("0.45235");
+    await expect(canvas.getByRole("textbox", { name: "Card fees rate" })).toHaveValue("3");
+    await expect(canvas.getByRole("textbox", { name: "Opti fuel per hour" })).toHaveValue("");
+    await expect(canvas.getByRole("textbox", { name: "Spring gala gifts amount" })).toHaveValue("20,000");
+    await expect(canvas.getByRole("button", { name: /^Labor Day date/ })).toHaveTextContent("Sep 6, 2027");
+    // Names stay as they are; only Rates' name and unit change, since they read in a cost.
+    await expect(canvas.queryByRole("textbox", { name: /Social Security name/ })).toBeNull();
+
+    const tax = canvas.getByRole("textbox", { name: "Medicare share of wages" });
+    await userEvent.clear(tax);
+    await userEvent.type(tax, "1.5{Enter}");
+    const fuel = canvas.getByRole("textbox", { name: "RIB fuel per hour" });
+    await userEvent.clear(fuel);
+    await userEvent.type(fuel, "16{Enter}");
+    await expect(fuel).toHaveAttribute("title", "Was $15");
+    await expect(canvas.getByText(/2 changes/)).toBeVisible();
   },
 };
