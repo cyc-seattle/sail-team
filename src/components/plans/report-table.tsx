@@ -50,9 +50,15 @@ export function SubtotalRow({
  */
 const TINT = { positive: { least: 8, most: 26 }, negative: { least: 12, most: 38 } };
 
+/** The biggest figure above zero and the biggest below, in a column of tinted cells. */
+export interface TintScale {
+  positive: number;
+  negative: number;
+}
+
 /**
- * A cell tinted green above zero and red below, stronger the bigger its figure is against `most`, the biggest in its
- * column either way, so a column of nets reads at a glance whether or not it's sorted.
+ * A cell tinted green above zero and red below, stronger the bigger its figure is against the biggest of its sign in
+ * its column, so the worst loss is as plain as the best gain, however different their sizes.
  */
 export function TintedCell({
   cents,
@@ -61,13 +67,16 @@ export function TintedCell({
   children,
 }: {
   cents: number;
-  most: number;
+  most: TintScale;
   className?: string;
   children: ReactNode;
 }) {
   const range = cents < 0 ? TINT.negative : TINT.positive;
+  const biggest = cents < 0 ? most.negative : most.positive;
   const strength =
-    most === 0 || cents === 0 ? 0 : Math.round(range.least + (Math.abs(cents) / most) * (range.most - range.least));
+    biggest === 0 || cents === 0
+      ? 0
+      : Math.round(range.least + (Math.abs(cents) / biggest) * (range.most - range.least));
   const color = cents < 0 ? "--money-negative" : "--money-positive";
   return (
     <TableCell

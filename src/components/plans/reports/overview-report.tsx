@@ -33,7 +33,7 @@ import { distinct, isCapital } from "@/model/warnings";
 import { cn } from "@/lib/utils";
 import { Figure } from "../figure";
 import { Money } from "../money";
-import { ColumnGroups, SubtotalRow, TintedCell } from "../report-table";
+import { ColumnGroups, SubtotalRow, TintedCell, type TintScale } from "../report-table";
 import { WarningCount, WarningMark } from "../warning-mark";
 import { CollapsibleSection } from "./collapsible-section";
 import { NotesList } from "./notes-list";
@@ -213,11 +213,11 @@ function StepCells({
   row: Steps & { explained?: Explained | undefined };
   label: string;
   total?: Steps | undefined;
-  tint?: { gross: number; net: number } | undefined;
+  tint?: { gross: TintScale; net: TintScale } | undefined;
 }) {
   // Only where the figure is the P&L row's own, so an explanation never sits beside another number.
   const how = row.explained?.revenue_cents === row.revenue_cents ? row.explained.revenue_explanation : null;
-  const signed = (cents: number, most: number | undefined) =>
+  const signed = (cents: number, most: TintScale | undefined) =>
     most === undefined ? (
       <Amount cents={cents} colored />
     ) : (
@@ -290,10 +290,11 @@ function Programs({
   const total = totalOf(areas);
   const ranked = sort.key !== "name";
   // Tinted only in the ranked list, where no subtotal rows sit among the programs.
-  const tint = {
-    gross: Math.max(0, ...every.map((r) => Math.abs(grossMarginOf(r)))),
-    net: Math.max(0, ...every.map((r) => Math.abs(netOf(r)))),
-  };
+  const scaleOf = (values: number[]): TintScale => ({
+    positive: Math.max(0, ...values),
+    negative: Math.max(0, ...values.map((v) => -v)),
+  });
+  const tint = { gross: scaleOf(every.map(grossMarginOf)), net: scaleOf(every.map(netOf)) };
   const operating: Steps = {
     revenue_cents: total.revenue_cents + operations.other.revenue_cents + operations.organization.revenue_cents,
     direct_cents: total.direct_cents + operations.other.direct_cents + operations.organization.direct_cents,

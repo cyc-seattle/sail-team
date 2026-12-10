@@ -82,7 +82,10 @@ export const Tints: Story = {
       { name: "J Pod", revenue: 21_115, net: -7_378 },
     ];
     const total = rows.reduce((t, r) => t + r.revenue, 0);
-    const most = Math.max(...rows.map((r) => Math.abs(r.net)));
+    const most = {
+      positive: Math.max(0, ...rows.map((r) => r.net)),
+      negative: Math.max(0, ...rows.map((r) => -r.net)),
+    };
     const dollars = (n: number) => `${n < 0 ? "−" : ""}$${Math.abs(n).toLocaleString("en-US")}`;
     return (
       <Table aria-label="Programs">
