@@ -224,7 +224,9 @@ function Report({ plan, inputs, report }: { plan: FinancialPlan; inputs: PlanInp
     );
   }
   if (report === "non-program") {
-    return <OperationsReport year={nonProgramOf(results.lines, (id) => keyOf(id) === "non-program")} />;
+    return (
+      <OperationsReport year={nonProgramOf(results.lines, (id) => keyOf(id) === "non-program")} warnings={warnings} />
+    );
   }
   if (report === "fundraising") {
     return (

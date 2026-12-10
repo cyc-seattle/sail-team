@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import type { AreaYear, YearTotals } from "@/model/reports";
 import { Money } from "../money";
 import { SubtotalRow } from "../report-table";
-import { ReportSection } from "./report-page";
+import { ReportSection, SectionPair } from "./report-page";
 
 const percent = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 0 });
 
@@ -16,7 +16,7 @@ export interface Form990Area extends AreaYear {
 }
 
 /** A link to one of the Financial Plan's reports, or a section of it. */
-function ReportLink({
+export function ReportLink({
   setId,
   report,
   hash,
@@ -113,7 +113,7 @@ export function Form990({ setId, year, areas }: { setId: string; year: YearTotal
             report="non-program"
             hash={field === "program_cents" ? "program-services" : "program-service-revenue"}
           >
-            Not in a program area
+            Non-program
           </ReportLink>
         ) : (
           <ReportLink setId={setId} report={a.key}>
@@ -129,7 +129,7 @@ export function Form990({ setId, year, areas }: { setId: string; year: YearTotal
   );
   return (
     <ReportSection id="revenue-and-expenses" title="Revenue and expenses">
-      <div className="grid items-start gap-8 lg:grid-cols-2">
+      <SectionPair>
         <ShareTable
           label="Revenue by source"
           total="Total revenue"
@@ -169,7 +169,7 @@ export function Form990({ setId, year, areas }: { setId: string; year: YearTotal
             },
           ]}
         />
-      </div>
+      </SectionPair>
     </ReportSection>
   );
 }

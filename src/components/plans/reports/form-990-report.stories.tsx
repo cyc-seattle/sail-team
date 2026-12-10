@@ -27,7 +27,7 @@ export const Default: Story = {
         .map((r) => r.querySelector("td")!.textContent);
     await expect(names(revenue)).toEqual([
       "Program service revenue",
-      ...form990Areas.map((a) => (a.key === "non-program" ? "Not in a program area" : a.name)),
+      ...form990Areas.map((a) => a.name),
       "Other revenue",
       "Contributions and grants",
     ]);

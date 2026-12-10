@@ -37,7 +37,7 @@ import { Money } from "../money";
 import { ColumnGroups, SubtotalRow, TintedCell, type TintScale } from "../report-table";
 import { WarningCount, WarningMark } from "../warning-mark";
 import { CollapsibleSection } from "./collapsible-section";
-import { Form990, type Form990Area } from "./form-990-report";
+import { Form990, ReportLink, type Form990Area } from "./form-990-report";
 import { NotesList } from "./notes-list";
 import { ReportSection } from "./report-page";
 import { WarningsSection } from "./warnings-section";
@@ -519,14 +519,9 @@ function StatementOfActivity({
           <ActivityRow
             name={
               <span className="inline-flex items-center gap-1">
-                <Link
-                  to="/plans/financial/$setId/$planId"
-                  params={{ setId, planId: "fundraising" }}
-                  hash="capital"
-                  className="text-link underline"
-                >
+                <ReportLink setId={setId} report="fundraising" hash="capital">
                   Capital purchases
-                </Link>
+                </ReportLink>
                 <WarningMark warnings={capital} />
               </span>
             }

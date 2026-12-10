@@ -151,7 +151,7 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   worked out from hours, and a bonus with no term is paid for each term its programs run in. Whether a cost
   counts in MTDC is its account's (`included_in_mtdc`), so it shows but doesn't change there. A club plan's
   old address, `/plans/club/<set>`, sends people to its
-  Financial Plan.
+  Financial Plan. The Form 990 tab's, `/plans/financial/<set>/form-990`, sends them to the Overview's Revenue and expenses.
 - `src/directus/inventory.ts` reads and writes Inventory: `assets`, each with its `boats` row when it's a sailboat or
   powerboat, and `boat_classes`. `/inventory` lists every asset by kind, in a Data Table a Catalog Writer changes in place, and `/inventory/classes` each boat class with
   how many boats CSC has today. `/inventory/storage` shows each storage area (`storage_areas`, by name) with what's kept there, by boat class and kind, and the ft² its boats take against the area's own; each asset names its area in `location_id` (Location). A Catalog Writer adds and edits them in the app; an asset that leaves is disposed of
