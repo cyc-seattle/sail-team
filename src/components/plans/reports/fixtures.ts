@@ -239,7 +239,7 @@ export const doublehandedSchedule: ScheduleBlock[] = doublehandedOfferings.flatM
           start_time: "16:00:00",
           end_time: "19:00:00",
           on_water_minutes: 150,
-          parts: ["2 Coaches", "2 RIBs", "6 420s", "4 sailor-owned 420s"],
+          parts: ["2 Coaches", "2 powerboats", "6 420s", "4 sailor-owned 420s"],
         },
       ],
     });
@@ -269,7 +269,7 @@ export const doublehandedSchedule: ScheduleBlock[] = doublehandedOfferings.flatM
           start_time: "09:00:00",
           end_time: "16:00:00",
           on_water_minutes: 294,
-          parts: ["2 Coaches", "2 RIBs", "Hotel $600 (4 nights × $150)", "Regatta entry $170"],
+          parts: ["2 Coaches", "2 powerboats", "Hotel $600 (4 nights × $150)", "Regatta entry $170"],
         },
         leg("back", "16:30:00", "18:30:00"),
       ],
@@ -867,7 +867,7 @@ export const warnings: PlanWarning[] = [
     subject: "RIB",
     area: "summer",
     date: "2027-07-12",
-    message: "Guppies, Opti Camp, and Race Camp need 4 RIBs. CSC has 3.",
+    message: "Guppies, Opti Camp, and Race Camp need 4 powerboats. CSC has 3.",
   },
   {
     key: "w2",
@@ -1163,7 +1163,7 @@ export const summerSchedule: ScheduleBlock[] = summerOfferings
         name: "Summer Camp",
         activities: [
           scheduled(`setup-${date}`, null, "08:45:00", "09:00:00", ["4 Instructors"], "setup"),
-          scheduled(`shared-${date}`, null, "09:00:00", "16:00:00", ["6 RIBs"]),
+          scheduled(`shared-${date}`, null, "09:00:00", "16:00:00", ["6 powerboats"]),
           // Opti Camp before Guppies, as Directus may return them: the calendar puts them in the catalog's order.
           scheduled(`opti-${date}`, `Opti Camp-${n}`, "09:00:00", "16:00:00", ["2 Instructors", "14 Optis"]),
           scheduled(`guppies-${date}`, guppies.key, "09:00:00", "16:00:00", [

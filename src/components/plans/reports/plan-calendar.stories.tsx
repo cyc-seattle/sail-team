@@ -47,7 +47,7 @@ export const ABlock: Story = {
     const camp = canvas.getByRole("group", { name: "Summer Camp" });
     await expect(camp).toHaveTextContent("Guppies");
     await expect(camp).toHaveTextContent("Shared");
-    await expect(camp).toHaveTextContent("6 RIBs");
+    await expect(camp).toHaveTextContent("6 powerboats");
     await expect(camp).toHaveTextContent("of 10 participants");
     const text = camp.textContent ?? "";
     await expect(text.indexOf("Guppies")).toBeLessThan(text.indexOf("Opti Camp"));
@@ -83,7 +83,7 @@ export const ARegattaDay: Story = {
   play: async ({ canvas }) => {
     const day = canvas.getByRole("group", { name: "Islands Regatta" });
     await expect(day).toHaveTextContent("Travel");
-    await expect(day).toHaveTextContent("2 RIBs");
+    await expect(day).toHaveTextContent("2 powerboats");
     // A cost at one of the year's rates shows its quantity and the rate.
     await expect(day).toHaveTextContent("Hotel $600 (4 nights × $150)");
   },

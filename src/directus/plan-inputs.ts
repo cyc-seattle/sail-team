@@ -246,10 +246,10 @@ async function blockRows(planIds: string[]) {
       planIds,
       ["activity_id", "staff_level_id.name", "position_id", "count", "pay"],
     ),
-    rowsOf<Omit<PlanActivityBoats, "boat_class_id"> & { boat_class_id: { name: string } }>(
+    rowsOf<Omit<PlanActivityBoats, "boat_class_id"> & { boat_class_id: { name: string; max_capacity: number } }>(
       "plan_activity_boats",
       planIds,
-      ["*", "boat_class_id.name"],
+      ["*", "boat_class_id.name", "boat_class_id.max_capacity"],
     ),
     // Every field, since platform adds a rate and a quantity (cyc-seattle/platform#493).
     rowsOf<{
@@ -481,6 +481,7 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id" | "fiscal_y
         boats: blocks.boats.map((b) => ({
           activity_id: b.activity_id,
           boat_class: b.boat_class_id.name,
+          max_capacity: b.boat_class_id.max_capacity,
           count: b.count,
           chartered: b.chartered ?? null,
           sailor_owned: b.sailor_owned,

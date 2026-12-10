@@ -45,6 +45,8 @@ export interface BlockParts {
   boats: {
     activity_id: string;
     boat_class: string;
+    /** Its class's sailor seats: 0 is a powerboat. */
+    max_capacity: number;
     count: number;
     chartered: number | null;
     sailor_owned: number | null;
@@ -77,10 +79,10 @@ const dollars = (cents: number) => formatCents(cents, cents % 100 === 0);
 
 /** A name as many: "Opti" → "Optis", "Coach" → "Coaches"; one already plural stays. */
 const plural = (name: string) => (/s$/.test(name) ? name : /(ch|sh|x)$/.test(name) ? `${name}es` : `${name}s`);
-/** A name as one: "RIBs" → "RIB". */
+/** A name as one: "Optis" → "Opti". */
 const singular = (name: string) => name.replace(/([^s])s$/, "$1");
 
-/** A count of something, as people say it: "1 RIB", "3 Instructors". */
+/** A count of something, as people say it: "1 Opti", "3 Instructors". */
 export const counted = (n: number, name: string) => `${amount(n)} ${n === 1 ? singular(name) : plural(name)}`;
 
 /**
@@ -101,6 +103,8 @@ export function blockName(name: string, date: string, known: string[]): string |
 export function scheduleOf(blocks: BlockRow[], activities: ActivityRow[], parts: BlockParts): ScheduleBlock[] {
   const byStart = (a: ScheduledActivity, b: ScheduledActivity) =>
     (a.start_time ?? "").localeCompare(b.start_time ?? "") || (a.offering_id ?? "").localeCompare(b.offering_id ?? "");
+  // A plan's powerboats are interchangeable, and not every one is of the class it names, such as RIB.
+  const boatName = (b: BlockParts["boats"][number]) => (b.max_capacity === 0 ? "powerboat" : b.boat_class);
   // Each kind sorted, so blocks with the same parts list them alike, whatever order Directus returns them in.
   const partsOf = (id: string) => [
     ...parts.staff
@@ -113,15 +117,15 @@ export function scheduleOf(blocks: BlockRow[], activities: ActivityRow[], parts:
       .sort(),
     ...parts.boats
       .filter((b) => b.activity_id === id && (b.count > 0 || !b.chartered))
-      .map((b) => counted(b.count, b.boat_class))
+      .map((b) => counted(b.count, boatName(b)))
       .sort(),
     ...parts.boats
       .filter((b) => b.activity_id === id && (b.sailor_owned ?? 0) > 0)
-      .map((b) => counted(b.sailor_owned ?? 0, `sailor-owned ${b.boat_class}`))
+      .map((b) => counted(b.sailor_owned ?? 0, `sailor-owned ${boatName(b)}`))
       .sort(),
     ...parts.boats
       .filter((b) => b.activity_id === id && (b.chartered ?? 0) > 0)
-      .map((b) => counted(b.chartered ?? 0, `chartered ${b.boat_class}`))
+      .map((b) => counted(b.chartered ?? 0, `chartered ${boatName(b)}`))
       .sort(),
     ...parts.costs
       .filter((c) => c.activity_id === id)

@@ -198,6 +198,53 @@ export function HeldText({ refTo, was, label }: { refTo: FieldRef; was: string; 
   );
 }
 
+/** A set of choices held until Apply, such as the kinds of product a charge applies to. None chosen is stored as none. */
+export function HeldChoices({
+  refTo,
+  was,
+  options,
+  label,
+  describe,
+}: {
+  refTo: FieldRef;
+  was: string[] | null;
+  options: { id: string; name: string }[];
+  label: string;
+  /** The chosen ones in words, such as "programs and charters". */
+  describe: (ids: string[] | null) => string;
+}) {
+  const editing = usePlanEditing()!;
+  const held = editing.edits[heldKey(refTo)];
+  const value = (held ? held.value : was) as string[] | null;
+  return (
+    <Select
+      multiple
+      items={options.map((o) => ({ value: o.id, label: o.name }))}
+      value={value ?? []}
+      onValueChange={(v) => {
+        const chosen = v as string[];
+        editing.hold(refTo, held?.was ?? was, chosen.length > 0 ? chosen : null);
+      }}
+    >
+      <SelectTrigger
+        size="sm"
+        aria-label={label}
+        title={held ? `Was ${describe(held.was as string[] | null)}` : undefined}
+        className={cn("min-w-48", held && "bg-changed! dark:bg-changed!")}
+      >
+        <SelectValue>{() => describe(value)}</SelectValue>
+      </SelectTrigger>
+      <SelectContent alignItemWithTrigger={false} align="start">
+        {options.map((o) => (
+          <SelectItem key={o.id} value={o.id}>
+            {o.name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
 const NONE = "__none";
 
 /** A choice held until Apply, such as a program's staff level. */

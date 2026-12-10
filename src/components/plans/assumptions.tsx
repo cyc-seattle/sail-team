@@ -4,6 +4,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import {
   appliesTo,
   formatShare,
+  productKinds,
   type Account,
   type Bonus,
   type BonusProgram,
@@ -19,7 +20,7 @@ import type { PlanWarning } from "@/model/reports";
 import { about } from "@/model/warnings";
 import { cn } from "@/lib/utils";
 import { AccountTable, type AccountTableGroup } from "./account-table";
-import { HeldDate, HeldNumber, HeldSelect, HeldText } from "./held-field";
+import { HeldChoices, HeldDate, HeldNumber, HeldSelect, HeldText } from "./held-field";
 import { usePlanEditing } from "./plan-editing";
 import { WarningMark } from "./warning-mark";
 import { reportSections } from "./reports/report-page";
@@ -461,7 +462,13 @@ function PayrollTaxes({
   );
 }
 
-/** Each charge on revenue: its rate, and what it applies to, which isn't changed here. */
+/** The kinds of product to choose from, each named as it stands alone in a list: "Programs". */
+const kindChoices = Object.entries(productKinds).map(([id, name]) => ({
+  id,
+  name: name[0]!.toUpperCase() + name.slice(1),
+}));
+
+/** Each charge on revenue: its rate, and the kinds of product it applies to, every kind when none is chosen. */
 function ChargesTable({
   charges,
   editable,
@@ -497,7 +504,18 @@ function ChargesTable({
                 ) : (
                   share(c.rate)
                 ),
-                appliesTo(c.product_kinds),
+                editable ? (
+                  <HeldChoices
+                    key="kinds"
+                    refTo={{ table: "plan_revenue_charges", id: c.key, field: "product_kinds" }}
+                    was={c.product_kinds}
+                    options={kindChoices}
+                    label={`${c.name} applies to`}
+                    describe={appliesTo}
+                  />
+                ) : (
+                  appliesTo(c.product_kinds)
+                ),
                 inMtdc(c.in_mtdc),
               ],
             })),

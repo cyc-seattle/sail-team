@@ -190,7 +190,7 @@ export const SummerDayWithWarnings: Story = {
   args: { ...Summer.args },
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByRole("button", { name: /^Week of Jul 12/ }));
-    await expect(canvas.getByText(/need 4 RIBs/, { selector: "li span" })).toBeVisible();
+    await expect(canvas.getByText(/need 4 powerboats/, { selector: "li span" })).toBeVisible();
   },
 };
 

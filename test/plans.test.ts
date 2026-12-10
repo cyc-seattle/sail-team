@@ -235,7 +235,7 @@ describe("reading a Financial Plan's inputs from Directus", () => {
     const dock = schedule[ids.summer]!.find((b) => b.date === "2027-06-21" && b.name === "Morning dock");
     expect(dock?.activities.map((a) => [a.offering_id, a.kind, a.on_water_minutes, a.parts])).toEqual([
       [null, "setup", 0, ["3 Instructors"]],
-      [null, "practice", 180, ["2 RIBs"]],
+      [null, "practice", 180, ["2 powerboats"]],
       [`${ids.summerBudget}:Guppies Week 1`, "practice", 180, ["2 Instructors", "6 Sailqubes"]],
       [`${ids.summerBudget}:Sea Otters Week 1`, "practice", 180, ["1 Instructor"]],
       [null, "clean_up", 0, ["3 Instructors"]],
@@ -244,7 +244,7 @@ describe("reading a Financial Plan's inputs from Directus", () => {
     expect(schedule[ids.doublehanded]?.[0]).toMatchObject({ name: null });
     expect(schedule[ids.doublehanded]?.[0]?.activities[0]?.parts).toEqual([
       "2 Coaches",
-      "2 RIBs",
+      "2 powerboats",
       "3 420s",
       "3 sailor-owned 420s",
     ]);
