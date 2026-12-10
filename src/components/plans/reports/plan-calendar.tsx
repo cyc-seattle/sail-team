@@ -537,12 +537,12 @@ function DaylightStrip({
   top: (m: number) => number;
 }) {
   const at = (m: number) => `${((m - from) / (to - from)) * 100}%`;
-  const civil = "color-mix(in oklab, var(--day), var(--night))";
+  const civil = "color-mix(in oklab, var(--daylight), var(--night))";
   const background = `linear-gradient(to bottom, ${[
     `var(--night) ${at(light.nauticalDawn)}`,
     `${civil} ${at(light.dawn)}`,
-    `var(--day) ${at(light.sunrise)}`,
-    `var(--day) ${at(light.sunset)}`,
+    `var(--daylight) ${at(light.sunrise)}`,
+    `var(--daylight) ${at(light.sunset)}`,
     `${civil} ${at(light.dusk)}`,
     `var(--night) ${at(light.nauticalDusk)}`,
   ].join(", ")})`;
@@ -555,7 +555,7 @@ function DaylightStrip({
             <div
               key={m}
               aria-hidden
-              className="absolute right-0 left-12 border-t border-brand/50 dark:border-foreground/40"
+              className="absolute right-0 left-12 border-t border-sun-line"
               style={{ top: top(m) }}
             />
           ),
@@ -568,7 +568,7 @@ function DaylightStrip({
           className="group absolute inset-y-0 left-10 w-5 cursor-pointer outline-none"
         >
           <span
-            className="absolute inset-y-0 right-0.5 w-2 [--day:color-mix(in_oklab,var(--chart-5)_45%,var(--card))] [--night:var(--brand)] group-focus-visible:ring-[3px] group-focus-visible:ring-ring/50 dark:[--day:color-mix(in_oklab,var(--chart-5)_70%,var(--card))] dark:[--night:var(--sidebar-accent)]"
+            className="absolute inset-y-0 right-0.5 w-2 group-focus-visible:ring-[3px] group-focus-visible:ring-ring/50"
             style={{ background }}
           />
         </PopoverTrigger>
