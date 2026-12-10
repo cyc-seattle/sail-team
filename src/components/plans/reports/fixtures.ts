@@ -976,13 +976,13 @@ export const warnings: PlanWarning[] = [
   },
   {
     key: "w6",
-    code: "capital_unranked",
+    code: "capital_budget_line",
     category: "data",
     severity: "warning",
     subject: "launch-ramp",
     area: "non-program",
     date: null,
-    message: "Add Launch ramp repair to the capital list to rank it.",
+    message: "Launch ramp repair is on an asset account, so it's left out. Add it to the capital list instead.",
   },
 ];
 
@@ -1312,7 +1312,13 @@ export const rowWarnings: PlanWarning[] = [
     "non-program",
     "Charters isn't a program, but it's in a program area.",
   ),
-  rowWarning("r7", "capital_unranked", "capital-Trailer", "non-program", "Add Trailer to the capital list to rank it."),
+  rowWarning(
+    "r7",
+    "capital_not_asset",
+    "capital-Trailer",
+    "non-program",
+    "Trailer isn't on an asset account. It's left out.",
+  ),
 ];
 
 /** Each program's MTDC and its share: four fifths of its area's direct costs, split evenly. */

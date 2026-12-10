@@ -25,6 +25,6 @@ export const ProgramArea: Story = {
 export const Overview: Story = {
   render: () => <WarningsSection warnings={warnings.filter((w) => w.area === "non-program")} />,
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole("table", { name: "Warnings" })).toHaveTextContent("Capital not ranked");
+    await expect(canvas.getByRole("table", { name: "Warnings" })).toHaveTextContent("Capital entered as a budget line");
   },
 };
