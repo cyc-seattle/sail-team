@@ -144,6 +144,7 @@ export const EditingAsPlanAdmin: Story = {
       charges: true,
       boatRates: true,
       closedDays: true,
+      positions: true,
     }),
   ],
   play: async ({ canvas }) => {
