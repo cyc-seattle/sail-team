@@ -16,6 +16,8 @@ import {
   operationsNotes,
   overviewRows,
   nonProgram,
+  mtdcCosts,
+  indirectTotals,
   reportAssumptions,
   reports,
   form990Areas,
@@ -144,7 +146,7 @@ export const OtherRevenue: Story = {
   args: {
     current: "non-program",
     warnings: everyWarning,
-    children: <OperationsReport year={nonProgram} />,
+    children: <OperationsReport year={nonProgram} mtdc={{ costs: mtdcCosts, totals: indirectTotals }} />,
   },
 };
 
