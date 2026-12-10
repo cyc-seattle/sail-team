@@ -27,6 +27,7 @@ const tableWords: Record<HeldTable, string> = {
   plan_labor_lines: "staff time",
   plan_offerings: "offerings",
   plan_rates: "rates",
+  plan_salaried_positions: "salaried staff",
 };
 
 /** What went wrong applying a table's changes, in words. Directus says why in its first error. */
@@ -105,6 +106,14 @@ export function usePlanEdits(
         rates: assumptions && canUpdateFields(permissions, "plan_rates", ["name", "amount_cents", "unit"]),
         bonuses:
           assumptions && canUpdateFields(permissions, "plan_bonus_owner_products", ["bonus_rate", "shared_cost_rate"]),
+        positions:
+          assumptions &&
+          canUpdateFields(permissions, "plan_salaried_positions", [
+            "annual_salary_cents",
+            "paid_hours_per_year",
+            "hourly_coaching_rate_cents",
+            "ga_share",
+          ]),
       },
       saveAreaNotes:
         area && can("plans", ["notes"])

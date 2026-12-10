@@ -561,6 +561,7 @@ const programDirectorBonus: Bonus = {
   ],
   account: { number: "5030", name: "Salaries" },
   position: "Program Director",
+  term: null,
 };
 
 const fixedCost = (
@@ -706,6 +707,7 @@ export const reportAssumptions: OperationsAssumptions = {
       programs: [{ key: "summer-opti-camp", program: "Opti Camp", bonus_rate: 0.08, shared_cost_rate: 0.2 }],
       account: { number: "5030", name: "Salaries" },
       position: null,
+      term: "Summer",
     },
   ],
   fixedCosts: [
@@ -1099,10 +1101,10 @@ const rowWarning = (
 export const rowWarnings: PlanWarning[] = [
   rowWarning(
     "r1",
-    "position_overbooked",
+    "position_over_hours_a_year",
     "pd",
     "non-program",
-    "Program Director's hours on programs cost more than its salary allows, so they're cut to fit.",
+    "Program Director is booked for 2,200 hours, more than their 2,080 hours a year. 2,000 on programs, 200 on management and general.",
   ),
   rowWarning(
     "r2",
