@@ -94,6 +94,7 @@ function staffLevelsInOrder(rows: StaffLevelRow[]): OperationsAssumptions["staff
 async function operationsAssumptions(
   operations: string,
   planIds: string[],
+  year: number,
 ): Promise<Omit<OperationsAssumptions, "fixedCosts" | "staffTime">> {
   const [rates, payrollTaxes, staffLevels, positions, charges, boatRates, bonuses, bonusProducts, bookings, closed] =
     await Promise.all([
@@ -182,8 +183,8 @@ async function operationsAssumptions(
       account: { number: b.account_id.number, name: b.account_id.name },
       // A bonus naming a position that isn't there pays no one.
       position: (b.position_id && positionName.get(b.position_id)) ?? null,
-      // The term with no name is the whole year.
-      term: b.term_id ? (b.term_id.name ?? "The year") : null,
+      // The term with no name is the whole year, which the reports head with the year.
+      term: b.term_id ? (b.term_id.name ?? String(year)) : null,
     }))
     .sort((a, b) => a.role_name.localeCompare(b.role_name));
   return {
@@ -306,7 +307,7 @@ const productFields = (path: string) =>
  * A Financial Plan's inputs, read from the plans it holds. They're read again only when its numbers are, since platform
  * calculates those again after every change to them (`useFinancialPlan`).
  */
-export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id">, plans: Plan[]) =>
+export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id" | "fiscal_year">, plans: Plan[]) =>
   queryOptions({
     queryKey: ["plan-inputs", set.id, plans.map((p) => p.id).join(",")],
     queryFn: async (): Promise<PlanInputs> => {
@@ -384,7 +385,7 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id">, plans: Pl
           "sailboats_per_powerboat",
           "notes",
         ]),
-        ops ? operationsAssumptions(ops.id, planIds) : null,
+        ops ? operationsAssumptions(ops.id, planIds, set.fiscal_year) : null,
         rowsOf<BudgetRow>("plan_budget_lines", planIds, [
           "plan_id",
           "id",

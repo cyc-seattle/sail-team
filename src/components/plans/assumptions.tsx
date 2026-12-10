@@ -240,10 +240,7 @@ function SalariedStaff({ a, warnings }: { a: OperationsAssumptions; warnings: Pl
           </TableRow>
         ))}
       </RateTable>
-      <p className="text-sm text-muted-foreground">
-        A salary is what the position is paid for the year, whatever its hours.
-        {samePool && ` The rest of each salary goes to ${samePool}.`}
-      </p>
+      {samePool && <p className="text-sm text-muted-foreground">The rest of each salary goes to {samePool}.</p>}
     </TableSection>
   );
 }
