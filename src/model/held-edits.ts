@@ -11,6 +11,7 @@ export type HeldTable =
   | "plan_rates"
   | "plan_revenue_charges"
   | "plan_salaried_bookings"
+  | "plan_salaried_positions"
   | "plan_staff_levels";
 
 /** A field's value; a list is a set of choices, such as the kinds of product a charge applies to. */

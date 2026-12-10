@@ -88,6 +88,7 @@ function Found({ data, stuck, report }: { data: FinancialPlan; stuck: boolean; r
       inForce={data.inForce}
       reports={reports}
       current={report}
+      wide={report === "calendar"}
       actions={<Actions plan={data} />}
       release={data.set.status === "frozen" ? platformRelease(data.results?.platform_version ?? null) : null}
       warnings={data.results ? planWarnings(data.results.warnings, data.plans) : []}

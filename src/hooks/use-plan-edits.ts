@@ -32,6 +32,7 @@ const tableWords: Record<HeldTable, string> = {
   plan_rates: "rates",
   plan_revenue_charges: "charges on revenue",
   plan_salaried_bookings: "salaried hours",
+  plan_salaried_positions: "salaried staff",
   plan_staff_levels: "staff levels",
 };
 
@@ -125,6 +126,14 @@ export function usePlanEdits(
           "charter_per_day_cents",
         ]),
         closedDays: ops("plan_closed_dates", ["date"]),
+        positions:
+          assumptions &&
+          canUpdateFields(permissions, "plan_salaried_positions", [
+            "annual_salary_cents",
+            "paid_hours_per_year",
+            "hourly_coaching_rate_cents",
+            "ga_share",
+          ]),
       },
       saveAreaNotes:
         area && can("plans", ["notes"])

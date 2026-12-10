@@ -20,6 +20,8 @@ export interface PlanEditing {
     rates: boolean;
     /** Each bonus's rates for each program, on Assumptions. */
     bonuses: boolean;
+    /** Each salaried position's pay, on Assumptions. */
+    positions: boolean;
     /** The rest of the Operations Plan's inputs, on Assumptions. */
     levelRates: boolean;
     salariedHours: boolean;
