@@ -2,7 +2,10 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, within } from "storybook/test";
 
 import {
-  areaOfferings,
+  costedOfferings,
+  lineItemsOf,
+  operationsSplit,
+  overviewPrograms,
   capital,
   doublehandedOfferings,
   doublehandedPrograms,
@@ -70,9 +73,12 @@ export const Overview: Story = {
         note="Reviewed with the board. From the [2027 workbook](https://example.com/workbook)."
         notes={operationsNotes}
         rows={overviewRows}
-        offerings={areaOfferings}
+        programs={overviewPrograms}
+        operations={operationsSplit}
+        offerings={costedOfferings}
         warnings={warnings}
         year={year}
+        items={lineItemsOf}
       />
     ),
   },

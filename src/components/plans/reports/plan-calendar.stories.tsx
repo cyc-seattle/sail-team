@@ -27,6 +27,16 @@ type Story = StoryObj<typeof meta>;
 /** Every area's offerings over the year, and a day's blocks at their times. */
 export const Calendar: Story = {};
 
+/** Each area's row shows its participants each week, and the last row every program's. */
+export const ParticipantsPerWeek: Story = {
+  play: async ({ canvas }) => {
+    const year = canvas.getByRole("group", { name: "Year" });
+    await expect(year).toHaveTextContent("All programs");
+    // Doublehanded's eight offerings: in its first week, J-Pod, K-Pod and L-Pod's spring offerings, 12 + 14 + 8.
+    await expect(within(year).getAllByText("34").length).toBeGreaterThan(0);
+  },
+};
+
 /**
  * Each activity shows its staff and boats, one to a line, and a block's setup and clean up are its own. Its programs sit
  * side by side in the catalog's order.

@@ -48,6 +48,8 @@ export interface PlanCalendarProps {
   onDayChange: (day: string) => void;
   /** The engine's warnings; those about a day show on it. */
   warnings?: PlanWarning[];
+  /** The chosen day's heading: h2 on the Calendar, h3 in a program area's report, under its own section. */
+  dayHeading?: "h2" | "h3";
 }
 
 const HOUR = 56;
@@ -146,7 +148,14 @@ function columnsOf(list: DayActivity[]): Map<string, { left: number; width: numb
  * Every program area's calendar together: each offering over its weeks, its programs in shades of its area's color, then
  * a chosen day's activities at their times, in their blocks, each with its staff and boats.
  */
-export function PlanCalendar({ areas, closedDays, day, onDayChange, warnings = [] }: PlanCalendarProps) {
+export function PlanCalendar({
+  areas,
+  closedDays,
+  day,
+  onDayChange,
+  warnings = [],
+  dayHeading: DayHeading = "h3",
+}: PlanCalendarProps) {
   const shown = [...areas].sort((a, b) => a.name.localeCompare(b.name));
   const all = shown.flatMap((a) => a.blocks).sort((a, b) => a.date.localeCompare(b.date));
   const weeks = weeksOf(all);
@@ -154,12 +163,37 @@ export function PlanCalendar({ areas, closedDays, day, onDayChange, warnings = [
   const dayWarnings = distinct(warnings.filter((w) => placeOf(w) === "day" && shown.some((a) => a.key === w.area)));
   const warningsOn = (d: string) => dayWarnings.filter((w) => w.date === d);
 
+  // Each week's participants: every offering with an activity that week, at its target enrollment.
+  const participants = (a: CalendarArea) =>
+    weeks.map((w) =>
+      a.offerings
+        .filter((o) => a.blocks.some((b) => weekOf(b.date) === w && b.activities.some((x) => x.offering_id === o.key)))
+        .reduce((total, o) => total + o.estimated, 0),
+    );
+  const counts = (key: string, perWeek: number[], strong = false): SpanRow["spans"] =>
+    perWeek.flatMap((n, i) =>
+      n === 0
+        ? []
+        : [
+            {
+              key: `${key} ${i}`,
+              from: i,
+              to: i,
+              label: `${n} participants`,
+              content: <span className="w-full text-center">{n}</span>,
+              // Full ink: muted words over the chosen week's shading would lose their contrast.
+              className: cn("text-xs tabular-nums", strong && "font-medium"),
+            },
+          ],
+    );
+  const byArea = new Map(shown.map((a) => [a.key, participants(a)]));
+
   const offerings = new Map<string, NumberedOffering>();
   const colors = new Map<string, CSSProperties>();
   const rows = shown.flatMap((a): SpanRow[] => {
     const groups = numberedOfferings(a.offerings);
     return [
-      { key: a.key, name: a.name, heading: true, spans: [] },
+      { key: a.key, name: a.name, heading: true, spans: counts(a.key, byArea.get(a.key)!) },
       ...groups.flatMap(({ program, offerings: own }) => {
         // Keyed by area too: two areas can run programs of the same name. A program the catalog doesn't know falls back to
         // its name, so it still keeps one color.
@@ -208,6 +242,19 @@ export function PlanCalendar({ areas, closedDays, day, onDayChange, warnings = [
       }),
     ];
   });
+  // One area's own row already says it.
+  if (shown.length > 1) {
+    rows.push({
+      key: "all-programs",
+      name: "All programs",
+      heading: true,
+      spans: counts(
+        "all-programs",
+        weeks.map((_, i) => shown.reduce((total, a) => total + byArea.get(a.key)![i]!, 0)),
+        true,
+      ),
+    });
+  }
   const areaOf = new Map(shown.flatMap((a) => a.blocks.map((b) => [b.key, a.key])));
   // An activity with no offering has no program to take a color from.
   const colorOf = (blockKey: string, offeringKey: string | null) =>
@@ -261,7 +308,9 @@ export function PlanCalendar({ areas, closedDays, day, onDayChange, warnings = [
           chosen={weekOf(today)}
           onChoose={(w) => choose(all.find((b) => weekOf(b.date) === w)?.date ?? w)}
         />
-        <p className="text-sm text-muted-foreground">Target enrollment of capacity. Choose a week for its days.</p>
+        <p className="text-sm text-muted-foreground">
+          Target enrollment of capacity, and each area&apos;s participants that week. Choose a week for its days.
+        </p>
       </div>
 
       <section aria-labelledby="calendar-day" className="grid gap-3">
@@ -281,10 +330,10 @@ export function PlanCalendar({ areas, closedDays, day, onDayChange, warnings = [
               </button>
             ))}
           </div>
-          <h3 id="calendar-day" className="font-medium">
+          <DayHeading id="calendar-day" className="font-medium">
             {longDay(today)}
             {closed && <span className="font-normal text-muted-foreground"> · Closed for {closed.name}</span>}
-          </h3>
+          </DayHeading>
         </div>
         {warningsOn(today).length > 0 && <WarningList warnings={warningsOn(today)} className="max-w-3xl text-sm" />}
 

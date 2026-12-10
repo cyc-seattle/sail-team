@@ -55,8 +55,8 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   Financial Plan Actions, and the Plan Details Dialog. `src/components/plans/reports/` holds Planning itself: the
   Planning Page that lists every Financial Plan, and a Financial Plan's reports, each on a Report Page with its Report
   Nav: Overview, Calendar (Plan Calendar), Assumptions (Rates Report, with Storage), one Program Area Report for each
-  program area, and Operations (Operations Report), with other revenue, Indirect costs, Fundraising and Capital purchases
-  ([#63](https://github.com/cyc-seattle/sail-team/issues/63)). Their words are platform's planning glossary
+  program area, and Operations (Operations Report), with other revenue, Indirect costs, Indirect costs by MTDC,
+  Fundraising and Capital purchases ([#63](https://github.com/cyc-seattle/sail-team/issues/63)). Their words are platform's planning glossary
   (`docs/glossary.md`, cyc-seattle/platform#478), and the style guide's Words.
   `src/components/teams/` holds Teams: the Teams List, and a race team's Team Page, with its Overview and its Roster
   (`src/components/roster/`).
@@ -96,11 +96,18 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   settings, each offering with its activities, and the Operations Plan's rates, with each bonus's bonus rate and
   shared cost rate for each program (`plan_bonus_owner_products`). `src/model/reports.ts` makes each report from those and the results: an offering's part of a pool (`pool:`
   lines) is a plan's indirect costs, under the pool its line names in `pool_id`, and everything else of its own is
-  direct. Nothing is read from a line's name. The Overview's Year is revenue by source, by the top line of each revenue account's Form
-  990 line (platform's `revenueSource`, over every `form_990_lines` row), with the organization's cost of goods sold
-  account netted from other revenue, then expenses by function, then the change in net assets less capital purchases (`yearOf`). Below it, Indirect costs by MTDC shows the
-  year's indirect costs, the programs' MTDC and the indirect cost rate, all as platform stored them in `plan_results`
-  (cyc-seattle/platform#498), then each program's MTDC, its share, and the indirect costs its offerings take
+  direct. Nothing is read from a line's name. The Overview is for the board, in the order it asks: Cash, then Revenue
+  and expenses, then Programs. Cash is the programs' net, other revenue's, and what's not charged to a program (the
+  Operations Plan's lines on no offering, `operationsSplit`), which are the operating net, then contributions and
+  grants less fundraising, which make the change in net assets, less capital purchases. Revenue and expenses is revenue
+  by source, by the top line of each revenue account's Form 990 line (platform's `revenueSource`, over every
+  `form_990_lines` row), with the organization's cost of goods sold account netted from other revenue, and expenses by
+  function (`yearOf`), then Line items: every account, split into the programs' own, their indirect costs, and the
+  organization's (`lineItems`). Programs is each program from revenue to net under its area (`programRows`), with a
+  bar under each figure (`src/components/cell-bar.tsx`); sorted by a figure, it's one ranked list. Fees and costs sets
+  each program's fee beside what a participant costs, indirect costs included, and the same an hour on the water.
+  Operations' Indirect costs by MTDC shows the year's indirect costs, the programs' MTDC and the indirect cost rate, all
+  as platform stored them in `plan_results` (cyc-seattle/platform#498), then each program's MTDC and its share
   (`mtdcRows`). The app never calculates the rate. `/plans` lists every Financial Plan under its year,
   newest first, with the day each is active from: a plan is active from its `effective_from`, and the one in force on a day is its year's
   with the latest date on or before it (`inForce` in `src/model/financial-plans.ts`, cyc-seattle/platform#251). Its
@@ -115,7 +122,8 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   Operations Plan's `plan_terms`, which an offering names by `term_id` (cyc-seattle/platform#457). A term's name
   leaves out the year; the one with no name covers the whole year, and the reports head it with the year. Under its
   term and program, an offering is named by its session. Elsewhere, such as on the Calendar, it's labelled by platform's
-  `offeringNames`: "J-Pod · Spring", "Guppies · Week 3". The Calendar shows every program area, and it and each area's
+  `offeringNames`: "J-Pod · Spring", "Guppies · Week 3". The Calendar shows every program area, each area's row with its participants each week, and a last row with every
+  program's; it and each area's
   report keep their day in the address (`?day=<date>`). The engine's warnings and errors show where they apply (`placeOf` in `src/model/warnings.ts`): on a calendar
   day and its activity block, a program, or an offering's Enrollment row. Each program area's report lists its own in a table,
   and the Overview those about no area, with each area's count beside it. The count beside a plan's status on every

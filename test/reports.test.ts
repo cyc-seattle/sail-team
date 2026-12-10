@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  budget,
   capitalList,
   defaultSort,
   netOf,
@@ -15,6 +14,10 @@ import {
   notesOf,
   yearOf,
   sortRows,
+  lineItems,
+  lineItemTotal,
+  operationsSplit,
+  programRows,
   type OverviewRow,
   type ReportOffering,
   withResults,
@@ -38,24 +41,24 @@ const row = (name: string, revenue: number, offerings = 1): OverviewRow => ({
 });
 
 describe("sortRows", () => {
-  const rows = [row("Operations", 900, 0), row("Adventure", 100), row("Summer", 500)];
+  const rows = [row("Adventure", 100), row("Summer", 500), row("Doublehanded", 300)];
 
-  it("puts the largest revenue first, and Operations last", () => {
-    expect(sortRows(rows, defaultSort).map((r) => r.name)).toEqual(["Summer", "Adventure", "Operations"]);
+  it("opens by name, from A", () => {
+    expect(sortRows(rows, defaultSort).map((r) => r.name)).toEqual(["Adventure", "Doublehanded", "Summer"]);
   });
 
-  it("sorts by name from A, and keeps Operations last", () => {
-    expect(sortRows(rows, nextSort(defaultSort, "name")).map((r) => r.name)).toEqual([
-      "Adventure",
+  it("ranks by a figure, largest first", () => {
+    expect(sortRows(rows, nextSort(defaultSort, "revenue_cents")).map((r) => r.name)).toEqual([
       "Summer",
-      "Operations",
+      "Doublehanded",
+      "Adventure",
     ]);
   });
 });
 
 describe("nextSort", () => {
   it("turns the same column around, and starts another from the largest", () => {
-    expect(nextSort(defaultSort, "revenue_cents")).toEqual({ key: "revenue_cents", descending: false });
+    expect(nextSort(defaultSort, "name")).toEqual({ key: "name", descending: true });
     expect(nextSort(defaultSort, "net_cents")).toEqual({ key: "net_cents", descending: true });
   });
 });
@@ -153,8 +156,24 @@ describe("fees", () => {
 
   it("averages each program's fees over its sailors, days and hours", () => {
     expect(fees(guppies)).toEqual([
-      { name: "Guppies", per_offering_cents: 30_000, per_day_cents: 6_000, per_hour_cents: 1_500 },
+      {
+        name: "Guppies",
+        per_offering_cents: 30_000,
+        per_day_cents: 6_000,
+        per_hour_cents: 1_500,
+        cost_per_participant_cents: 0,
+        cost_per_hour_cents: 0,
+      },
     ]);
+  });
+
+  it("divides what the offerings cost, their indirect costs included, by their participants and their hours", () => {
+    const costed = guppies.map((o) => ({ ...o, expense_cents: 150_000 }));
+    expect(fees(costed)[0]).toMatchObject({ cost_per_participant_cents: 30_000, cost_per_hour_cents: 1_500 });
+  });
+
+  it("has no cost an hour for offerings with no hours on the water", () => {
+    expect(fees(guppies.map((o) => ({ ...o, hours: 0 })))[0]!.cost_per_hour_cents).toBeNull();
   });
 
   it("lists programs A to Z", () => {
@@ -212,6 +231,92 @@ describe("yearOf", () => {
   });
 });
 
+describe("programRows", () => {
+  const lines = [
+    { key: "fee", center: "K-Pod Spring", cents: 500, revenue: true },
+    { key: "coach", center: "K-Pod Spring", cents: 200 },
+    { key: "pool:mg:rent", center: "K-Pod Spring", cents: 50 },
+    { key: "coach", center: "J-Pod Spring", cents: 80 },
+    { key: "coach", center: null, cents: 999 },
+  ].map((l) => ({
+    key: l.key,
+    name: l.key,
+    account_number: null,
+    account_name: "Account",
+    amount_cents: l.cents,
+    revenue: l.revenue ?? false,
+    capital: false,
+    function: null,
+    cost_center_id: l.center,
+    cost_center_type: l.center ? ("offering" as const) : ("org" as const),
+  }));
+
+  it("adds up each program's own lines, A to Z, leaving out what's on no offering", () => {
+    const offerings = [offering("K-Pod", "Spring", "2027-03-02"), offering("J-Pod", "Spring", "2027-03-01")];
+    expect(programRows({ report: "dh", name: "Doublehanded" }, offerings, lines)).toEqual([
+      {
+        name: "J-Pod",
+        area: "dh",
+        area_name: "Doublehanded",
+        product_id: null,
+        revenue_cents: 0,
+        direct_cents: 80,
+        indirect_cents: 0,
+      },
+      {
+        name: "K-Pod",
+        area: "dh",
+        area_name: "Doublehanded",
+        product_id: null,
+        revenue_cents: 500,
+        direct_cents: 200,
+        indirect_cents: 50,
+      },
+    ]);
+  });
+
+  it("splits the Operations Plan's lines into its sales and the organization's own", () => {
+    expect(operationsSplit(lines)).toEqual({
+      other: { revenue_cents: 500, direct_cents: 280, indirect_cents: 50 },
+      organization: { revenue_cents: 0, direct_cents: 999, indirect_cents: 0 },
+    });
+  });
+});
+
+describe("lineItems", () => {
+  const line = (fields: Partial<Parameters<typeof lineItems>[0][number]>) => ({
+    key: "line",
+    name: "Line",
+    account_number: "7220",
+    account_name: "Hourly wages",
+    amount_cents: 100,
+    revenue: false,
+    capital: false,
+    function: "program" as const,
+    cost_center_type: "offering" as const,
+    ...fields,
+  });
+
+  it("splits each account into a program's own, its indirect costs, and the organization's, leaving out capital", () => {
+    const items = lineItems([
+      line({}),
+      line({ key: "pool:mg:wages", amount_cents: 30 }),
+      line({ cost_center_type: "org", amount_cents: 7 }),
+      line({ account_number: "4100", account_name: "Fees", revenue: true, amount_cents: 1_000 }),
+      line({ account_number: "6220", account_name: "Cost of goods", cogs: true, amount_cents: 40 }),
+      line({ account_number: "1500", account_name: "Equipment", capital: true, amount_cents: 9_000 }),
+    ]);
+    expect(items.expenses).toEqual([
+      { number: "7220", name: "Hourly wages", direct_cents: 100, indirect_cents: 30, organization_cents: 7 },
+    ]);
+    // Cost of goods sold is taken from revenue, as Revenue by source has it.
+    expect(items.revenue.map((i) => [i.number, lineItemTotal(i)])).toEqual([
+      ["4100", 1_000],
+      ["6220", -40],
+    ]);
+  });
+});
+
 describe("enrollment", () => {
   const offerings = [
     { ...offering("J-Pod", "Fall", "2027-09-07"), estimated: 10, capacity: 16, days: 20 },
@@ -223,20 +328,6 @@ describe("enrollment", () => {
     expect(enrollment(offerings)).toEqual([
       { name: "J-Pod", offerings: 2, sailors: 18, capacity: 32, sailor_days: 360 },
       { name: "K-Pod", offerings: 1, sailors: 12, capacity: 16, sailor_days: 240 },
-    ]);
-  });
-});
-
-describe("budget", () => {
-  it("adds up each program's revenue and expenses, A to Z", () => {
-    const offerings = [
-      { ...offering("K-Pod", "Spring", "2027-03-02"), revenue_cents: 500, expense_cents: 300 },
-      { ...offering("J-Pod", "Spring", "2027-03-01"), revenue_cents: 100, expense_cents: 50 },
-      { ...offering("J-Pod", "Fall", "2027-09-07"), revenue_cents: 200, expense_cents: 70 },
-    ];
-    expect(budget(offerings)).toEqual([
-      { name: "J-Pod", revenue_cents: 300, expense_cents: 120 },
-      { name: "K-Pod", revenue_cents: 500, expense_cents: 300 },
     ]);
   });
 });

@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import type { Club } from "./club";
 import { app, opened, test } from "./fixtures";
@@ -159,33 +159,46 @@ When(/^I open (?:that Financial Plan|the draft)$/, async ({ page }) => {
   await page.goto(`${await app()}/plans/financial/${opened.set}`);
 });
 
-const overview = (page: Page) => page.getByRole("table", { name: "Revenue and expenses" });
+const programs = (page: Page) => page.getByRole("table", { name: "Programs" });
+const camp = (club: Club) => `Beginner camp ${club.run}`;
+const amountIn = (table: Locator, row: string, cell: number) =>
+  table
+    .getByRole("row", { name: new RegExp(`^${row}`) })
+    .getByRole("cell")
+    .nth(cell);
 
-Then("its Overview has a row for Youth Racing, Adult Sailing, and all program areas", async ({ page, club }) => {
-  for (const name of [club.area, `Adult Sailing ${club.run}`, "All program areas"]) {
-    await expect(overview(page).getByRole("row", { name: new RegExp(`^${name}`) })).toBeVisible();
-  }
-  await expect(overview(page)).not.toContainText("Other revenue");
-});
-
-Then("Other revenue has its own section", async ({ page }) => {
-  await expect(page.getByRole("table", { name: "Other revenue" })).toBeVisible();
-});
-
-Then("the year shows $10,000 of program service revenue and a change in net assets of $5,000", async ({ page }) => {
-  const revenue = page.getByRole("table", { name: "Revenue by source" });
-  await expect(revenue.getByRole("row", { name: /^Program service revenue/ })).toContainText("$10,000");
+Then("its cash shows the programs netting $5,000 and a change in net assets of $5,000", async ({ page }) => {
   const cash = page.getByRole("table", { name: "Cash" });
-  await expect(cash.getByRole("row", { name: /^Change in net assets/ })).toContainText("$5,000");
+  await expect(amountIn(cash, "Programs", 1)).toHaveText("$5,000");
+  await expect(amountIn(cash, "Change in net assets", 1)).toHaveText("$5,000");
   await expect(page.getByText("No gifts with donor restrictions are planned.")).toBeVisible();
 });
 
-Then("Youth Racing's row shows revenue of $10,000 and net of $5,000", async ({ page, club }) => {
-  const cells = overview(page)
-    .getByRole("row", { name: new RegExp(`^${club.area}`) })
-    .getByRole("cell");
-  await expect(cells.nth(1)).toHaveText("$10,000");
-  await expect(cells.nth(5)).toHaveText("$5,000");
+Then(
+  "the year shows $10,000 of program service revenue, and $5,000 of the camp's own costs in its line items",
+  async ({ page }) => {
+    const revenue = page.getByRole("table", { name: "Revenue by source" });
+    await expect(amountIn(revenue, "Program service revenue", 1)).toHaveText("$10,000");
+    await expect(amountIn(page.getByRole("table", { name: "Line items" }), "Total expenses", 1)).toHaveText("$5,000");
+  },
+);
+
+Then("Programs has a row for Youth Racing, its camp, Adult Sailing, and all programs", async ({ page, club }) => {
+  for (const name of [club.area, camp(club), `Adult Sailing ${club.run}`, "All programs"]) {
+    await expect(programs(page).getByRole("row", { name: new RegExp(`^${name}`) })).toBeVisible();
+  }
+});
+
+Then("the camp's row shows revenue of $10,000 and net of $5,000", async ({ page, club }) => {
+  // Revenue can open to how it's calculated, which a screen reader hears after the figure.
+  await expect(amountIn(programs(page), camp(club), 1)).toContainText("$10,000");
+  await expect(amountIn(programs(page), camp(club), 5)).toHaveText("$5,000");
+});
+
+Then("the camp's fee is $1,000 a participant, and each participant costs $500", async ({ page, club }) => {
+  const fees = page.getByRole("table", { name: "Fees and costs" });
+  await expect(amountIn(fees, camp(club), 1)).toHaveText("$1,000");
+  await expect(amountIn(fees, camp(club), 2)).toHaveText("$500");
 });
 
 Then("I can switch to Assumptions, Youth Racing, Adult Sailing, and Operations", async ({ page, club }) => {

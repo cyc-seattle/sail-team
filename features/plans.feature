@@ -17,7 +17,8 @@ Feature: Seeing the Financial Plans
   CSC is closed.
 
   Planning is where planners, and anyone else who can read plans, see the Financial Plans as a set of reports: an
-  Overview, the Assumptions, one for each program area, and Operations, with other revenue, the indirect costs,
+  Overview, for the board, of whether the year ends with more cash or less, where the money comes from and goes, and
+  what each program takes in and costs; a Calendar; the Assumptions, one for each program area, and Operations, with other revenue, the indirect costs,
   contributions and grants, and capital purchases. A program area's report includes its coaches' wages, its powerboats, and its indirect
   costs, such as the office: its offerings' share of every program's MTDC, times the year's indirect costs. A Plan Writer can rename any Financial Plan, change its note,
   duplicate one, and delete a draft here. A Plan Admin can also freeze a draft, make one active from a date,
@@ -63,17 +64,18 @@ Feature: Seeing the Financial Plans
       Then Planning lists "Budget"
       And Planning no longer lists "Two coaches"
 
-  Rule: A Financial Plan's Overview shows each program area from revenue to net, Other revenue on its own, and the year
+  Rule: A Financial Plan's Overview shows its cash, where its money comes from and goes, and each program from revenue to net
 
     Scenario: A Financial Plan with an Operations Plan and two Program Plans
       Given I'm a planner who can read plans
       And a frozen Financial Plan with an Operations Plan, and Program Plans for Youth Racing and Adult Sailing
       And I've signed in
       When I open that Financial Plan
-      Then its Overview has a row for Youth Racing, Adult Sailing, and all program areas
-      And Other revenue has its own section
-      And Youth Racing's row shows revenue of $10,000 and net of $5,000
-      And the year shows $10,000 of program service revenue and a change in net assets of $5,000
+      Then its cash shows the programs netting $5,000 and a change in net assets of $5,000
+      And the year shows $10,000 of program service revenue, and $5,000 of the camp's own costs in its line items
+      And Programs has a row for Youth Racing, its camp, Adult Sailing, and all programs
+      And the camp's row shows revenue of $10,000 and net of $5,000
+      And the camp's fee is $1,000 a participant, and each participant costs $500
       And I can switch to Assumptions, Youth Racing, Adult Sailing, and Operations
 
   Rule: A program area's report shows its revenue and expenses, with its wages and its indirect costs

@@ -10,12 +10,15 @@ import type {
   CapitalItem,
   IndirectCost,
   LineAmount,
+  LineItem,
   MtdcRow,
   OverviewRow,
   PlanWarning,
   Product,
+  ProgramRow,
   ProgramSettings,
   ReportOffering,
+  Steps,
   YearTotals,
 } from "@/model/reports";
 
@@ -328,6 +331,81 @@ export const areaOfferings: Record<string, ReportOffering[]> = {
     offering("High Performance", "Fall", "2027-09-11", "2027-11-20", 300_000, 6, 6, 30, 180),
   ],
 };
+
+// How much more or less than its share of the fees each program costs, in turn, so some programs lose money.
+const leans = [1.25, 0.8, 1.1, 0.85, 1.3, 0.9];
+
+/** What Doublehanded charges to the area itself, such as its director's time, rather than to any program. */
+const chargedToDoublehanded = 300_000;
+
+/**
+ * Each program's revenue, direct costs and indirect costs: its area's, split by the fees its offerings take in, its
+ * costs leaning more or less than that, adding up to the area's, but for what Doublehanded charges to the area itself.
+ */
+export const overviewPrograms: Record<string, ProgramRow[]> = Object.fromEntries(
+  overviewRows
+    .filter((r) => r.offerings > 0)
+    .map((r) => {
+      const own = areaOfferings[r.report] ?? [];
+      const names = [...new Set(own.map((o) => o.program))].sort();
+      const fees = names.map((n) =>
+        own.filter((o) => o.program === n).reduce((t, o) => t + o.fee_cents * o.estimated, 0),
+      );
+      const all = fees.reduce((t, f) => t + f, 0);
+      const costs = fees.map((f, i) => (f / all) * leans[i % leans.length]!);
+      const tilt = costs.reduce((t, c) => t + c, 0);
+      const split = (total: number, weights: number[]) => {
+        let left = total;
+        return weights.map((w, i) => {
+          const cents = i === weights.length - 1 ? left : Math.round(total * w);
+          left -= cents;
+          return cents;
+        });
+      };
+      const direct = r.direct_cents - (r.report === "doublehanded" ? chargedToDoublehanded : 0);
+      const revenue = split(
+        r.revenue_cents,
+        fees.map((f) => f / all),
+      );
+      const directs = split(
+        direct,
+        costs.map((c) => c / tilt),
+      );
+      const indirects = split(
+        r.indirect_cents,
+        costs.map((c) => c / tilt),
+      );
+      return [
+        r.report,
+        names.map((name, i) => ({
+          name,
+          area: r.report,
+          area_name: r.name,
+          product_id: null,
+          revenue_cents: revenue[i]!,
+          direct_cents: directs[i]!,
+          indirect_cents: indirects[i]!,
+        })),
+      ];
+    }),
+);
+
+/** Every area's offerings with their part of their program's revenue and expenses, by the fees each takes in. */
+export const costedOfferings: Record<string, ReportOffering[]> = Object.fromEntries(
+  Object.entries(areaOfferings).map(([report, own]) => [
+    report,
+    own.map((o) => {
+      const program = overviewPrograms[report]?.find((p) => p.name === o.program);
+      const fees = own.filter((x) => x.program === o.program).reduce((t, x) => t + x.fee_cents * x.estimated, 0);
+      const share = fees === 0 ? 0 : (o.fee_cents * o.estimated) / fees;
+      return {
+        ...o,
+        revenue_cents: Math.round((program?.revenue_cents ?? 0) * share),
+        expense_cents: Math.round(((program?.direct_cents ?? 0) + (program?.indirect_cents ?? 0)) * share),
+      };
+    }),
+  ]),
+);
 
 export const doublehandedPrograms: ProgramSettings[] = [
   {
@@ -919,6 +997,47 @@ export const year: YearTotals = (() => {
   };
 })();
 
+/** The Operations Plan's row in two: its sales, which are other revenue, and the organization's own costs. */
+export const operationsSplit: { other: Steps; organization: Steps } = {
+  other: { revenue_cents: 2_400_000, direct_cents: 900_000, indirect_cents: 0 },
+  organization: { revenue_cents: 0, direct_cents: 1_300_000, indirect_cents: 0 },
+};
+
+const lineItem = (number: string, name: string, direct: number, indirect = 0, organization = 0): LineItem => ({
+  number,
+  name,
+  direct_cents: direct,
+  indirect_cents: indirect,
+  organization_cents: organization,
+});
+
+/** Every account, adding up to the year: the programs' costs by account, and the indirect costs by pool line. */
+export const lineItemsOf: { revenue: LineItem[]; expenses: LineItem[] } = (() => {
+  const indirect = year.management_cents - operationsSplit.organization.direct_cents;
+  const direct = year.program_cents;
+  const part = (share: number) => Math.round(direct * share);
+  const pool = (share: number) => Math.round(indirect * share);
+  const wages = direct - part(0.15) - part(0.1) - part(0.08) - part(0.12);
+  return {
+    revenue: [
+      lineItem("4140", "Summer Camps", year.program_service_cents),
+      lineItem("4320", "Merchandise sales and other retail revenue", year.other_cents),
+      lineItem("5350", "Donations by Individual - unrestricted", 0, 0, year.contributions_cents),
+    ],
+    expenses: [
+      lineItem("6132", "RIB maintenance", part(0.1)),
+      lineItem("6140", "Other program costs", part(0.12)),
+      lineItem("7210", "Salaried wages", part(0.15), pool(0.3)),
+      lineItem("7220", "Hourly wages", wages),
+      lineItem("7315", "Accounting / Bookkeeping fees", 0, pool(0.25)),
+      lineItem("7350", "Occupancy/Rent", 0, pool(0.25)),
+      lineItem("7351", "Storage", part(0.08), 0, operationsSplit.organization.direct_cents),
+      lineItem("7530", "Insurance", 0, indirect - pool(0.3) - pool(0.25) - pool(0.25)),
+      lineItem("7600", "Fundraising events", 0, 0, year.fundraising_cents),
+    ],
+  };
+})();
+
 const planSummary = (
   fields: Partial<Omit<ListedPlan, "cash_cents">> & Pick<ListedPlan, "id" | "name" | "status">,
 ): ListedPlan => ({
@@ -1138,7 +1257,7 @@ export const rowWarnings: PlanWarning[] = [
   rowWarning("r7", "capital_unranked", "capital-Trailer", "non-program", "Add Trailer to the capital list to rank it."),
 ];
 
-/** Each program's MTDC, its share, and the indirect costs it takes: four fifths of its area's direct costs, split evenly. */
+/** Each program's MTDC and its share: four fifths of its area's direct costs, split evenly. */
 export const mtdc: Record<string, MtdcRow[]> = (() => {
   const programs = overviewRows
     .filter((r) => (areaOfferings[r.report] ?? []).length > 0)
@@ -1151,20 +1270,12 @@ export const mtdc: Record<string, MtdcRow[]> = (() => {
       }));
     });
   const total = programs.reduce((t, p) => t + p.mtdc_cents, 0);
-  const indirect = overviewRows.filter((r) => r.report !== "non-program").reduce((t, r) => t + r.indirect_cents, 0);
-  let left = indirect;
-  const rows = programs.map((p, i) => {
-    const cents = i === programs.length - 1 ? left : Math.round((indirect * p.mtdc_cents) / total);
-    left -= cents;
-    return {
-      report: p.report,
-      row: { name: p.name, mtdc_cents: p.mtdc_cents, share: p.mtdc_cents / total, indirect_cents: cents },
-    };
-  });
   return Object.fromEntries(
-    [...new Set(rows.map((r) => r.report))].map((report) => [
+    [...new Set(programs.map((p) => p.report))].map((report) => [
       report,
-      rows.filter((r) => r.report === report).map((r) => r.row),
+      programs
+        .filter((p) => p.report === report)
+        .map((p) => ({ name: p.name, mtdc_cents: p.mtdc_cents, share: p.mtdc_cents / total })),
     ]),
   );
 })();
@@ -1172,7 +1283,9 @@ export const mtdc: Record<string, MtdcRow[]> = (() => {
 /** The year's indirect costs and programs' MTDC, as platform stores them, adding up to `mtdc`. */
 export const indirectTotals: IndirectTotals = (() => {
   const every = Object.values(mtdc).flat();
-  const indirect_cents = every.reduce((t, r) => t + r.indirect_cents, 0);
+  const indirect_cents = overviewRows
+    .filter((r) => r.report !== "non-program")
+    .reduce((t, r) => t + r.indirect_cents, 0);
   const program_mtdc_cents = every.reduce((t, r) => t + r.mtdc_cents, 0);
   return {
     indirect_cents,
