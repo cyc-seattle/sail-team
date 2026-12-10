@@ -158,7 +158,8 @@ export function formatShare(share: number): string {
   return percent.format(share);
 }
 
-const productKinds: Record<string, string> = {
+/** Each kind of product a charge can apply to, by what it's called. */
+export const productKinds: Record<string, string> = {
   program: "programs",
   charter: "charters",
   storage_lease: "storage",
