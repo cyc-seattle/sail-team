@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { withRouter } from "../../../../.storybook/with-router";
 import {
   activity,
@@ -128,22 +128,41 @@ export const ProgramsByNet: Story = {
   },
 };
 
-/**
- * Enrollment, in participants, then each program's fee beside what a participant costs and what's left, and the same an
- * hour.
- */
-export const EnrollmentAndFees: Story = {
+/** In all, just the money; per participant, each program's target and capacity first. */
+export const Columns: Story = {
   play: async ({ canvas }) => {
-    const enrollment = canvas.getByRole("table", { name: "Enrollment" });
-    await expect(within(enrollment).getByRole("columnheader", { name: "Participants" })).toBeVisible();
-    await expect(within(enrollment).getByRole("columnheader", { name: "Participant-days" })).toBeVisible();
-    const fees = canvas.getByRole("table", { name: "Fees and costs" });
-    await expect(enrollment.compareDocumentPosition(fees) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    await expect(within(fees).getByRole("columnheader", { name: "Per participant" })).toHaveAttribute("colspan", "3");
-    await expect(within(fees).getByRole("columnheader", { name: "Per hour" })).toHaveAttribute("colspan", "3");
-    await expect(within(fees).getAllByRole("columnheader", { name: "Net" })).toHaveLength(2);
-    await expect(fees).not.toHaveTextContent("Week 1");
-    await expect(fees.querySelector("tfoot")).toHaveTextContent("All programs");
+    const table = canvas.getByRole("table", { name: "Programs" });
+    const heads = () => [...table.querySelectorAll("thead th")].map((h) => h.textContent);
+    await expect(heads().slice(0, 2)).toEqual(["Program", "Revenue"]);
+    await expect(canvas.queryByRole("table", { name: "Enrollment" })).toBeNull();
+    await expect(canvas.queryByRole("table", { name: "Fees and costs" })).toBeNull();
+    await expect(heads()).not.toContain("MTDC");
+    await userEvent.click(canvas.getByRole("combobox", { name: "Show amounts" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Per participant" }));
+    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+    await expect(heads().slice(0, 4)).toEqual(["Program", "Target", "Capacity", "Revenue"]);
+  },
+};
+
+const allPrograms = (table: HTMLElement) =>
+  [...table.querySelector("tfoot tr")!.querySelectorAll("td")].map((c) => c.textContent);
+
+/**
+ * Per participant divides each row's money by its own participants, with no shares, and stops at all programs: what
+ * isn't a program has no participants.
+ */
+export const PerParticipant: Story = {
+  play: async ({ canvas }) => {
+    const table = canvas.getByRole("table", { name: "Programs" });
+    const [, revenue] = allPrograms(table);
+    await userEvent.click(canvas.getByRole("combobox", { name: "Show amounts" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Per participant" }));
+    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+    const [, target, , each] = allPrograms(table);
+    await expect(Math.abs(money(each!) - money(revenue!) / money(target!))).toBeLessThan(1);
+    await expect(within(table).queryByRole("columnheader", { name: "Revenue, share of all programs" })).toBeNull();
+    const foot = [...table.querySelectorAll("tfoot tr")].map((r) => r.querySelector("td")?.textContent);
+    await expect(foot).toEqual(["All programs"]);
   },
 };
 

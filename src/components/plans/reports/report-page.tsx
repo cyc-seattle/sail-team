@@ -77,12 +77,15 @@ export function ReportPage({
 export function ReportSection({
   id,
   title,
+  controls,
   actions,
   warnings = [],
   children,
 }: {
   id: string;
   title: string;
+  /** What chooses what the section shows, such as a dropdown, beside its heading. */
+  controls?: ReactNode;
   actions?: ReactNode;
   /** The engine's warnings about the whole section, marked beside its title. */
   warnings?: PlanWarning[];
@@ -91,10 +94,13 @@ export function ReportSection({
   return (
     <section aria-labelledby={id} className="grid gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id={id} className="flex items-center gap-1 text-lg font-medium">
-          {title}
-          <WarningMark warnings={warnings} />
-        </h2>
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 id={id} className="flex items-center gap-1 text-lg font-medium">
+            {title}
+            <WarningMark warnings={warnings} />
+          </h2>
+          {controls}
+        </div>
         {actions}
       </div>
       {children}

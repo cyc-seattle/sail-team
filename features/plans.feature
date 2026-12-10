@@ -74,7 +74,7 @@ Feature: Seeing the Financial Plans
       Then its Statement of activity shows $10,000 of operating revenue and net operating income of $5,000
       And Programs has a row for Youth Racing, its camp, Adult Sailing, and all programs
       And the camp's row shows revenue of $10,000 and net of $5,000
-      And the camp's fee is $1,000 a participant, and each participant costs $500
+      And per participant, the camp takes in $1,000 and nets $500
       And its revenue by source shows $10,000 of program service revenue, all of it Youth Racing's
       And I can switch to Calendar, Assumptions, Youth Racing, Adult Sailing, Non-program, and Fundraising and capital
 
@@ -97,7 +97,7 @@ Feature: Seeing the Financial Plans
       Then it shows $3,000 of coaches' wages
       And it shows $1,000 of the office
 
-  Rule: A program area's budget shows revenue, expenses and net for each term, and each program within it
+  Rule: A program area's offerings show revenue, expenses and net for each term, and each program within it
 
     Scenario: A term that loses money
       Given I'm a planner who can read plans
@@ -128,7 +128,7 @@ Feature: Seeing the Financial Plans
       Then it shows $12,000 of revenue, without my reloading the page
       And its offering's fee shows $1,200
 
-  Rule: A program area's report shows its programs' settings and notes, and each offering's enrollment and fees
+  Rule: A program area's report shows its programs' settings and notes, and each offering's fee and target
 
     Scenario: An offering's target and fee, and its program's settings
       Given I'm a planner who can read plans
@@ -136,7 +136,7 @@ Feature: Seeing the Financial Plans
       And its program is led by a Lead coach, at 5 sailors per coach, with the note "Sail in pairs"
       And I've signed in
       When I open Youth Racing's report in the draft
-      Then its offering's enrollment shows a target of 10 sailors, and its fees a fee of $1,000
+      Then its offering shows a fee of $1,000 and a target of 10 participants
       And its assumptions show the program's Lead coach, 5 sailors per coach, and the note "Sail in pairs"
 
   Rule: The Overview shows the Financial Plan's note and the notes every program follows, and Assumptions the rates every plan uses

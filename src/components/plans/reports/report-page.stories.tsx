@@ -11,12 +11,13 @@ import {
   doublehandedOfferings,
   doublehandedPrograms,
   doublehandedNotes,
-  doublehandedTotal,
-  doublehandedStatement,
+  doublehandedLines,
   fundraising,
   operationsNotes,
   overviewRows,
   nonProgram,
+  mtdcCosts,
+  indirectTotals,
   reportAssumptions,
   reports,
   form990Areas,
@@ -26,8 +27,7 @@ import {
   summerNotes,
   summerFixedCosts,
   summerStaffTime,
-  summerTotal,
-  summerStatement,
+  summerLines,
   warnings,
   rowWarnings,
   closedDays,
@@ -97,8 +97,7 @@ export const Summer: Story = {
         area="Summer"
         notes={summerNotes}
         warnings={everyWarning}
-        statement={summerStatement}
-        total={summerTotal}
+        lines={summerLines}
         programs={summerPrograms}
         offerings={summerOfferings}
         areaKey="summer"
@@ -130,8 +129,7 @@ export const Doublehanded: Story = {
         area="Doublehanded"
         notes={doublehandedNotes}
         warnings={everyWarning}
-        statement={doublehandedStatement}
-        total={doublehandedTotal}
+        lines={doublehandedLines}
         programs={doublehandedPrograms}
         offerings={doublehandedOfferings}
         areaKey="doublehanded"
@@ -148,7 +146,7 @@ export const OtherRevenue: Story = {
   args: {
     current: "non-program",
     warnings: everyWarning,
-    children: <OperationsReport year={nonProgram} />,
+    children: <OperationsReport year={nonProgram} mtdc={{ costs: mtdcCosts, totals: indirectTotals }} />,
   },
 };
 
@@ -196,8 +194,8 @@ export const OfferingExplained: Story = {
   args: { ...Doublehanded.args },
   play: async ({ canvas }) => {
     await expect(canvas.getByText("Calculated by release 22.2.0")).toBeVisible();
-    const budget = canvas.getByRole("table", { name: "Budget" });
-    const [revenue] = within(budget).getAllByRole("button", { name: /how it's calculated/ });
+    const offerings = canvas.getByRole("table", { name: "Offerings" });
+    const [revenue] = within(offerings).getAllByRole("button", { name: /^\$.*how it's calculated/ });
     await userEvent.click(revenue!);
     await expect(await screen.findByRole("dialog", { name: /^How J-Pod · Spring revenue/ })).toHaveTextContent(
       "fee × 12 target enrollment",
@@ -205,25 +203,17 @@ export const OfferingExplained: Story = {
   },
 };
 
-/** A line on offerings opens to each program's part, then each offering's, whose amount opens to how it's calculated. */
+/** Shown for one offering, an account made of one line opens to how platform calculated it. */
 export const StatementLineExplained: Story = {
   args: { ...Doublehanded.args },
   play: async ({ canvas }) => {
+    const offerings = canvas.getByRole("table", { name: "Offerings" });
+    await userEvent.click(within(offerings).getByRole("link", { name: "J-Pod Spring" }));
     const statement = canvas.getByRole("table", { name: "Revenue and expenses" });
-    await userEvent.click(within(statement).getByRole("button", { name: "Coach wages" }));
-    await userEvent.click(within(statement).getByRole("button", { name: "J-Pod" }));
-    // A program's part is a plain sum.
-    await expect(within(statement).queryByRole("button", { name: /^\$13,000/ })).toBeNull();
-    await userEvent.click(within(statement).getByRole("button", { name: /^\$7,000/ }));
-    await expect(
-      await screen.findByRole("dialog", { name: "How Coach wages for J-Pod · Spring is calculated" }),
-    ).toHaveTextContent("$7,000.00 = 280 Senior Instructor hours × $25.00");
-    await userEvent.keyboard("{Escape}");
-    await userEvent.click(within(statement).getByRole("button", { name: "Management and general" }));
-    const insurance = within(statement).getByRole("row", { name: /^Insurance/ });
-    await userEvent.click(within(insurance).getByRole("button"));
-    await expect(await screen.findByRole("dialog", { name: "How Insurance is calculated" })).toHaveTextContent(
-      "$6,000.00 = $24,000.00 indirect costs × $45,000.00 Insurance ÷ $180,000.00 indirect costs",
+    const wages = within(statement).getByRole("row", { name: /7220 Hourly wages/ });
+    await userEvent.click(within(wages).getByRole("button"));
+    await expect(await screen.findByRole("dialog", { name: "How Hourly wages is calculated" })).toHaveTextContent(
+      /Senior Coach hours × \$25\.00$/,
     );
   },
 };

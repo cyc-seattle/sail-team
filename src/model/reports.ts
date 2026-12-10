@@ -1,6 +1,7 @@
 // The shapes the Planning reports show, and how they're made from a Financial Plan's results and inputs.
 import { offeringNames, type OfferingInPlan, type PlanActivity } from "@cyc-seattle/platform/planning";
 import type { Plan, PlanLine, PnlRow, ResultWarning, Results } from "./financial-plans.ts";
+import { formatCents } from "./money.ts";
 
 /** Lines that are calculated the same way, added up, such as every offering's coach wages. */
 export interface LineAmount {
@@ -21,12 +22,6 @@ export interface ProgramAmount {
 
 /** An offering's program and its name apart from it, such as Guppies Sailing and Week 1, in the order they're listed. */
 export type OfferingNames = Map<string, { program: string; name: string }>;
-
-/** Offerings' names for a statement, by program in the catalog's order, then by start date. */
-export const offeringNamesOf = (offerings: ReportOffering[]): OfferingNames =>
-  new Map(
-    numberedOfferings(offerings).flatMap((g) => g.offerings.map((o) => [o.key, { program: g.program, name: o.own }])),
-  );
 
 /** One account's amount in a statement, such as coach wages. */
 export interface AccountAmount {
@@ -273,27 +268,8 @@ export function byTermAndProgram(offerings: ReportOffering[]): TermGroup[] {
   });
 }
 
-/** Revenue and expenses, in cents, with how platform calculated each when it's one of its rows. */
-export interface InAndOut {
-  revenue_cents: number;
-  expense_cents: number;
-  revenue_explanation?: string | null;
-  expense_explanation?: string | null;
-}
-
 export type Explained = Pick<PnlRow, "revenue_cents" | "expense_cents"> &
   Partial<Pick<PnlRow, "revenue_explanation" | "expense_explanation">>;
-
-/**
- * Figures with a row's explanations, each only where the figure is the row's own amount, so an explanation never sits
- * beside another number.
- */
-export const explainedBy = (money: InAndOut, row: Explained | undefined): InAndOut => ({
-  revenue_cents: money.revenue_cents,
-  expense_cents: money.expense_cents,
-  revenue_explanation: row?.revenue_cents === money.revenue_cents ? (row.revenue_explanation ?? null) : null,
-  expense_explanation: row?.expense_cents === money.expense_cents ? (row.expense_explanation ?? null) : null,
-});
 
 /** Each product's and program area's P&L row, by `product:<id>` or `program_area:<id>`, for their explanations. */
 export function pnlRows(pnl: (Pick<PnlRow, "level" | "subject_id"> & Explained)[]): Map<string, Explained> {
@@ -302,37 +278,6 @@ export function pnlRows(pnl: (Pick<PnlRow, "level" | "subject_id"> & Explained)[
       .filter((p) => p.level === "product" || p.level === "program_area")
       .map((p) => [`${p.level}:${p.subject_id}`, p]),
   );
-}
-
-/** What `offerings` take in and spend, from the results. */
-export const moneyOf = (offerings: ReportOffering[]): InAndOut => ({
-  revenue_cents: offerings.reduce((t, o) => t + (o.revenue_cents ?? 0), 0),
-  expense_cents: offerings.reduce((t, o) => t + (o.expense_cents ?? 0), 0),
-});
-
-/** A program area's total revenue and expenses, from its P&L row. Null when it has none. */
-export function areaTotal(
-  pnl: (Pick<PnlRow, "level" | "subject_id"> & Explained)[],
-  areaId: string | null,
-): InAndOut | null {
-  const row = pnl.find((p) => p.level === "program_area" && p.subject_id === areaId);
-  return row ? explainedBy(row, row) : null;
-}
-
-/**
- * What's charged to a program area itself rather than to any of its offerings, such as its director's time: the
- * area's total less its offerings'. Null when there's nothing, or no total to compare.
- */
-export function chargedToArea(offerings: ReportOffering[], area: InAndOut | null): InAndOut | null {
-  if (!area) {
-    return null;
-  }
-  const own = moneyOf(offerings);
-  const rest = {
-    revenue_cents: area.revenue_cents - own.revenue_cents,
-    expense_cents: area.expense_cents - own.expense_cents,
-  };
-  return rest.revenue_cents === 0 && rest.expense_cents === 0 ? null : rest;
 }
 
 /** Offerings by program, in the catalog's order, each program's in the order they start. */
@@ -412,6 +357,8 @@ export interface ActivityAccount {
   number: string | null;
   name: string;
   cents: number;
+  /** How platform calculated it, when it's one line's amount. */
+  explanation?: string | null;
 }
 
 /** Accounts under one parent in the chart of accounts, or on their own when they name none. */
@@ -449,12 +396,16 @@ function sectionOf(lines: Line[], sign: (line: Line) => number): ActivitySection
   const accounts = new Map<string, ActivityAccount & { parent: ActivityGroup["parent"] }>();
   for (const line of lines) {
     const id = `${line.account_number ?? ""} ${line.account_name}`;
-    const account = accounts.get(id) ?? {
+    const found = accounts.get(id);
+    const account: ActivityAccount & { parent: ActivityGroup["parent"] } = found ?? {
       number: line.account_number,
       name: line.account_name,
       parent: line.account_parent ?? null,
       cents: 0,
+      ...(line.explanation && { explanation: line.explanation }),
     };
+    // Only one line's explanation is its account's amount.
+    if (found) delete account.explanation;
     account.cents += sign(line) * line.amount_cents;
     accounts.set(id, account);
   }
@@ -505,64 +456,6 @@ export function activityOf(lines: Line[]): Activity {
 
 export const netOperatingIncomeOf = (a: Activity) => a.operating.cents - a.variable.cents - a.administrative.cents;
 export const changeInNetAssetsOfActivity = (a: Activity) => netOperatingIncomeOf(a) + a.outside.cents;
-
-/** What a sailor pays in a program, on average: for an offering, for a day, and for an hour on the water. */
-export interface Fee {
-  name: string;
-  per_offering_cents: number;
-  per_day_cents: number;
-  per_hour_cents: number;
-  /** What a participant costs: the offerings' expenses, their indirect costs included, over their participants. */
-  cost_per_participant_cents: number;
-  /** The same over their participants' hours on the water. Null when they have none. */
-  cost_per_hour_cents: number | null;
-}
-
-/** Offerings' average fees, weighted by the sailors expected in each, and what each participant costs. */
-export function feeOf(name: string, offerings: ReportOffering[]): Fee {
-  const sum = (of: (o: ReportOffering) => number) => offerings.reduce((total, o) => total + of(o), 0);
-  const paid = sum((o) => o.fee_cents * o.estimated);
-  const cost = sum((o) => o.expense_cents ?? 0);
-  const participants = sum((o) => o.estimated);
-  const hours = sum((o) => o.estimated * o.hours);
-  const per = (cents: number, by: number) => (by > 0 ? Math.round(cents / by) : 0);
-  return {
-    name,
-    per_offering_cents: per(paid, participants),
-    per_day_cents: per(
-      paid,
-      sum((o) => o.estimated * o.days),
-    ),
-    per_hour_cents: per(paid, hours),
-    cost_per_participant_cents: per(cost, participants),
-    cost_per_hour_cents: hours > 0 ? per(cost, hours) : null,
-  };
-}
-
-/** Each program's average fees, programs A to Z. */
-export function fees(offerings: ReportOffering[]): Fee[] {
-  return groupsOf(offerings).map((group) => feeOf(group.name, group.offerings));
-}
-
-/** One row of enrollment: a program. */
-export interface EnrollmentRow {
-  name: string;
-  offerings: number;
-  sailors: number;
-  capacity: number;
-  sailor_days: number;
-}
-
-/** Offerings added up by program, A to Z. */
-export function enrollment(offerings: ReportOffering[]): EnrollmentRow[] {
-  return groupsOf(offerings).map(({ name, offerings: own }) => ({
-    name,
-    offerings: own.length,
-    sailors: own.reduce((total, o) => total + o.estimated, 0),
-    capacity: own.reduce((total, o) => total + o.capacity, 0),
-    sailor_days: own.reduce((total, o) => total + o.estimated * o.days, 0),
-  }));
-}
 
 /** The year's revenue by source, net of cost of goods sold, and its expenses by function, as Form 990 groups them. */
 export interface YearTotals {
@@ -703,6 +596,26 @@ export function nonProgramOf(
   };
 }
 
+/** The programs' direct costs, and those on accounts that don't count in MTDC, such as storage, by account. */
+export interface MtdcCosts {
+  direct_cents: number;
+  excluded: AccountAmount[];
+}
+
+/** What separates the programs' direct costs from their MTDC: the lines on program offerings outside it. */
+export function mtdcCostsOf(
+  lines: (Line & Pick<PlanLine, "plan" | "in_mtdc">)[],
+  isProgram: (plan: string | null) => boolean,
+): MtdcCosts {
+  const direct = operating(lines).filter(
+    (l) => !l.revenue && !isShare(l) && l.cost_center_type === "offering" && isProgram(l.plan),
+  );
+  return {
+    direct_cents: sum(direct),
+    excluded: byAccountAndName(direct.filter((l) => l.in_mtdc === false)),
+  };
+}
+
 /** One of the engine's warnings, on a date, about a program area or the Operations Plan, when it names them. */
 export interface PlanWarning {
   key: string;
@@ -774,12 +687,6 @@ export const operating = <T extends Line>(lines: T[]) => lines.filter((l) => !l.
 /** An offering's indirect costs: its rate × its MTDC, split over the pools' lines. */
 export const isShare = (line: Pick<PlanLine, "key">) => line.key.startsWith("pool:");
 
-/**
- * What an indirect cost line is under: its pool's name. Results calculated before cyc-seattle/platform#478 don't say,
- * and name the pool in each line's own name instead.
- */
-const poolName = (line: Pick<Line, "pool">) => line.pool?.name ?? "Indirect costs";
-
 const sum = (lines: Pick<PlanLine, "amount_cents">[]) => lines.reduce((total, l) => total + l.amount_cents, 0);
 
 /** Lines' revenue, direct costs, and indirect costs. */
@@ -790,6 +697,75 @@ export function stepsOf(lines: Line[]): Steps {
     direct_cents: sum(costs.filter((l) => !isShare(l))),
     indirect_cents: sum(costs.filter(isShare)),
   };
+}
+
+/** How a table's money is shown: in all, or for each participant. */
+export type Per = "overall" | "participant";
+
+/** What offerings' money is divided by: 1 in all, or their target participants. */
+export function divisorOf(offerings: Pick<ReportOffering, "estimated">[], per: Per): number {
+  return per === "overall" ? 1 : offerings.reduce((total, o) => total + o.estimated, 0);
+}
+
+/** Money divided by `by`, to the cent; none when there's nothing to divide by. */
+export const perUnit = (cents: number, by: number): number | null => (by > 0 ? Math.round(cents / by) : null);
+
+/** A program area's revenue, direct costs and indirect costs, each by account under its parent. */
+export interface AreaStatement {
+  revenue: ActivitySection;
+  direct: ActivitySection;
+  indirect: ActivitySection;
+}
+
+/** Lines into a program area's statement: those on `keys`' cost centers only, when given. */
+export function areaStatementOf(lines: Line[], keys?: Set<string>): AreaStatement {
+  const own = operating(lines).filter((l) => !keys || keys.has(l.cost_center_id ?? ""));
+  const costs = own.filter((l) => !l.revenue);
+  return {
+    revenue: sectionOf(
+      own.filter((l) => l.revenue),
+      () => 1,
+    ),
+    direct: sectionOf(
+      costs.filter((l) => !isShare(l)),
+      () => 1,
+    ),
+    indirect: sectionOf(costs.filter(isShare), () => 1),
+  };
+}
+
+/** What a program area's statement shows: the whole area, `program:<name>`, or `offering:<key>`. */
+export type StatementFor = string | null;
+
+/** The offerings `show` names, or null for the whole program area. */
+export function offeringsFor(show: StatementFor, offerings: ReportOffering[]): ReportOffering[] | null {
+  if (show?.startsWith("program:")) return offerings.filter((o) => `program:${o.program}` === show);
+  if (show?.startsWith("offering:")) return offerings.filter((o) => `offering:${o.key}` === show);
+  return null;
+}
+
+const ratePercent = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 2 });
+
+/**
+ * Lines with each offering's share of a bonus explained down to its term's bonus, in one more step: the bonus rate ×
+ * the term's bonus base, as platform stored them, rather than every program's base.
+ */
+export function withBonusesExplained<T extends Line>(
+  lines: T[],
+  offerings: Pick<ReportOffering, "key" | "term_id" | "term">[],
+  bonuses: Pick<Results["bonuses"][number], "owner" | "term_id" | "bonus_cents" | "bonus_rate" | "net_cents">[],
+): T[] {
+  const termOf = new Map(offerings.map((o) => [o.key, o]));
+  return lines.map((line) => {
+    if (!line.key.startsWith("bonus:") || !line.cost_center_id || !line.explanation) return line;
+    const offering = termOf.get(line.cost_center_id);
+    const term_id = offering?.term_id ?? null;
+    const bonus = bonuses.find((b) => `bonus:${b.owner}` === line.key && b.term_id === term_id);
+    if (!bonus || bonus.bonus_rate === null) return line;
+    const name = offering?.term ? `${offering.term} bonus` : "bonus";
+    const step = `${formatCents(bonus.bonus_cents)} ${name} = ${ratePercent.format(bonus.bonus_rate)} × ${formatCents(bonus.net_cents)} bonus base`;
+    return { ...line, explanation: `${line.explanation}\n${step}` };
+  });
 }
 
 const byNumber = (a: AccountAmount, b: AccountAmount) =>
@@ -865,37 +841,6 @@ export function byAccount(lines: Line[], offerings: OfferingNames = new Map()): 
   return [...accounts.values()]
     .map((a) => ({ number: a.number, name: a.name, cents: sum(a.lines), lines: lineAmounts(a.lines, offerings) }))
     .sort(byNumber);
-}
-
-/**
- * A plan's revenue and direct costs by account, and its indirect costs, one row a pool, such as Management and general.
- * A line on `offerings` opens to each program's, then each offering's.
- */
-export function statementOf(
-  lines: Line[],
-  offerings: OfferingNames = new Map(),
-): {
-  revenue: AccountAmount[];
-  direct: AccountAmount[];
-  indirect: AccountAmount[];
-} {
-  const own = operating(lines);
-  const shares = own.filter((l) => !l.revenue && isShare(l));
-  const pools = [...new Set(shares.map(poolName))].sort();
-  return {
-    revenue: byAccount(
-      own.filter((l) => l.revenue),
-      offerings,
-    ),
-    direct: byAccount(
-      own.filter((l) => !l.revenue && !isShare(l)),
-      offerings,
-    ),
-    indirect: pools.map((pool) => {
-      const own = shares.filter((l) => poolName(l) === pool);
-      return { number: null, name: pool, cents: sum(own), lines: lineAmounts(own, offerings) };
-    }),
-  };
 }
 
 /**

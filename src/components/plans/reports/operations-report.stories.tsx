@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
-import { nonProgram } from "./fixtures";
+import { indirectTotals, mtdcCosts, nonProgram } from "./fixtures";
 import { OperationsReport } from "./operations-report";
 
 const meta = {
   component: OperationsReport,
-  args: { year: nonProgram },
+  args: { year: nonProgram, mtdc: { costs: mtdcCosts, totals: indirectTotals } },
 } satisfies Meta<typeof OperationsReport>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -14,7 +14,12 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   play: async ({ canvas }) => {
     const headings = canvas.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    await expect(headings).toEqual(["Other revenue", "Program services", "Management and general"]);
+    await expect(headings).toEqual([
+      "Other revenue",
+      "Program services",
+      "Management and general",
+      "Indirect cost rate",
+    ]);
   },
 };
 
@@ -32,5 +37,16 @@ export const NoProgramServices: Story = {
   args: { year: { ...nonProgram, program: [] } },
   play: async ({ canvas }) => {
     await expect(canvas.queryByRole("heading", { name: "Program services" })).toBeNull();
+  },
+};
+
+/** The programs' direct costs, less storage, which isn't in MTDC, are their MTDC, which the indirect costs divide by. */
+export const IndirectCostRate: Story = {
+  play: async ({ canvas }) => {
+    const rows = [...canvas.getByRole("table", { name: "MTDC" }).querySelectorAll("tr")].map((r) => r.textContent);
+    await expect(rows[1]).toBe("7351 Storage, not in MTDC−$2,500");
+    await expect(canvas.getByText(/^Indirect cost rate =/)).toHaveTextContent(
+      /indirect costs ÷ \$[\d,]+ MTDC = \d+\.\d%$/,
+    );
   },
 };

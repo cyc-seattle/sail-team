@@ -2,11 +2,11 @@
 import type { Bonus, FixedCost, OperationsAssumptions, StaffTime } from "@/model/assumptions";
 import { formatCents } from "@/model/money";
 import type { ScheduleBlock, ScheduledActivity } from "@/model/schedule";
-import type { IndirectTotals, ListedPlan } from "@/model/financial-plans";
+import type { IndirectTotals, ListedPlan, PlanLine, ResultBonus } from "@/model/financial-plans";
+import { withBonusesExplained } from "@/model/reports";
 import type {
   StorageCost,
   AccountAmount,
-  InAndOut,
   CapitalItem,
   LineAmount,
   Activity,
@@ -14,6 +14,7 @@ import type {
   ActivityGroup,
   ActivitySection,
   MtdcRow,
+  MtdcCosts,
   NonProgram,
   OverviewRow,
   PlanWarning,
@@ -490,7 +491,7 @@ const totalOf = (statement: { revenue: AccountAmount[]; direct: AccountAmount[];
  * Shares a program area's total out among its offerings, revenue by what their participants pay and expenses by how big
  * they're planned, all but `charged`, which is the program area's own, so the Budget adds up to the statement.
  */
-function fit(offerings: ReportOffering[], total: InAndOut, charged: number): void {
+function fit(offerings: ReportOffering[], total: ReturnType<typeof totalOf>, charged: number): void {
   const share = (cents: number, weight: (o: ReportOffering) => number) => {
     const all = offerings.reduce((t, o) => t + weight(o), 0);
     let left = cents;
@@ -545,6 +546,120 @@ explain(doublehandedOfferings);
 /** Summer's total, with $9,000 of its director's time charged to the program area itself. */
 export const summerTotal = totalOf(summerStatement);
 fit(summerOfferings, summerTotal, 900_000);
+
+/** Splits cents by weights, the last part taking what's left, so the parts add up. */
+const parts = (cents: number, weights: number[]) => {
+  let left = cents;
+  return weights.map((w, i) => {
+    const part = i === weights.length - 1 ? left : Math.round(cents * w);
+    left -= part;
+    return part;
+  });
+};
+
+/**
+ * Each offering's lines, adding up to its revenue and expenses: a fifth of its expenses indirect, and with `bonus`, a
+ * tenth of its direct costs its share of the director's bonus. Each term's bonus is its offerings' shares added up, on
+ * a base a ninth bigger. `charged` is coaching on the program area itself.
+ */
+function linesOf(
+  offerings: ReportOffering[],
+  charged: number,
+  bonus: boolean,
+): { lines: PlanLine[]; bonuses: ResultBonus[] } {
+  const lines: PlanLine[] = [];
+  const terms = new Map<string | null, number>();
+  const line = (
+    cost_center_id: string,
+    key: string,
+    name: string,
+    account: [string, string, string, string],
+    cents: number,
+    fields: Partial<PlanLine> = {},
+  ): PlanLine => ({
+    key,
+    name,
+    account_number: account[0],
+    account_name: account[1],
+    account_parent: { number: account[2], name: account[3] },
+    cost_center_id,
+    cost_center_type: "offering",
+    amount_cents: cents,
+    revenue: false,
+    capital: false,
+    function: "program",
+    source: null,
+    cogs: false,
+    pool: null,
+    explanation: null,
+    plan: null,
+    ...fields,
+  });
+  const wagesAccount: [string, string, string, string] = ["7220", "Hourly wages", "7200", "Payroll"];
+  const taxAccount: [string, string, string, string] = ["7250", "Payroll taxes", "7200", "Payroll"];
+  for (const o of offerings) {
+    const expense = o.expense_cents ?? 0;
+    const indirect = Math.round(expense / 5);
+    const [wages, boats, share, fees, tax] = parts(expense - indirect, [0.55, 0.15, bonus ? 0.1 : 0, 0.05, 0.15]);
+    const [insurance, director] = parts(indirect, [0.4, 0.6]);
+    const pool = { id: "mg", name: "Management and general" };
+    if (bonus) terms.set(o.term_id ?? null, (terms.get(o.term_id ?? null) ?? 0) + share!);
+    lines.push(
+      line(
+        o.key,
+        `revenue:${o.key}`,
+        "Revenue",
+        ["4130", "Tuition", "4100", "Program service revenue"],
+        o.revenue_cents ?? 0,
+        {
+          revenue: true,
+          explanation: o.revenue_explanation ?? null,
+        },
+      ),
+      line(o.key, `coach_wages:${o.key}`, "Coach wages", wagesAccount, wages!, {
+        explanation: `${formatCents(wages!)} = ${Math.round(wages! / 2_500)} Senior Coach hours × $25.00`,
+      }),
+      line(o.key, `boats:rib:${o.key}`, "Boats: RIB", ["6510", "Powerboat fuel and upkeep", "6500", "Boats"], boats!),
+      ...(bonus
+        ? [
+            line(o.key, "bonus:director", "Bonus: Director", ["7230", "Bonuses", "7200", "Payroll"], share!, {
+              explanation: `${formatCents(share!)} = bonus × ${formatCents(o.revenue_cents ?? 0)} revenue ÷ the term's revenue`,
+            }),
+          ]
+        : []),
+      line(o.key, `charge:card:${o.key}`, "Card fees paid", ["6310", "Card fees", "6300", "Fees"], fees!),
+      line(o.key, "payroll_tax:ss", "Social Security", taxAccount, tax!),
+      line(o.key, "pool:mg:insurance", "Insurance", ["6110", "Insurance", "6100", "Insurance"], insurance!, { pool }),
+      line(o.key, "pool:mg:ed", "Executive Director's salary", ["7210", "Salaries", "7200", "Payroll"], director!, {
+        pool,
+      }),
+    );
+  }
+  if (charged) {
+    lines.push({
+      ...line("area", "labor:director", "Program director's time", wagesAccount, charged),
+      cost_center_type: "program_area",
+    });
+  }
+  return {
+    lines,
+    bonuses: [...terms].map(([term_id, cents]) => ({
+      owner: "director",
+      term_id,
+      bonus_cents: cents,
+      bonus_rate: 0.9,
+      net_cents: Math.round(cents / 0.9),
+      explanation: null,
+    })),
+  };
+}
+
+const doublehanded = linesOf(doublehandedOfferings, 700_000, true);
+/** Doublehanded's lines, each offering with its share of the director's bonus, explained down to its term's. */
+export const doublehandedLines = withBonusesExplained(doublehanded.lines, doublehandedOfferings, doublehanded.bonuses);
+
+/** Summer's lines, and its director's time charged to the program area itself. */
+export const summerLines = linesOf(summerOfferings, 900_000, false).lines;
 
 /** What CSC sells outside the programs. */
 export const fundraising = {
@@ -1366,3 +1481,9 @@ export const indirectTotals: IndirectTotals = (() => {
     indirect_cost_rate: Math.round((indirect_cents / program_mtdc_cents) * 10_000) / 10_000,
   };
 })();
+
+/** The programs' direct costs: their MTDC and $2,500 of storage, which doesn't count in it. */
+export const mtdcCosts: MtdcCosts = {
+  direct_cents: indirectTotals.program_mtdc_cents + 250_000,
+  excluded: [account("7351", "Storage", 250_000)],
+};

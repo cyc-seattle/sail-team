@@ -7,7 +7,7 @@ import { PlanEditingProvider } from "@/components/plans/plan-editing";
 import { OlderNumbers } from "@/components/plans/older-numbers";
 import { OperationsReport } from "@/components/plans/reports/operations-report";
 import { FundraisingCapitalReport } from "@/components/plans/reports/fundraising-capital-report";
-import { OverviewReport } from "@/components/plans/reports/overview-report";
+import { OverviewReport, type OverviewReportProps } from "@/components/plans/reports/overview-report";
 import { ProgramAreaReport, type ProgramAreaReportProps } from "@/components/plans/reports/program-area-report";
 import { PlanCalendar, type PlanCalendarProps } from "@/components/plans/reports/plan-calendar";
 import { RatesReport } from "@/components/plans/reports/rates-report";
@@ -32,19 +32,18 @@ import {
   capitalList,
   fundraisingOf,
   nonProgramOf,
+  mtdcCostsOf,
   activityOf,
   operationsSplit,
   programRows,
   overviewRows,
-  offeringNamesOf,
   planWarnings,
   pnlRows,
   reportKey,
   reportName,
   reportsOf,
-  statementOf,
   withResults,
-  areaTotal,
+  withBonusesExplained,
   storageOf,
   yearOf,
   yearByReport,
@@ -175,7 +174,7 @@ function Report({ plan, inputs, report }: { plan: FinancialPlan; inputs: PlanInp
   if (report === "overview") {
     const rows = overviewRows(plans, results.lines, inputs.offerings);
     return (
-      <OverviewReport
+      <Overview
         setId={set.id}
         note={set.note}
         notes={inputs.notes["rates"] ?? null}
@@ -225,7 +224,16 @@ function Report({ plan, inputs, report }: { plan: FinancialPlan; inputs: PlanInp
   }
   if (report === "non-program") {
     return (
-      <OperationsReport year={nonProgramOf(results.lines, (id) => keyOf(id) === "non-program")} warnings={warnings} />
+      <OperationsReport
+        year={nonProgramOf(results.lines, (id) => keyOf(id) === "non-program")}
+        warnings={warnings}
+        mtdc={
+          results.indirect && {
+            costs: mtdcCostsOf(results.lines, (id) => keyOf(id) !== "non-program"),
+            totals: results.indirect,
+          }
+        }
+      />
     );
   }
   if (report === "fundraising") {
@@ -239,17 +247,14 @@ function Report({ plan, inputs, report }: { plan: FinancialPlan; inputs: PlanInp
   }
   const area = plans.find((p) => p.kind === "program_area" && reportKey(p) === report)!;
   const own = offerings[report] ?? [];
+  const areaLines = results.lines.filter((l) => l.plan === area.id);
   return (
     <AreaReport
       area={reportName(area)}
       explained={pnlRows(results.pnl)}
       notes={area.notes ?? null}
       warnings={warnings}
-      statement={statementOf(
-        results.lines.filter((l) => l.plan === area.id),
-        offeringNamesOf(own),
-      )}
-      total={areaTotal(results.pnl, area.program_area_id)}
+      lines={withBonusesExplained(areaLines, own, results.bonuses)}
       programs={inputs.programs[report] ?? []}
       offerings={own}
       areaKey={report}
@@ -269,14 +274,49 @@ const reportRoute = getRouteApi("/plans/financial/$setId/$planId");
  * A program area's report, with its calendar's day kept in the address. Choosing a day keeps the page where it is: the
  * router would scroll to the top of a new address.
  */
-function AreaReport(props: Omit<ProgramAreaReportProps, "day" | "onDayChange">) {
-  const { day } = reportRoute.useSearch();
+function AreaReport(
+  props: Omit<ProgramAreaReportProps, "day" | "onDayChange" | "per" | "onPerChange" | "show" | "onShowChange">,
+) {
+  const { day, per, for: show } = reportRoute.useSearch();
   const navigate = reportRoute.useNavigate();
   return (
     <ProgramAreaReport
       {...props}
       day={day ?? null}
       onDayChange={(next) => void navigate({ search: (s) => ({ ...s, day: next }), replace: true, resetScroll: false })}
+      per={per ?? "overall"}
+      onPerChange={(next) =>
+        void navigate({
+          search: (s) => ({ ...s, per: next === "overall" ? undefined : next }),
+          replace: true,
+          resetScroll: false,
+        })
+      }
+      show={show ?? null}
+      onShowChange={(next) =>
+        void navigate({ search: (s) => ({ ...s, for: next ?? undefined }), replace: true, resetScroll: false })
+      }
+    />
+  );
+}
+
+const overviewRoute = getRouteApi("/plans/financial/$setId/");
+
+/** The Overview, with whether Programs shows its money in all, or for each participant or hour, in the address. */
+function Overview(props: Omit<OverviewReportProps, "per" | "onPerChange">) {
+  const { per } = overviewRoute.useSearch();
+  const navigate = overviewRoute.useNavigate();
+  return (
+    <OverviewReport
+      {...props}
+      per={per ?? "overall"}
+      onPerChange={(next) =>
+        void navigate({
+          search: (s) => ({ ...s, per: next === "overall" ? undefined : next }),
+          replace: true,
+          resetScroll: false,
+        })
+      }
     />
   );
 }

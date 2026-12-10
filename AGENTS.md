@@ -112,8 +112,10 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   and what's not charged to a program (the Operations Plan's lines on no offering, `operationsSplit`) to the same net
   operating income; revenue and each cost have their share of every program's in a narrow column of their own, and
   sorted by a figure it's one ranked list, with gross margin and net tinted green or red by size
-  (`src/components/plans/report-table.tsx`). Fees and costs sets
-  each program's fee beside what a participant costs, indirect costs included, and the same an hour on the water.
+  (`src/components/plans/report-table.tsx`). Programs and each program area's Offerings show their money Overall or Per
+  participant, from a dropdown beside the heading (`PerSelect`, kept in the address as `?per=`): each row's own figures
+  over its own target, with target and capacity beside them (`divisorOf`); shares and the rows with no participants
+  show only Overall.
   `/plans` lists every Financial Plan under its year,
   newest first, with the day each is active from: a plan is active from its `effective_from`, and the one in force on a day is its year's
   with the latest date on or before it (`inForce` in `src/model/financial-plans.ts`, cyc-seattle/platform#251). Its
@@ -125,7 +127,13 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   Plan, `non-program` (Non-program, the Operations Plan's), `fundraising` (Fundraising and capital), `calendar`, or
   `rates` (Assumptions). The Overview's
   Notes, closed at first, show the Financial Plan's note, then the Operations Plan's notes. Storage, on Assumptions, lists the lines on the Storage account, 7351 under 7350 Occupancy/Rent:
-  what each program area pays, then what every product pays as indirect costs. A program area's report groups offerings by term: one of the
+  what each program area pays, then what every product pays as indirect costs. A program area's Offerings is each offering's revenue to net, under its program and term,
+  and what's outside its programs; per participant, after its fee, target, capacity and break even, which a Plan
+  Writer changes there. Its rows don't open: each program's and offering's name links to the area's Revenue and
+  expenses, set to that one. Revenue and expenses is each account under its parent, amount only, from revenue to net
+  (`areaStatementOf`), for the whole area, a program or an offering, from a dropdown beside its heading kept in the
+  address (`?for=`). An account made of one line opens to platform's explanation; an offering's bonus share adds one
+  step, its term's bonus at its rate of the term's bonus base, from `plan_result_bonuses` (`withBonusesExplained`). A program area's report groups offerings by term: one of the
   Operations Plan's `plan_terms`, which an offering names by `term_id` (cyc-seattle/platform#457). A term's name
   leaves out the year; the one with no name covers the whole year, and the reports head it with the year. Under its
   term and program, an offering is named by its session. Elsewhere, such as on the Calendar, it's labelled by platform's
@@ -135,7 +143,7 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   for the day in Seattle's time (`src/model/daylight.ts`): a strip beside its hours, over the hour lines, fading
   from daylight through civil twilight to night at nautical dawn and dusk, with a line and an icon at sunrise and sunset,
   which opens to all six times. The report pages hold no explanatory captions. The engine's warnings and errors show where they apply (`placeOf` in `src/model/warnings.ts`): on a calendar
-  day and its activity block, a program, or an offering's Enrollment row. Each program area's report lists its own in a table,
+  day and its activity block, a program, or an offering's row in Offerings. Each program area's report lists its own in a table,
   and the Overview those about no area, with each area's count beside it, but for capital's: they show on their rows in
   Capital purchases, and are marked on Cash's Capital purchases row (`isCapital`). The count beside a plan's status on every
   report links there. Each report's header is where a
