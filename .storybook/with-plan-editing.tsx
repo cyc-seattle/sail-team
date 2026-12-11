@@ -2,7 +2,7 @@ import type { Decorator } from "@storybook/react-vite";
 import { useState } from "react";
 import { ApplyBar, type ApplyStatus } from "../src/components/plans/apply-bar";
 import { PlanEditingProvider, type PlanEditing } from "../src/components/plans/plan-editing";
-import { countHeld, heldErrors, hold, type HeldEdits } from "../src/model/held-edits";
+import { countHeld, heldErrors, hold, withoutRows, type HeldEdits } from "../src/model/held-edits";
 
 /** Staff levels to choose from, as an Operations Plan sets them. */
 export const storyStaffLevels = [
@@ -23,6 +23,7 @@ export function withPlanEditing(can: Partial<PlanEditing["can"]> = {}): Decorato
     const editing: PlanEditing = {
       edits,
       hold: (ref, was, value, error) => setEdits((prev) => hold(prev, ref, was, value, error)),
+      drop: (table, id) => setEdits((prev) => withoutRows(prev, table, [id])),
       staffLevels: storyStaffLevels,
       can: {
         settings: true,
@@ -33,6 +34,8 @@ export function withPlanEditing(can: Partial<PlanEditing["can"]> = {}): Decorato
         rates: false,
         levelRates: false,
         salariedHours: false,
+        addSalariedHours: false,
+        removeSalariedHours: false,
         payrollTaxes: false,
         charges: false,
         boatRates: false,

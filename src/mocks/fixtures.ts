@@ -82,6 +82,7 @@ export const plannerPermissions: Permissions = {
   plan_budget_lines: write(),
   plan_labor_lines: write(),
   plan_bonus_owner_products: write(),
+  plan_salaried_bookings: write(),
   financial_plans: write(),
   assets: write(),
   boats: write(),

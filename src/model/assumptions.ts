@@ -84,6 +84,8 @@ export interface OperationsAssumptions {
   fixedCosts: FixedCost[];
   staffTime: StaffTime[];
   salariedHours: SalariedHours[];
+  /** What salaried hours can be charged to, in that order: the programs, the program areas, and the pools. */
+  bookingTargets: BookingTarget[];
   closedDays: (Pick<PlanClosedDate, "date" | "name"> & Keyed)[];
 }
 
@@ -132,10 +134,28 @@ export type StaffTime = Pick<PlanLaborLine, "name" | "hours" | "note"> &
 export interface SalariedHours {
   key: string;
   position: string;
+  /** The position's row. */
+  position_id: string;
   /** The program, program area, or indirect cost pool, such as Management and general. */
   booked_to: string;
+  /** Which of them it is, or null when it names none. */
+  target: Pick<BookingTarget, "kind" | "id"> | null;
   hours: number;
 }
+
+/** What a salaried position's hours can be charged to: a program, a program area, or an indirect cost pool. */
+export interface BookingTarget {
+  kind: "product" | "program_area" | "pool";
+  id: string;
+  name: string;
+}
+
+/** The field of a booking that names each kind of target. */
+export const targetFields = {
+  product: "product_id",
+  program_area: "program_area_id",
+  pool: "pool_id",
+} as const satisfies Record<BookingTarget["kind"], string>;
 
 /** An account in the chart of accounts. */
 export interface Account {

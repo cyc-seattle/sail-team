@@ -47,6 +47,9 @@ and Calendar (`usePlanEdits` in `src/hooks/use-plan-edits.ts`). Its numbers are 
   (`HeldNumber`, `HeldSelect`, `HeldDate`): tinted like a Data Table's changed cell, with what it was on hover, and
   outlined in red with the reason when it's wrong. A bar at the foot of the window counts the changes, with Discard and
   Apply, and says the numbers don't include them yet (`ApplyBar`).
-- Apply writes them, one request per table, then says it's recalculating until platform's new numbers arrive. A refused change stays held with why; the rest stay applied. Leaving the report with changes not applied
+- A list whose rows a person adds and removes, such as Salaried hours, does it in place too, held like any other change:
+  Add, under the table, opens a new row whose fields say what each still needs, and Remove, at a row's end, strikes it
+  through until Apply, with Keep to undo it. A new row and a removed one each count as one change.
+- Apply writes them, one request of each kind per table, then says it's recalculating until platform's new numbers arrive. A refused change stays held with why; the rest stay applied. Leaving the report with changes not applied
   asks first.
 - A frozen Financial Plan, and anyone whose permissions don't allow a change, get the same report, read only.

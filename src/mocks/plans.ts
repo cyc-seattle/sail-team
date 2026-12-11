@@ -1058,13 +1058,7 @@ export const tables: Record<string, Row[]> = {
     ...r,
     product_id: named(catalog.products.find((p) => p.id === r["product_id"])!),
   })),
-  plan_salaried_bookings: rowsOf(planIds, "plan_salaried_bookings").map((r) => ({
-    ...r,
-    position_id: rowsOf(planIds, "plan_salaried_positions").find((p) => p["id"] === r["position_id"])!,
-    product_id: catalog.products.find((p) => p.id === r["product_id"]) ?? null,
-    program_area_id: catalog.program_areas.find((a) => a.id === r["program_area_id"]) ?? null,
-    pool_id: rowsOf(planIds, "plan_pools").find((p) => p["id"] === r["pool_id"]) ?? null,
-  })),
+  plan_salaried_bookings: rowsOf(planIds, "plan_salaried_bookings").map((r) => shownBooking(r)),
   ...resultTables,
 };
 
@@ -1086,6 +1080,68 @@ export function applyPlanRows(table: string, changes: Row[], shownRows: Row[] = 
     Object.assign(shown, change, "staff_level_id" in change && { staff_level_id: staffLevel(change) });
     sets.add(set);
   }
+  recalculate(sets);
+  return true;
+}
+
+/** A draft's set, from the plan a row belongs to, or none when it's frozen or unknown. */
+const draftSetOf = (planId: unknown) => {
+  const set = plans.find((p) => p.id === planId)?.set;
+  return set?.["status"] === "draft" ? set : undefined;
+};
+
+/** A booking as the app reads it, with its position, program, area and pool expanded. */
+function shownBooking(r: Row): Row {
+  return {
+    ...r,
+    position_id: rowsOf(planIds, "plan_salaried_positions").find((p) => p["id"] === r["position_id"])!,
+    product_id: catalog.products.find((p) => p.id === r["product_id"]) ?? null,
+    program_area_id: catalog.program_areas.find((a) => a.id === r["program_area_id"]) ?? null,
+    pool_id: rowsOf(planIds, "plan_pools").find((p) => p["id"] === r["pool_id"]) ?? null,
+  };
+}
+
+/** New salaried hours in a draft's Operations Plan, as a Plan Writer adds them, and the numbers calculated again. */
+export function addPlanRows(table: string, rows: Row[]): Row[] | null {
+  if (table !== "plan_salaried_bookings") return null;
+  const sets = new Set<Row>();
+  const added: Row[] = [];
+  for (const row of rows) {
+    const set = draftSetOf(row["plan_id"]);
+    const copy = copies[row["plan_id"] as string];
+    if (!set || !copy) return null;
+    const own = { id: crypto.randomUUID(), product_id: null, program_area_id: null, pool_id: null, ...row };
+    (copy.rows[table] ??= []).push(own);
+    tables[table]!.push(shownBooking(own));
+    added.push(own);
+    sets.add(set);
+  }
+  recalculate(sets);
+  return added;
+}
+
+/** Salaried hours removed from a draft, and the numbers calculated again. */
+export function removePlanRows(table: string, ids: string[]): boolean {
+  if (table !== "plan_salaried_bookings") return false;
+  const sets = new Set<Row>();
+  for (const id of ids) {
+    const own = rowsOf(planIds, table).find((r) => r["id"] === id);
+    const set = draftSetOf(own?.["plan_id"]);
+    if (!own || !set) return false;
+    const copy = copies[own["plan_id"] as string]!;
+    copy.rows[table] = copy.rows[table]!.filter((r) => r["id"] !== id);
+    tables[table]!.splice(
+      tables[table]!.findIndex((r) => r["id"] === id),
+      1,
+    );
+    sets.add(set);
+  }
+  recalculate(sets);
+  return true;
+}
+
+/** Each draft's numbers calculated again, as platform's hook does after a change. */
+function recalculate(sets: Set<Row>) {
   for (const set of sets) {
     const worked = results(set, new Date().toISOString(), engine);
     for (const [table, rows] of Object.entries(worked)) {
@@ -1094,5 +1150,4 @@ export function applyPlanRows(table: string, changes: Row[], shownRows: Row[] = 
       all.splice(0, all.length, ...kept, ...rows);
     }
   }
-  return true;
 }

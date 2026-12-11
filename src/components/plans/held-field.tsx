@@ -1,7 +1,15 @@
 import { useId, useState } from "react";
 import { DatePicker } from "@/components/date-picker";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { heldKey, parseNumber, type FieldRef, type Held, type HeldValue } from "@/model/held-edits";
 import { formatDay } from "@/model/dates";
@@ -242,6 +250,64 @@ export function HeldChoices({
         ))}
       </SelectContent>
     </Select>
+  );
+}
+
+/**
+ * A choice held until Apply that may change more than one field, such as what salaried hours are charged to, from
+ * options in groups. It's tinted when any of `held` is, with what it was on hover, and says what's wrong under it.
+ */
+export function HeldPicker({
+  value,
+  groups,
+  held,
+  was,
+  label,
+  placeholder,
+  onPick,
+}: {
+  value: string | null;
+  groups: { label?: string; options: { value: string; label: string }[] }[];
+  /** The held changes it shows. */
+  held: (Held | undefined)[];
+  /** What it was, in words, for its hover. */
+  was: string;
+  label: string;
+  placeholder: string;
+  onPick: (value: string) => void;
+}) {
+  const problemId = useId();
+  const changes = held.filter((h): h is Held => !!h);
+  const wrong = changes.find((h) => h.error);
+  const items = groups.flatMap((g) => g.options);
+  return (
+    <span className="inline-grid">
+      <Select items={items} value={value} onValueChange={(v) => v !== null && onPick(String(v))}>
+        <SelectTrigger
+          size="sm"
+          aria-label={label}
+          aria-invalid={wrong ? true : undefined}
+          aria-describedby={wrong ? problemId : undefined}
+          title={changes.length > 0 && !wrong ? `Was ${was}` : undefined}
+          className={cn("min-w-48", changes.length > 0 && "bg-changed! dark:bg-changed!")}
+        >
+          <SelectValue placeholder={placeholder} />
+        </SelectTrigger>
+        <SelectContent alignItemWithTrigger={false} align="start">
+          {groups.map((g, i) => (
+            <SelectGroup key={g.label ?? i}>
+              {g.label && <SelectLabel>{g.label}</SelectLabel>}
+              {g.options.map((o) => (
+                <SelectItem key={o.value} value={o.value}>
+                  {o.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          ))}
+        </SelectContent>
+      </Select>
+      <Problem id={problemId} held={wrong} />
+    </span>
   );
 }
 

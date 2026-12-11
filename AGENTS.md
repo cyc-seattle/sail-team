@@ -155,9 +155,12 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   until Apply, which writes each table's rows in one request and waits for platform's new numbers. A draft's
   Assumptions groups the Operations Plan's inputs under Staff, Revenue, Resources, Other costs and Calendar, and a Plan
   Admin changes its numbers, staff levels and dates there, held until Apply the same way, a salaried position's salary
-  and hourly rate, and its salaried hours, included; names stay as they are, except the rates', and a
+  and hourly rate included; names stay as they are, except the rates', and a
   charge's kinds of product, a payroll tax's kind, and Storage, which is a result, don't change. A salary is set, never
-  worked out from hours, and split over the hours charged to it (cyc-seattle/platform#512), and a bonus with no term is paid for each term its programs run in. Whether a cost
+  worked out from hours, and split over the hours charged to it (cyc-seattle/platform#512): its Salaried hours, which
+  whoever Directus lets add, change and remove `plan_salaried_bookings` does there, each row's position, what it's
+  charged to (a program, a program area or a pool, `bookingTargets`), and its hours, held until Apply, which creates,
+  updates and deletes each table's rows in a request of each kind (`batchesOf` in `src/model/held-edits.ts`), and a bonus with no term is paid for each term its programs run in. Whether a cost
   counts in MTDC is its account's (`included_in_mtdc`), so it shows but doesn't change there. A club plan's
   old address, `/plans/club/<set>`, sends people to its
   Financial Plan. The Form 990 tab's, `/plans/financial/<set>/form-990`, sends them to the Overview's Revenue and expenses.

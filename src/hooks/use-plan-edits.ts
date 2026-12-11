@@ -3,9 +3,9 @@ import { useBlocker } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import type { ApplyStatus } from "@/components/plans/apply-bar";
 import type { PlanEditing } from "@/components/plans/plan-editing";
-import { canAdminPlans, canUpdateFields, type Permissions } from "@/directus/access";
+import { canAdminPlans, canUpdateFields, canWrite, type Permissions } from "@/directus/access";
 import { financialPlanQuery, type FinancialPlan } from "@/directus/financial-plans";
-import { applyRows, saveNotes } from "@/directus/plan-edits";
+import { addRows, applyRows, removeRows, saveNotes } from "@/directus/plan-edits";
 import type { PlanInputs } from "@/directus/plan-inputs";
 import { stuckAfterMs } from "@/model/financial-plans";
 import {
@@ -13,7 +13,7 @@ import {
   countHeld,
   hold,
   heldErrors,
-  withoutTable,
+  withoutRows,
   type HeldEdits,
   type HeldTable,
 } from "@/model/held-edits";
@@ -62,6 +62,7 @@ export function usePlanEdits(
     plan.results.calculated_at !== applied.before;
   const status: ApplyStatus = worked ? { kind: "idle" } : applied;
   const area = plan.plans.find((p) => p.kind === "program_area" && reportKey(p) === report);
+  const operations = plan.plans.find((p) => p.kind === "operations");
   const draft = plan.set.status === "draft";
   const count = countHeld(edits);
 
@@ -106,6 +107,8 @@ export function usePlanEdits(
           report,
           edits: hold(prev.report === report ? prev.edits : {}, ref, was, value, error),
         })),
+      drop: (table, id) =>
+        setHeld((prev) => ({ report, edits: withoutRows(prev.report === report ? prev.edits : {}, table, [id]) })),
       staffLevels: (inputs?.operations?.staffLevels ?? []).map(({ id, name }) => ({ id, name })),
       can: {
         settings: can("plan_programs", ["staff_level_id", "sailors_per_coach", "sailboats_per_powerboat"]),
@@ -117,7 +120,18 @@ export function usePlanEdits(
         bonuses:
           assumptions && canUpdateFields(permissions, "plan_bonus_owner_products", ["bonus_rate", "shared_cost_rate"]),
         levelRates: ops("plan_staff_levels", ["hourly_rate_cents"]),
-        salariedHours: ops("plan_salaried_bookings", ["hours"]),
+        // Like a position's pay, by permission alone (cyc-seattle/platform#512).
+        salariedHours:
+          assumptions &&
+          canUpdateFields(permissions, "plan_salaried_bookings", [
+            "position_id",
+            "product_id",
+            "program_area_id",
+            "pool_id",
+            "hours",
+          ]),
+        addSalariedHours: assumptions && canWrite(permissions, "plan_salaried_bookings", "create"),
+        removeSalariedHours: assumptions && canWrite(permissions, "plan_salaried_bookings", "delete"),
         payrollTaxes: ops("plan_payroll_taxes", ["wage_share", "hourly_cents"]),
         charges: ops("plan_revenue_charges", ["rate", "product_kinds"]),
         boatRates: ops("plan_boat_rates", [
@@ -157,10 +171,35 @@ export function usePlanEdits(
     const before = plan.results?.calculated_at;
     setStatus({ kind: "applying" });
     let left = edits;
-    for (const { table, rows } of batchesOf(edits)) {
+    for (const { table, rows, added, removed } of batchesOf(edits)) {
       try {
-        await applyRows(table, rows);
-        left = withoutTable(left, table);
+        if (rows.length > 0) {
+          await applyRows(table, rows);
+          left = withoutRows(
+            left,
+            table,
+            rows.map((r) => r.id),
+          );
+        }
+        if (added.length > 0) {
+          // A row added on Assumptions is the Operations Plan's.
+          await addRows(
+            table,
+            added.map((row) => ({
+              plan_id: operations?.id ?? null,
+              ...Object.fromEntries(Object.entries(row).filter(([field]) => field !== "id")),
+            })),
+          );
+          left = withoutRows(
+            left,
+            table,
+            added.map((r) => r.id),
+          );
+        }
+        if (removed.length > 0) {
+          await removeRows(table, removed);
+          left = withoutRows(left, table, removed);
+        }
       } catch (e) {
         await refreshInputs();
         setHeld({ report, edits: left });

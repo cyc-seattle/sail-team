@@ -7,7 +7,7 @@ import { crewTables, photo } from "./crew";
 import { homeTables } from "./home";
 import { inventoryTables } from "./inventory";
 import { planSyncTables } from "./plan-sync";
-import { applyPlanRows, engine, tables } from "./plans";
+import { addPlanRows, applyPlanRows, engine, removePlanRows, tables } from "./plans";
 import { logins, rosterTables } from "./roster";
 
 export interface MockSession {
@@ -179,6 +179,17 @@ export function handlers(directusUrl: string, session: MockSession = { me: plann
         return HttpResponse.json({ data: counted(rows, groupBy.split(",")) });
       }
       return HttpResponse.json({ data: rows.map((r) => shape(r, query.get("fields"))) });
+    }),
+    // Rows a Plan Writer adds to a draft, or removes from it, each table's together.
+    http.post(`${directusUrl}/items/:table`, async ({ params, request }) => {
+      const body = (await request.clone().json()) as Row | Row[];
+      if (!Array.isArray(body)) return undefined;
+      const added = addPlanRows(params["table"] as string, body);
+      return added ? HttpResponse.json({ data: added }) : forbidden();
+    }),
+    http.delete(`${directusUrl}/items/:table`, async ({ params, request }) => {
+      const { keys: ids } = (await request.json()) as { keys: string[] };
+      return removePlanRows(params["table"] as string, ids) ? new HttpResponse(null, { status: 204 }) : forbidden();
     }),
     // A Plan Writer's changes to one table's rows of a draft, applied together.
     http.patch(`${directusUrl}/items/:table`, async ({ params, request }) => {

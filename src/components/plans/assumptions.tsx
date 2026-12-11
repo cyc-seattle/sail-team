@@ -1,4 +1,7 @@
+import { PlusIcon, Trash2Icon, Undo2Icon } from "lucide-react";
 import { BooleanCheck } from "@/components/boolean-check";
+import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Fragment, type ReactNode } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
@@ -10,18 +13,20 @@ import {
   type BonusProgram,
   type FixedCost,
   type OperationsAssumptions,
+  type BookingTarget,
   type Rate,
-  type SalariedHours,
   type StaffTime,
+  targetFields,
 } from "@/model/assumptions";
+import { heldKey, isNewRow, newRowId, REMOVED, type HeldValue } from "@/model/held-edits";
 import { formatDay } from "@/model/dates";
 import { formatCents, formatExactCents } from "@/model/money";
 import type { PlanWarning } from "@/model/reports";
 import { about } from "@/model/warnings";
 import { cn } from "@/lib/utils";
 import { AccountTable, type AccountTableGroup } from "./account-table";
-import { HeldChoices, HeldDate, HeldNumber, HeldSelect, HeldText } from "./held-field";
-import { usePlanEditing } from "./plan-editing";
+import { HeldChoices, HeldDate, HeldNumber, HeldPicker, HeldSelect, HeldText } from "./held-field";
+import { usePlanEditing, type PlanEditing } from "./plan-editing";
 import { WarningMark } from "./warning-mark";
 import { reportSections } from "./reports/report-page";
 
@@ -88,11 +93,14 @@ function RateTable({
   label,
   head,
   text = [],
+  hidden = [],
   children,
 }: {
   label: string;
   head: string[];
   text?: string[];
+  /** Columns named only for a screen reader, such as one of buttons. */
+  hidden?: string[];
   children: ReactNode;
 }) {
   return (
@@ -101,7 +109,7 @@ function RateTable({
         <TableRow>
           {head.map((h, i) => (
             <TableHead key={h} className={cn(i > 0 && !text.includes(h) && "text-right")}>
-              {h}
+              {hidden.includes(h) ? <span className="sr-only">{h}</span> : h}
             </TableHead>
           ))}
         </TableRow>
@@ -269,9 +277,7 @@ export function OperationsAssumptionsView({
           <StaffLevelsTable levels={a.staffLevels} editable={!!can?.levelRates} warnings={warnings} />
         )}
         {a.positions.length > 0 && <SalariedStaff a={a} warnings={warnings} />}
-        {a.salariedHours.length > 0 && (
-          <SalariedHoursTable hours={a.salariedHours} editable={!!can?.salariedHours} warnings={warnings} />
-        )}
+        {(a.salariedHours.length > 0 || !!can?.addSalariedHours) && <SalariedHoursTable a={a} warnings={warnings} />}
         {a.bonuses.length > 0 && <BonusesTable bonuses={a.bonuses} warnings={warnings} />}
         {a.payrollTaxes.length > 0 && (
           <PayrollTaxes taxes={a.payrollTaxes} editable={!!can?.payrollTaxes} warnings={warnings} />
@@ -336,41 +342,196 @@ function StaffLevelsTable({
   );
 }
 
+type Booking = OperationsAssumptions["salariedHours"][number];
+const BOOKINGS = "plan_salaried_bookings" as const;
+const targetKey = (t: Pick<BookingTarget, "kind" | "id"> | null) => (t ? `${t.kind}:${t.id}` : null);
+const kindNames: Record<BookingTarget["kind"], string> = {
+  product: "Programs",
+  program_area: "Program areas",
+  pool: "Pools",
+};
+
+/** Holds a new row of salaried hours, with what it still needs, so Apply waits until it's chosen. */
+function addBooking(editing: PlanEditing) {
+  const id = newRowId();
+  const ref = (field: string) => ({ table: BOOKINGS, id, field });
+  editing.hold(ref("position_id"), null, null, "Choose a position");
+  editing.hold(ref("product_id"), null, null, "Choose what it's charged to");
+  editing.hold(ref("hours"), null, null, "Enter a number");
+}
+
 /**
- * The hours of each salaried position booked to a program, a program area, or a pool such as Management and general.
- * Its salary is split over these and the hours it coaches on salary.
+ * One row of salaried hours: its position, what it's charged to, and its hours. Each is held until Apply where the
+ * person may change it, and a row is removed, or a new one dropped, from its last column.
  */
-function SalariedHoursTable({
-  hours,
-  editable,
+function BookingRow({
+  row,
+  a,
   warnings,
+  canChange,
+  canRemove,
+  removable,
 }: {
-  hours: SalariedHours[];
-  editable: boolean;
+  /** A saved row, or a new one with nothing saved. */
+  row: Booking | { key: string; position: null; position_id: null; booked_to: ""; target: null; hours: null };
+  a: OperationsAssumptions;
   warnings: PlanWarning[];
+  canChange: boolean;
+  canRemove: boolean;
+  /** Whether the last column is there, for any row. */
+  removable: boolean;
 }) {
+  const editing = usePlanEditing();
+  const added = isNewRow(row.key);
+  const ref = (field: string) => ({ table: BOOKINGS, id: row.key, field });
+  const heldOf = (field: string) => editing?.edits[heldKey(ref(field))];
+  const removed = heldOf(REMOVED)?.value === true;
+  const fieldValue = (field: string, was: HeldValue) => {
+    const h = heldOf(field);
+    return h ? h.value : was;
+  };
+  const wasTarget = (kind: BookingTarget["kind"]) => (row.target?.kind === kind ? row.target.id : null);
+  const target =
+    (["product", "program_area", "pool"] as const)
+      .map((kind) => {
+        const id = fieldValue(targetFields[kind], wasTarget(kind));
+        return typeof id === "string" && id ? `${kind}:${id}` : null;
+      })
+      .find((k) => k !== null) ?? null;
+  const positionId = fieldValue("position_id", row.position_id) as string | null;
+  const positionName = a.positions.find((p) => p.key === positionId)?.name ?? row.position ?? "";
+  const targetName = a.bookingTargets.find((t) => targetKey(t) === target)?.name ?? row.booked_to;
+  const label = added ? "New salaried hours" : `${row.position} hours on ${row.booked_to}`;
+  const editable = !!editing && canChange && !removed;
+  const pickTarget = (key: string) => {
+    const [kind, id] = key.split(/:(.*)/) as [BookingTarget["kind"], string];
+    for (const k of ["product", "program_area", "pool"] as const) {
+      editing!.hold(ref(targetFields[k]), heldOf(targetFields[k])?.was ?? wasTarget(k), k === kind ? id : null);
+    }
+  };
+  return (
+    <TableRow className={cn(removed && "bg-changed dark:bg-changed")}>
+      {editable ? (
+        <>
+          <TableCell className="py-1">
+            <span className="inline-flex items-center gap-1">
+              <HeldPicker
+                value={positionId}
+                groups={[{ options: a.positions.map((p) => ({ value: p.key, label: p.name })) }]}
+                held={[heldOf("position_id")]}
+                was={row.position ?? "none"}
+                label={`${label}: position`}
+                placeholder="Position"
+                onPick={(id) => editing.hold(ref("position_id"), heldOf("position_id")?.was ?? row.position_id, id)}
+              />
+              <WarningMark warnings={about(warnings, row.key)} />
+            </span>
+          </TableCell>
+          <TableCell className="py-1">
+            <HeldPicker
+              value={target}
+              groups={(["product", "program_area", "pool"] as const).map((kind) => ({
+                label: kindNames[kind],
+                options: a.bookingTargets
+                  .filter((t) => t.kind === kind)
+                  .map((t) => ({ value: targetKey(t)!, label: t.name })),
+              }))}
+              held={(["product", "program_area", "pool"] as const).map((k) => heldOf(targetFields[k]))}
+              was={row.booked_to || "none"}
+              label={`${label}: charged to`}
+              placeholder="Charged to"
+              onPick={pickTarget}
+            />
+          </TableCell>
+          <Num>
+            <HeldNumber refTo={ref("hours")} was={row.hours} kind="decimal" label={`${label}: hours`} />
+          </Num>
+        </>
+      ) : (
+        <>
+          <NameCell warnings={about(warnings, row.key)}>
+            <span className={cn(removed && "line-through")}>{positionName}</span>
+          </NameCell>
+          <TableCell className={cn(removed && "line-through")}>{targetName}</TableCell>
+          <Num className={cn(removed && "line-through")}>{count(row.hours)}</Num>
+        </>
+      )}
+      {removable && (
+        <TableCell className="py-1 text-right">
+          {editing && (added || canRemove) && (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={removed ? `Keep ${label}` : `Remove ${label}`}
+                    className="text-muted-foreground"
+                    onClick={() =>
+                      added ? editing.drop(BOOKINGS, row.key) : editing.hold(ref(REMOVED), false, !removed)
+                    }
+                  />
+                }
+              >
+                {removed ? <Undo2Icon /> : <Trash2Icon />}
+              </TooltipTrigger>
+              <TooltipContent>{removed ? "Keep" : "Remove"}</TooltipContent>
+            </Tooltip>
+          )}
+        </TableCell>
+      )}
+    </TableRow>
+  );
+}
+
+/**
+ * The hours of each salaried position charged to a program, a program area, or a pool such as Management and general.
+ * Its salary is split over these and the hours it coaches on salary. A position with none is charged to no program,
+ * so where the person may, they add, change and remove them here, held until Apply.
+ */
+function SalariedHoursTable({ a, warnings }: { a: OperationsAssumptions; warnings: PlanWarning[] }) {
+  const editing = usePlanEditing();
+  const can = editing?.can;
+  const added = Object.values(editing?.edits ?? {})
+    .filter((h) => h.ref.table === BOOKINGS && isNewRow(h.ref.id))
+    .map((h) => h.ref.id)
+    .filter((id, i, all) => all.indexOf(id) === i);
+  const removable = !!can?.removeSalariedHours || added.length > 0;
+  const head = ["Position", "Charged to", "Hours", ...(removable ? ["Remove"] : [])];
   return (
     <TableSection title="Salaried hours" level={3}>
-      <RateTable label="Salaried hours" head={["Position", "Charged to", "Hours"]} text={["Charged to"]}>
-        {hours.map((h) => (
-          <TableRow key={h.key}>
-            <NameCell warnings={about(warnings, h.key)}>{h.position}</NameCell>
-            <TableCell>{h.booked_to}</TableCell>
-            <Num>
-              {editable ? (
-                <HeldNumber
-                  refTo={{ table: "plan_salaried_bookings", id: h.key, field: "hours" }}
-                  was={h.hours}
-                  kind="decimal"
-                  label={`${h.position} hours on ${h.booked_to}`}
-                />
-              ) : (
-                count(h.hours)
-              )}
-            </Num>
-          </TableRow>
+      <RateTable label="Salaried hours" head={head} text={["Charged to"]} hidden={["Remove"]}>
+        {a.salariedHours.map((h) => (
+          <BookingRow
+            key={h.key}
+            row={h}
+            a={a}
+            warnings={warnings}
+            canChange={!!can?.salariedHours}
+            canRemove={!!can?.removeSalariedHours}
+            removable={removable}
+          />
+        ))}
+        {added.map((id) => (
+          <BookingRow
+            key={id}
+            row={{ key: id, position: null, position_id: null, booked_to: "", target: null, hours: null }}
+            a={a}
+            warnings={[]}
+            canChange
+            canRemove
+            removable={removable}
+          />
         ))}
       </RateTable>
+      {editing && can?.addSalariedHours && (
+        <div>
+          <Button variant="ghost" size="sm" className="-ml-2" onClick={() => addBooking(editing)}>
+            <PlusIcon />
+            Add salaried hours
+          </Button>
+        </div>
+      )}
     </TableSection>
   );
 }

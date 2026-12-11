@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { FieldRef, HeldEdits, HeldValue } from "@/model/held-edits";
+import type { FieldRef, HeldEdits, HeldTable, HeldValue } from "@/model/held-edits";
 
 /**
  * What a report may change, a Program Plan's or Assumptions, and the changes held until Apply. Without it, the report
@@ -8,6 +8,8 @@ import type { FieldRef, HeldEdits, HeldValue } from "@/model/held-edits";
 export interface PlanEditing {
   edits: HeldEdits;
   hold: (ref: FieldRef, was: HeldValue, value: HeldValue, error?: string) => void;
+  /** Lets go of every change held on one row, such as a row added and not wanted after all. */
+  drop: (table: HeldTable, id: string) => void;
   /** The Operations Plan's staff levels, to choose from. */
   staffLevels: { id: string; name: string }[];
   /** Which values the person may change. */
@@ -24,7 +26,10 @@ export interface PlanEditing {
     positions: boolean;
     /** The rest of the Operations Plan's inputs, on Assumptions. */
     levelRates: boolean;
+    /** Each salaried position's hours, what they're charged to, and the position. */
     salariedHours: boolean;
+    addSalariedHours: boolean;
+    removeSalariedHours: boolean;
     payrollTaxes: boolean;
     charges: boolean;
     boatRates: boolean;
