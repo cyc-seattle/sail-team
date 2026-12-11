@@ -22,7 +22,7 @@ and `/welcome`, where the portal's sign-in pages sent people, sends them to `/`.
 mise provides the tools. Run `mise trust`, then `mise run install`.
 
 - `mise run ci`: `check`, then `test`
-- `mise run check`: build, typecheck, Prettier check, ESLint
+- `mise run check`: build, typecheck, Prettier check, ESLint, public-data check
 - `mise run dev`: serve the app locally, with made-up data from `src/mocks/` in place of Directus, signed in as a
   planner who is also a parent on a team, or, after `?as=team` or `?as=community`, as a parent on a team or on none
 - `mise run storybook`: serve Storybook, the catalog of every component. Each push to `main` publishes it to
@@ -230,6 +230,10 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   Directus still checks every edit.
 - `src/mocks/` answers Directus's requests with made-up people and permissions, in `mise run dev` and in tests. Never
   put real club data there.
+- `mise run check` and the pre-commit hook fail on a uuid, phone number or email that isn't made up, added to a test,
+  mock, fixture, story or feature (`cyc-check-public-data` from `@cyc-seattle/ts-config`). Use uuids like
+  `00000000-0000-4000-8000-000000000001`, `example.org` emails and 555-01xx numbers. A value that is public on
+  purpose goes in `.public-data-allow` with a comment that says why.
 - `mise run integration-ci` runs the journeys against a CI stack, reading its services and logins from
   `.platform/.ci-stack/target.json` (`CI_STACK_TARGET`, `test/features/target.ts`). Each scenario's visitor is made up for it (`test/features/visitors.ts`): a Directus user on the
   Community role and, for a planner, a person in a group that gives their Plan policies (Plan Reader; Plan Writer; or Plan
