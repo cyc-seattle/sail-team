@@ -170,6 +170,7 @@ const camp = (program: string, n: number, fee: number, estimated: number, max: n
   breakeven: program === "Race Camp" ? 9 : program === "Guppies" ? 7 : 10,
   days: 5,
   hours,
+  on_water_hours: hours,
   cogs_rate: program === "Race Camp" ? 0.08 : null,
   note: program === "Race Camp" && n === 4 ? "Doubles as the regional qualifier." : null,
 });
@@ -203,6 +204,7 @@ const termOffering = (
   breakeven: session === "Summer" ? null : 9,
   days: 22,
   hours: 66,
+  on_water_hours: 55,
   cogs_rate: null,
   note: session === "Summer" ? "Only if enough sailors sign up by May." : null,
 });
@@ -304,6 +306,7 @@ const offering = (
   capacity: max,
   days,
   hours,
+  on_water_hours: hours,
   cogs_rate: null,
   note: null,
 });

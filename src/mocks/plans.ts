@@ -918,6 +918,7 @@ function results(setRow: Row, calculatedAt: string, platformVersion: string | nu
       revenue_explanation: p.revenue_explanation,
       expense_explanation: p.expense_explanation,
       breakeven_explanation: p.breakeven_explanation,
+      on_water_hours: String(p.on_water_hours),
       ...resultTerm(p.term_id),
     })),
     plan_result_bonuses: out.bonuses.map((b) => ({

@@ -112,9 +112,10 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   and what's not charged to a program (the Operations Plan's lines on no offering, `operationsSplit`) to the same net
   operating income; revenue and each cost have their share of every program's in a narrow column of their own, and
   sorted by a figure it's one ranked list, with gross margin and net tinted green or red by size
-  (`src/components/plans/report-table.tsx`). Programs and each program area's Offerings show their money Overall or Per
-  participant, from a dropdown beside the heading (`PerSelect`, kept in the address as `?per=`): each row's own figures
-  over its own target, with target and capacity beside them (`divisorOf`); shares and the rows with no participants
+  (`src/components/plans/report-table.tsx`). Programs and each program area's Offerings show their money Overall, Per
+  participant or Per hour, from a dropdown beside the heading (`PerSelect`, kept in the address as `?per=`): each row's
+  own figures over its own target, with target and capacity beside them, or over its hours on the water, platform's
+  `plan_result_pnl.on_water_hours`, with its hours beside them (`divisorOf`); shares and the rows with no participants
   show only Overall.
   `/plans` lists every Financial Plan under its year,
   newest first, with the day each is active from: a plan is active from its `effective_from`, and the one in force on a day is its year's

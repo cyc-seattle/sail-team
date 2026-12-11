@@ -236,6 +236,8 @@ export interface PnlRow extends ResultTerm {
   revenue_explanation: string | null;
   expense_explanation: string | null;
   breakeven_explanation: string | null;
+  /** Its hours on the water. None in results from before platform stored them (cyc-seattle/platform#507). */
+  on_water_hours?: number | null;
   plan: string | null;
 }
 

@@ -1,15 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
-import type { Per } from "@/model/reports";
+import { isPer, type Per } from "@/model/reports";
 import { PlanReport } from "../-plan-report";
 
-/** Whether Programs shows its money for each participant, rather than in all. */
+/** Whether Programs shows its money for each participant or hour, rather than in all. */
 export interface OverviewSearch {
   per?: Exclude<Per, "overall"> | undefined;
 }
 
 export const Route = createFileRoute("/plans/financial/$setId/")({
   validateSearch: (search: Record<string, unknown>): OverviewSearch => ({
-    ...(search["per"] === "participant" && { per: search["per"] }),
+    ...(isPer(search["per"]) && { per: search["per"] }),
   }),
   component: Overview,
 });
