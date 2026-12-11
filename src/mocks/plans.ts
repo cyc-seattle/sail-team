@@ -300,23 +300,27 @@ function operations(plan: string): Copy {
     function: "management",
   });
   const admin = c.add("plan_pools", "Program admin", { name: "Program admin", function: "program" });
-  const position = (name: string, salary: number, share: number, pool: string, coaching: number | null = null) =>
+  const position = (name: string, salary: number, coaching: number | null = null) =>
     c.add("plan_salaried_positions", name, {
       name,
       annual_salary_cents: salary,
-      paid_hours_per_year: 2_080,
-      ga_share: share,
-      remainder_pool_id: pool,
       hourly_coaching_rate_cents: coaching,
     });
-  position("Executive Director", 5_500_000, 0.6, ga);
-  const director = position("Program Director", 4_500_000, 0.1, admin, 3_000);
-  c.add("plan_salaried_bookings", "Program Director on Guppies", {
-    position_id: director,
-    product_id: products.guppies.id,
-    program_area_id: null,
-    hours: 200,
-  });
+  const booking = (position: string, to: string, hours: number, target: Row) =>
+    c.add("plan_salaried_bookings", `${position} on ${to}`, {
+      position_id: c.id(position),
+      product_id: null,
+      program_area_id: null,
+      pool_id: null,
+      hours,
+      ...target,
+    });
+  position("Executive Director", 5_500_000);
+  position("Program Director", 4_500_000, 3_000);
+  booking("Executive Director", "Management and general", 2_080, { pool_id: ga });
+  booking("Program Director", "Guppies", 200, { product_id: products.guppies.id });
+  booking("Program Director", "Program admin", 1_400, { pool_id: admin });
+  booking("Program Director", "Management and general", 180, { pool_id: ga });
   for (const [boat, upkeep, fuel] of [
     [boatClasses.opti, 150, 50],
     [boatClasses.sailqube, 200, 50],
@@ -368,7 +372,7 @@ function operations(plan: string): Copy {
   });
   line("Self storage facility", accounts.storageCosts, 172_800, "pool", ga);
   line("Spring gala gifts", accounts.gifts, 2_000_000, "org", null);
-  line("Spring gala costs", accounts.events, 300_000, "org", null);
+  line("Spring gala costs", accounts.events, 300_000, "fundraising", null);
   const capital = (name: string, cents: number, sort: number, more: Row = {}) =>
     c.add("plan_capital_items", name, {
       name,
@@ -1059,6 +1063,7 @@ export const tables: Record<string, Row[]> = {
     position_id: rowsOf(planIds, "plan_salaried_positions").find((p) => p["id"] === r["position_id"])!,
     product_id: catalog.products.find((p) => p.id === r["product_id"]) ?? null,
     program_area_id: catalog.program_areas.find((a) => a.id === r["program_area_id"]) ?? null,
+    pool_id: rowsOf(planIds, "plan_pools").find((p) => p["id"] === r["pool_id"]) ?? null,
   })),
   ...resultTables,
 };

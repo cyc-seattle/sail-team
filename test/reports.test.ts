@@ -893,6 +893,13 @@ describe("withBonusesExplained", () => {
     ]);
     expect(mixed!.explanation).toBe("a");
   });
+
+  it("leaves a share platform already explains down to the bonus as it is", () => {
+    const explained =
+      "$2,250.00 = $9,000.00 bonus × $1,000.00 revenue ÷ $4,000.00 revenue\n$9,000.00 = 90% × $10,000.00 bonus base in Spring";
+    const [share] = withBonusesExplained([line("bonus:pd", 225_000, explained)], offerings, bonuses);
+    expect(share!.explanation).toBe(explained);
+  });
 });
 
 describe("divisorOf", () => {

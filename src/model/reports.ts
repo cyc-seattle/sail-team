@@ -750,7 +750,8 @@ const ratePercent = new Intl.NumberFormat("en-US", { style: "percent", maximumFr
 
 /**
  * Lines with each offering's share of a bonus explained down to its term's bonus, in one more step: the bonus rate ×
- * the term's bonus base, as platform stored them, rather than every program's base.
+ * the term's bonus base, as platform stored them, rather than every program's base. Platform explains the bonus
+ * itself from cyc-seattle/platform#508 on, so a share explained in more than one step stays as it is.
  */
 export function withBonusesExplained<T extends Line>(
   lines: T[],
@@ -759,7 +760,14 @@ export function withBonusesExplained<T extends Line>(
 ): T[] {
   const termOf = new Map(offerings.map((o) => [o.key, o]));
   return lines.map((line) => {
-    if (!line.key.startsWith("bonus:") || !line.cost_center_id || !line.explanation) return line;
+    if (
+      !line.key.startsWith("bonus:") ||
+      !line.cost_center_id ||
+      !line.explanation ||
+      line.explanation.includes("\n")
+    ) {
+      return line;
+    }
     const offering = termOf.get(line.cost_center_id);
     const term_id = offering?.term_id ?? null;
     const bonus = bonuses.find((b) => `bonus:${b.owner}` === line.key && b.term_id === term_id);

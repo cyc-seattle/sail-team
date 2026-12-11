@@ -133,7 +133,8 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   expenses, set to that one. Revenue and expenses is each account under its parent, amount only, from revenue to net
   (`areaStatementOf`), for the whole area, a program or an offering, from a dropdown beside its heading kept in the
   address (`?for=`). An account made of one line opens to platform's explanation; an offering's bonus share adds one
-  step, its term's bonus at its rate of the term's bonus base, from `plan_result_bonuses` (`withBonusesExplained`). A program area's report groups offerings by term: one of the
+  step, its term's bonus at its rate of the term's bonus base, from `plan_result_bonuses` (`withBonusesExplained`),
+  unless platform explained the bonus itself, as it does from cyc-seattle/platform#508 on. A program area's report groups offerings by term: one of the
   Operations Plan's `plan_terms`, which an offering names by `term_id` (cyc-seattle/platform#457). A term's name
   leaves out the year; the one with no name covers the whole year, and the reports head it with the year. Under its
   term and program, an offering is named by its session. Elsewhere, such as on the Calendar, it's labelled by platform's
@@ -153,10 +154,10 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   written, and its programs' settings, fixed costs, staff time, and its offerings' capacity, target and fee are held
   until Apply, which writes each table's rows in one request and waits for platform's new numbers. A draft's
   Assumptions groups the Operations Plan's inputs under Staff, Revenue, Resources, Other costs and Calendar, and a Plan
-  Admin changes its numbers, staff levels and dates there, held until Apply the same way, a salaried position's salary,
-  hours a year, hourly rate and management and general share included; names stay as they are, except the rates', and a
+  Admin changes its numbers, staff levels and dates there, held until Apply the same way, a salaried position's salary
+  and hourly rate, and its salaried hours, included; names stay as they are, except the rates', and a
   charge's kinds of product, a payroll tax's kind, and Storage, which is a result, don't change. A salary is set, never
-  worked out from hours, and a bonus with no term is paid for each term its programs run in. Whether a cost
+  worked out from hours, and split over the hours charged to it (cyc-seattle/platform#512), and a bonus with no term is paid for each term its programs run in. Whether a cost
   counts in MTDC is its account's (`included_in_mtdc`), so it shows but doesn't change there. A club plan's
   old address, `/plans/club/<set>`, sends people to its
   Financial Plan. The Form 990 tab's, `/plans/financial/<set>/form-990`, sends them to the Overview's Revenue and expenses.

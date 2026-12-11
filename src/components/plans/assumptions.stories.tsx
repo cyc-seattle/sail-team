@@ -92,8 +92,7 @@ export const EditingBonuses: Story = {
 };
 
 /**
- * A Plan Writer changes a salaried position's salary, hours a year, hourly rate and management and general share in
- * place, held until Apply. */
+ * A Plan Writer changes a salaried position's salary and hourly rate in place, held until Apply. */
 export const EditingSalaries: Story = {
   decorators: [
     withPlanEditing({ settings: false, fixedCosts: false, staffTime: false, offerings: false, positions: true }),

@@ -871,7 +871,7 @@ export const reportAssumptions: OperationsAssumptions = {
     fixedCost("gifts", "Spring gala gifts", "4500 Individual gifts", 2_000_000, "Example Sailing Club", {
       revenue: true,
     }),
-    // Charged to the whole club before the database refused it (cyc-seattle/platform#505).
+    // Charged to the whole club before the database refused it (cyc-seattle/platform#512).
     fixedCost("lockers", "Locker rental", "6310 Clubhouse rent", 120_000, "Example Sailing Club"),
     fixedCost("dock", "Storage dock upkeep", "5130 Boat upkeep", 300_000, "Boat storage 2027"),
   ],

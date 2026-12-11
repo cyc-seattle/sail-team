@@ -97,87 +97,79 @@ async function operationsAssumptions(
   planIds: string[],
   year: number,
 ): Promise<Omit<OperationsAssumptions, "fixedCosts" | "staffTime">> {
-  const [
-    rates,
-    payrollTaxes,
-    staffLevels,
-    positions,
-    charges,
-    boatRates,
-    bonuses,
-    bonusProducts,
-    bookings,
-    pools,
-    closed,
-  ] = await Promise.all([
-    // Every field, since platform makes the rates a list (cyc-seattle/platform#493), and Directus refuses a field it
-    // doesn't have.
-    rowsOf<Record<string, unknown>>("plan_rates", [operations]),
-    rowsOf<PlanPayrollTax>("plan_payroll_taxes", [operations], ["id", "name", "wage_share", "hourly_cents", "sort"]),
-    rowsOf<StaffLevelRow>(
-      "plan_staff_levels",
-      [operations],
-      [
+  const [rates, payrollTaxes, staffLevels, positions, charges, boatRates, bonuses, bonusProducts, bookings, closed] =
+    await Promise.all([
+      // Every field, since platform makes the rates a list (cyc-seattle/platform#493), and Directus refuses a field it
+      // doesn't have.
+      rowsOf<Record<string, unknown>>("plan_rates", [operations]),
+      rowsOf<PlanPayrollTax>("plan_payroll_taxes", [operations], ["id", "name", "wage_share", "hourly_cents", "sort"]),
+      rowsOf<StaffLevelRow>(
+        "plan_staff_levels",
+        [operations],
+        [
+          "id",
+          "hourly_rate_cents",
+          "staff_level_id.id",
+          "staff_level_id.name",
+          "staff_level_id.grade",
+          "staff_level_id.role_id.id",
+          "staff_level_id.role_id.name",
+          "staff_level_id.role_id.sort",
+        ],
+      ),
+      rowsOf<PlanSalariedPosition>(
+        "plan_salaried_positions",
+        [operations],
+        ["id", "name", "annual_salary_cents", "hourly_coaching_rate_cents"],
+      ),
+      rowsOf<PlanRevenueCharge & { account_id: MtdcAccount }>(
+        "plan_revenue_charges",
+        [operations],
+        ["*", ...mtdcAccountFields],
+      ),
+      // Every field, since platform adds the fuel and charter rates (cyc-seattle/platform#126).
+      rowsOf<{
+        id: string;
+        boat_class_id: { id: string; name: string };
+        maintenance_per_boat_hour_cents: number;
+        fuel_per_hour_cents?: number | null;
+        charter_per_day_cents?: number | null;
+      }>("plan_boat_rates", [operations], ["*", "boat_class_id.id", "boat_class_id.name"]),
+      rowsOf<BonusRow>("plan_bonus_owners", planIds, [
         "id",
-        "hourly_rate_cents",
-        "staff_level_id.id",
-        "staff_level_id.name",
-        "staff_level_id.grade",
-        "staff_level_id.role_id.id",
-        "staff_level_id.role_id.name",
-        "staff_level_id.role_id.sort",
-      ],
-    ),
-    // Every field, since platform drops a position's hours a year and management and general share
-    // (cyc-seattle/platform#505), and Directus refuses a field it doesn't have.
-    rowsOf<PlanSalariedPosition>("plan_salaried_positions", [operations]),
-    rowsOf<PlanRevenueCharge & { account_id: MtdcAccount }>(
-      "plan_revenue_charges",
-      [operations],
-      ["*", ...mtdcAccountFields],
-    ),
-    // Every field, since platform adds the fuel and charter rates (cyc-seattle/platform#126).
-    rowsOf<{
-      id: string;
-      boat_class_id: { id: string; name: string };
-      maintenance_per_boat_hour_cents: number;
-      fuel_per_hour_cents?: number | null;
-      charter_per_day_cents?: number | null;
-    }>("plan_boat_rates", [operations], ["*", "boat_class_id.id", "boat_class_id.name"]),
-    rowsOf<BonusRow>("plan_bonus_owners", planIds, [
-      "id",
-      "role_name",
-      "position_id",
-      "term_id.name",
-      ...accountFields,
-    ]),
-    rowsOf<{
-      id: string;
-      bonus_owner_id: string;
-      product_id: { name: string };
-      bonus_rate: number;
-      shared_cost_rate: number;
-    }>("plan_bonus_owner_products", planIds, [
-      "id",
-      "bonus_owner_id",
-      "product_id.name",
-      "bonus_rate",
-      "shared_cost_rate",
-    ]),
-    // Every field, since platform adds a booking's pool (cyc-seattle/platform#505); its name is from the pools.
-    rowsOf<{
-      id: string;
-      position_id: { name: string };
-      product_id: { name: string } | null;
-      program_area_id: { name: string } | null;
-      pool_id?: string | null;
-      hours: number;
-    }>("plan_salaried_bookings", [operations], ["*", "position_id.name", "product_id.name", "program_area_id.name"]),
-    rowsOf<{ id: string; name: string }>("plan_pools", [operations], ["id", "name"]),
-    rowsOf<PlanClosedDate>("plan_closed_dates", [operations], ["id", "date", "name"]),
-  ]);
+        "role_name",
+        "position_id",
+        "term_id.name",
+        ...accountFields,
+      ]),
+      rowsOf<{
+        id: string;
+        bonus_owner_id: string;
+        product_id: { name: string };
+        bonus_rate: number;
+        shared_cost_rate: number;
+      }>("plan_bonus_owner_products", planIds, [
+        "id",
+        "bonus_owner_id",
+        "product_id.name",
+        "bonus_rate",
+        "shared_cost_rate",
+      ]),
+      rowsOf<{
+        id: string;
+        position_id: { name: string };
+        product_id: { name: string } | null;
+        program_area_id: { name: string } | null;
+        pool_id: { name: string } | null;
+        hours: number;
+      }>(
+        "plan_salaried_bookings",
+        [operations],
+        ["id", "hours", "position_id.name", "product_id.name", "program_area_id.name", "pool_id.name"],
+      ),
+      rowsOf<PlanClosedDate>("plan_closed_dates", [operations], ["id", "date", "name"]),
+    ]);
   const positionName = new Map(positions.map((p) => [p.id, p.name]));
-  const poolName = new Map(pools.map((p) => [p.id, p.name]));
   const all: Bonus[] = bonuses
     .map((b) => ({
       key: b.id,
@@ -231,7 +223,7 @@ async function operationsAssumptions(
       .map((b) => ({
         key: b.id,
         position: b.position_id.name,
-        booked_to: b.product_id?.name ?? b.program_area_id?.name ?? (b.pool_id && poolName.get(b.pool_id)) ?? "",
+        booked_to: b.product_id?.name ?? b.program_area_id?.name ?? b.pool_id?.name ?? "",
         hours: b.hours,
       }))
       .sort((a, b) => a.position.localeCompare(b.position) || a.booked_to.localeCompare(b.booked_to)),
