@@ -360,7 +360,7 @@ export const AShortBlock: Story = {
         area: "singlehanded",
         date: "2027-03-01",
         message:
-          "Mon March 1, 4:00 pm-6:30 pm: Opti Practice needs 3 powerboats and has 2: 10 SailQubes at 8 a powerboat (1.25) and 8 Optis at 10 (0.8).",
+          "Mon March 1, 4:00 pm-6:30 pm: Opti Practice needs 3 powerboats and has 2: 10 SailQubes at 8 per powerboat (1.25) and 8 Optis at 10 per powerboat (0.8).",
       },
     ],
   },
@@ -404,14 +404,16 @@ export const AShortBlockOfOne: Story = {
 };
 
 /**
- * Every area's Calendar shows a warning about the organization's boats on its block, beside the other areas' blocks out
- * that day.
+ * A warning about the organization's boats is about the day, not one block, so it's beside the date, and the blocks out
+ * that day are below it.
  */
 export const TheOrganizationsBoats: Story = {
   args: { day: "2027-07-12", warnings },
   play: async ({ canvas, canvasElement }) => {
-    await userEvent.hover(canvas.getByRole("button", { name: "1 error, 1 warning" }));
-    const list = await within(canvasElement.ownerDocument.body).findByRole("dialog", { name: "1 error, 1 warning" });
-    await expect(list).toHaveTextContent("Summer Camp has 11 Sailqubes out. CSC has 8.");
+    const heading = canvas.getByRole("heading", { name: /July 12/ });
+    await userEvent.hover(within(heading.parentElement!).getByRole("button", { name: "1 warning" }));
+    const list = await within(canvasElement.ownerDocument.body).findByRole("dialog", { name: "1 warning" });
+    await expect(list).toHaveTextContent("11 Sailqubes out at once. CSC has 8.");
+    await expect(list).not.toHaveTextContent("needs 4 powerboats");
   },
 };
