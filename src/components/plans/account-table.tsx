@@ -25,7 +25,7 @@ export interface AccountLine {
 const depths = ["pl-7", "pl-12", "pl-17"];
 
 /** A chevron that opens or closes what's under a row, with the row's name. */
-function Opener({ open, onToggle, children }: { open: boolean; onToggle: () => void; children: ReactNode }) {
+export function Opener({ open, onToggle, children }: { open: boolean; onToggle: () => void; children: ReactNode }) {
   return (
     <button
       type="button"

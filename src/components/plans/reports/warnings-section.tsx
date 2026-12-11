@@ -1,16 +1,18 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { PlanWarning } from "@/model/reports";
-import { bySeverity, distinct, kindName } from "@/model/warnings";
+import { datesOf, groupsOf, kindName, type WarningGroup } from "@/model/warnings";
+import { Opener } from "../account-table";
 import { SeverityIcon } from "../warning-mark";
 import { ReportSection } from "./report-page";
 
 const day = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 
 /**
- * The engine's warnings as a table, errors first, then by date: what each is, and the engine's detail, with a date column only when one has a date. Given a way to
- * show a day, each date opens that day on the calendar, and given where a warning is fixed, its detail links there.
- * Nothing when there are none.
+ * The engine's warnings as a table, one row for each kind, errors first, then the biggest: what it is, its dates, and
+ * how many. A row of several opens to each one's date and the engine's detail. Given a way to show a day, each date
+ * opens that day on the calendar, and given where a warning is fixed, its detail links there. Nothing when there are
+ * none.
  */
 export function WarningsSection({
   warnings,
@@ -18,15 +20,15 @@ export function WarningsSection({
   linkOf,
 }: {
   warnings: PlanWarning[];
-  onDay?: (date: string) => void;
+  onDay?: ((date: string) => void) | undefined;
   /** A link to where a warning is fixed, such as the position it's about on Assumptions, or null. */
-  linkOf?: (warning: PlanWarning) => ReactNode;
+  linkOf?: ((warning: PlanWarning) => ReactNode) | undefined;
 }) {
-  const own = distinct(warnings).sort(bySeverity);
-  if (own.length === 0) {
+  const groups = groupsOf(warnings);
+  if (groups.length === 0) {
     return null;
   }
-  const dated = own.some((w) => w.date);
+  const dated = groups.some((g) => g.warnings.some((w) => w.date));
   return (
     <ReportSection id="warnings" title="Warnings">
       <Table aria-label="Warnings">
@@ -35,52 +37,98 @@ export function WarningsSection({
             <TableHead className="w-6">
               <span className="sr-only">Severity</span>
             </TableHead>
-            {dated && <TableHead>Date</TableHead>}
             <TableHead>Warning</TableHead>
-            <TableHead className="hidden sm:table-cell">Detail</TableHead>
+            {dated && <TableHead>Dates</TableHead>}
+            <TableHead className="text-right">Count</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {own.map((w) => (
-            <TableRow key={w.key}>
-              <TableCell className="align-top">
-                <SeverityIcon severity={w.severity} />
-                <span className="sr-only">{w.severity === "error" ? "Error" : "Warning"}</span>
-              </TableCell>
-              {dated && (
-                <TableCell className="align-top whitespace-nowrap tabular-nums">
-                  {w.date &&
-                    (onDay ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onDay(w.date!);
-                          document.getElementById("calendar")?.scrollIntoView();
-                        }}
-                        className="cursor-pointer text-link underline"
-                      >
-                        {day.format(new Date(`${w.date}T00:00:00Z`))}
-                      </button>
-                    ) : (
-                      day.format(new Date(`${w.date}T00:00:00Z`))
-                    ))}
-                </TableCell>
-              )}
-              <TableCell className="align-top whitespace-normal">
-                <span className="font-medium">{kindName(w.code)}</span>
-                {/* A phone has no room for a column of its own, so the detail goes under the name. */}
-                <span className="block sm:hidden">
-                  <Detail message={w.message} link={linkOf?.(w)} />
-                </span>
-              </TableCell>
-              <TableCell className="hidden align-top whitespace-normal sm:table-cell">
-                <Detail message={w.message} link={linkOf?.(w)} />
-              </TableCell>
-            </TableRow>
+          {groups.map((g) => (
+            <GroupRows key={g.key} group={g} dated={dated} onDay={onDay} linkOf={linkOf} />
           ))}
         </TableBody>
       </Table>
     </ReportSection>
+  );
+}
+
+function GroupRows({
+  group,
+  dated,
+  onDay,
+  linkOf,
+}: {
+  group: WarningGroup;
+  dated: boolean;
+  onDay?: ((date: string) => void) | undefined;
+  linkOf?: ((warning: PlanWarning) => ReactNode) | undefined;
+}) {
+  const [open, setOpen] = useState(false);
+  const [only] = group.warnings.length === 1 ? group.warnings : [];
+  const name = kindName(group.code);
+  return (
+    <>
+      <TableRow>
+        <TableCell className="align-top">
+          <SeverityIcon severity={group.severity} />
+          <span className="sr-only">{group.severity === "error" ? "Error" : "Warning"}</span>
+        </TableCell>
+        <TableCell className="align-top whitespace-normal">
+          {only ? (
+            <>
+              <span className="font-medium">{name}</span>
+              <span className="block">
+                <Detail message={only.message} link={linkOf?.(only)} />
+              </span>
+            </>
+          ) : (
+            <Opener open={open} onToggle={() => setOpen(!open)}>
+              <span className="font-medium">{name}</span>
+            </Opener>
+          )}
+        </TableCell>
+        {dated && (
+          <TableCell className="align-top whitespace-normal">
+            {only?.date ? <DayLink date={only.date} onDay={onDay} /> : datesOf(group.warnings)}
+          </TableCell>
+        )}
+        <TableCell className="text-right align-top tabular-nums">{group.warnings.length}</TableCell>
+      </TableRow>
+      {open &&
+        group.warnings.map((w) => (
+          <TableRow key={w.key} highlight={false} className="text-muted-foreground">
+            <TableCell />
+            <TableCell className="whitespace-normal text-foreground">
+              <Detail message={w.message} link={linkOf?.(w)} />
+            </TableCell>
+            {dated && (
+              <TableCell className="align-top whitespace-nowrap tabular-nums">
+                {w.date && <DayLink date={w.date} onDay={onDay} />}
+              </TableCell>
+            )}
+            <TableCell />
+          </TableRow>
+        ))}
+    </>
+  );
+}
+
+/** A date, which opens that day on the calendar when there's one to open. */
+function DayLink({ date, onDay }: { date: string; onDay?: ((date: string) => void) | undefined }) {
+  const text = day.format(new Date(`${date}T00:00:00Z`));
+  return onDay ? (
+    <button
+      type="button"
+      onClick={() => {
+        onDay(date);
+        document.getElementById("calendar")?.scrollIntoView();
+      }}
+      className="cursor-pointer text-link underline"
+    >
+      {text}
+    </button>
+  ) : (
+    text
   );
 }
 

@@ -550,6 +550,39 @@ Then("the calendar shows the day, with the warning under it", async ({ page }) =
   await expect(day.getByRole("listitem").filter({ hasText: CLOSED_DAY })).toBeVisible();
 });
 
+const OTHER_CLOSED_DAY = "the work party";
+Given("a draft with practices on two closed days", async ({ club }) => {
+  const { set, operations, youth } = await draftWithPlans(club, "Two closed days");
+  const days = [campDays(club)[0]!, campDays(club)[5]!];
+  await club.closed(operations, days[0]!, CLOSED_DAY);
+  await club.closed(operations, days[1]!, OTHER_CLOSED_DAY);
+  const camp = await club.offering(youth, OFFERING, 10, 100_000);
+  await club.practices(youth, camp["id"] as string, days);
+  opened.set = set;
+});
+
+const closedDays = (page: Page) =>
+  page.getByRole("table", { name: "Warnings" }).getByRole("row").filter({ hasText: "On a closed day" });
+
+Then("one warning says practices fall on a closed day, on 2 days", async ({ page }) => {
+  await expect(closedDays(page)).toHaveCount(1);
+  await expect(closedDays(page).getByRole("cell").last()).toHaveText("2");
+});
+
+When("I open that warning", async ({ page }) => {
+  await page.getByRole("button", { name: "On a closed day" }).click();
+});
+
+Then("it lists each day, with what's closed that day", async ({ page }) => {
+  const table = page.getByRole("table", { name: "Warnings" });
+  for (const [day, name] of [
+    [/Jul 5/, CLOSED_DAY],
+    [/Jul 12/, OTHER_CLOSED_DAY],
+  ] as const) {
+    await expect(table.getByRole("row").filter({ hasText: name }).getByRole("button", { name: day })).toBeVisible();
+  }
+});
+
 Then("no plan, version, or amount appears", async ({ page }) => {
   await expect(page.locator('a[href^="/plans/"]')).toHaveCount(0);
   await expect(page.getByText(/\$\d/)).toHaveCount(0);

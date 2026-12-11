@@ -145,7 +145,8 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   for the day in Seattle's time (`src/model/daylight.ts`): a strip beside its hours, over the hour lines, fading
   from daylight through civil twilight to night at nautical dawn and dusk, with a line and an icon at sunrise and sunset,
   which opens to all six times. The report pages hold no explanatory captions. The engine's warnings and errors show where they apply (`placeOf` in `src/model/warnings.ts`): on a calendar
-  day and its activity block, a program, or an offering's row in Offerings. Each program area's report lists its own in a table,
+  day and its activity block, a program, or an offering's row in Offerings. Each program area's report lists its own in a table, a row
+  for each kind, which opens to each date's (`groupsOf`),
   and the Overview those about no area, with each area's count beside it, but for capital's: they show on their rows in
   Capital purchases, and are marked on Cash's Capital purchases row (`isCapital`). The count beside a plan's status on every
   report links there. Each report's header is where a

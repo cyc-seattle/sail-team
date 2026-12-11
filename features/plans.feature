@@ -257,6 +257,15 @@ Feature: Seeing the Financial Plans
       When I open that day from the warning
       Then the calendar shows the day, with the warning under it
 
+    Scenario: The same problem on several days is one warning
+      Given I'm a planner who can read plans
+      And a draft with practices on two closed days
+      And I've signed in
+      When I open Youth Racing's report in the draft
+      Then one warning says practices fall on a closed day, on 2 days
+      When I open that warning
+      Then it lists each day, with what's closed that day
+
   Rule: A Plan Writer can rename a Financial Plan, note it, duplicate it, and delete a draft
 
     Scenario: Renaming a draft and noting it
