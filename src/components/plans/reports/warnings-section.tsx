@@ -1,9 +1,8 @@
-import { ChevronRightIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { PlanWarning } from "@/model/reports";
 import { datesOf, groupsOf, kindName, type WarningGroup } from "@/model/warnings";
-import { cn } from "@/lib/utils";
+import { Opener } from "../account-table";
 import { SeverityIcon } from "../warning-mark";
 import { ReportSection } from "./report-page";
 
@@ -83,18 +82,9 @@ function GroupRows({
               </span>
             </>
           ) : (
-            <button
-              type="button"
-              aria-expanded={open}
-              onClick={() => setOpen(!open)}
-              className="inline-flex min-h-tap items-center gap-1 text-left font-medium md:min-h-0"
-            >
-              <ChevronRightIcon
-                aria-hidden
-                className={cn("size-4 shrink-0 transition-transform", open && "rotate-90")}
-              />
-              {name}
-            </button>
+            <Opener open={open} onToggle={() => setOpen(!open)}>
+              <span className="font-medium">{name}</span>
+            </Opener>
           )}
         </TableCell>
         {dated && (
@@ -108,18 +98,15 @@ function GroupRows({
         group.warnings.map((w) => (
           <TableRow key={w.key} highlight={false} className="text-muted-foreground">
             <TableCell />
-            <TableCell colSpan={dated ? 3 : 2} className="whitespace-normal">
-              <span className="flex gap-4">
-                {w.date && (
-                  <span className="w-24 shrink-0 tabular-nums">
-                    <DayLink date={w.date} onDay={onDay} />
-                  </span>
-                )}
-                <span className="text-foreground">
-                  <Detail message={w.message} link={linkOf?.(w)} />
-                </span>
-              </span>
+            <TableCell className="whitespace-normal text-foreground">
+              <Detail message={w.message} link={linkOf?.(w)} />
             </TableCell>
+            {dated && (
+              <TableCell className="align-top whitespace-nowrap tabular-nums">
+                {w.date && <DayLink date={w.date} onDay={onDay} />}
+              </TableCell>
+            )}
+            <TableCell />
           </TableRow>
         ))}
     </>

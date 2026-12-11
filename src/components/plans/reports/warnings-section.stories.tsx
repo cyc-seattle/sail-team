@@ -10,7 +10,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A program area's warnings, errors first, then by date. Each date opens that day on the calendar. */
+/** A program area's warnings, one row for each kind, errors first, then the biggest. Each date opens that day on the calendar. */
 export const ProgramArea: Story = {
   play: async ({ canvas, args }) => {
     const rows = canvas.getByRole("table", { name: "Warnings" }).querySelectorAll("tbody tr");

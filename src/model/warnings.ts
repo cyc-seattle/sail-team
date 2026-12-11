@@ -190,8 +190,8 @@ const monthDay = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeri
 const fullDay = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 
 /**
- * A group's dates in words: "Mon, Sep 6" for one, "Fridays, Mar 5 to Nov 5" when they fall on three weekdays or fewer
- * over more than a week, or just "Mar 1 to Nov 14". Empty when none has a date.
+ * A group's dates in words: each of up to three ("Sat, Mar 6 and Sun, Mar 7"), "Fridays, Mar 5 to Nov 5" when more
+ * fall on three weekdays or fewer, or just "Mar 1 to Nov 14". Empty when none has a date.
  */
 export function datesOf(warnings: Pick<PlanWarning, "date">[]): string {
   const dates = [...new Set(warnings.flatMap((w) => (w.date ? [w.date] : [])))].sort();
@@ -201,13 +201,14 @@ export function datesOf(warnings: Pick<PlanWarning, "date">[]): string {
   const days = dates.map((d) => new Date(`${d}T00:00:00Z`));
   const first = days[0]!;
   const last = days.at(-1)!;
-  if (dates.length === 1) {
-    return fullDay.format(first);
+  // A few are listed, since a range would read as every day in it.
+  if (dates.length <= 3) {
+    const each = days.map((d) => fullDay.format(d));
+    return each.length === 1 ? each[0]! : `${each.slice(0, -1).join(", ")} and ${each.at(-1)}`;
   }
   const range = `${monthDay.format(first)} to ${monthDay.format(last)}`;
   const on = [...new Set(days.map((d) => d.getUTCDay()))].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
-  // Within a week, the range says which days already.
-  if (on.length > 3 || last.getTime() - first.getTime() < 7 * 86_400_000) {
+  if (on.length > 3) {
     return range;
   }
   const names = on.map((d) => weekdays[d]);
