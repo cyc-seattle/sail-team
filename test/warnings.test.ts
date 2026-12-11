@@ -91,18 +91,32 @@ describe("kindName", () => {
 });
 
 describe("groupsOf", () => {
+  it("makes one group of a kind about the organization's boats, whatever area each block is in", () => {
+    const groups = groupsOf([
+      warning({ key: "1", code: "over_inventory_boats", date: "2027-06-22", message: "a" }),
+      warning({ key: "2", code: "over_inventory_boats", date: "2027-06-22", message: "b", area: "doublehanded" }),
+      warning({ key: "3", code: "closed_date", date: "2027-09-06" }),
+      warning({ key: "4", code: "closed_date", date: "2027-09-06", message: "b", area: "doublehanded" }),
+    ]);
+    expect(groups.map((g) => [g.code, g.warnings.length])).toEqual([
+      ["over_inventory_boats", 2],
+      ["closed_date", 1],
+      ["closed_date", 1],
+    ]);
+  });
+
   it("makes one group of each kind in a plan, errors first, then the biggest", () => {
     const groups = groupsOf([
       warning({ key: "1", code: "over_inventory_boats", date: "2027-06-22", message: "a" }),
       warning({ key: "2", code: "over_inventory_boats", date: "2027-06-23", message: "b" }),
       warning({ key: "3", code: "closed_date", date: "2027-09-06" }),
       warning({ key: "4", severity: "error", date: "2027-03-05" }),
-      warning({ key: "5", code: "over_inventory_boats", area: "singlehanded", date: "2027-06-22", message: "c" }),
+      warning({ key: "5", code: "closed_date", area: "singlehanded", date: "2027-09-06", message: "c" }),
     ]);
     expect(groups.map((g) => [g.code, g.severity, g.warnings.length])).toEqual([
       ["short_of_boats", "error", 1],
       ["over_inventory_boats", "warning", 2],
-      ["over_inventory_boats", "warning", 1],
+      ["closed_date", "warning", 1],
       ["closed_date", "warning", 1],
     ]);
   });

@@ -180,7 +180,8 @@ export interface WarningGroup {
 export function groupsOf(warnings: PlanWarning[]): WarningGroup[] {
   const groups = new Map<string, WarningGroup>();
   for (const w of distinct(warnings)) {
-    const key = [w.severity, w.code, w.area].join("|");
+    // One about the organization's boats is on each block out at once, in each one's area, but it's one problem.
+    const key = [w.severity, w.code, isFleet(w) ? "" : w.area].join("|");
     const group = groups.get(key) ?? { key, code: w.code, severity: w.severity, warnings: [] };
     group.warnings.push(w);
     groups.set(key, group);
