@@ -212,21 +212,23 @@ describe("reading a Financial Plan's inputs from Directus", () => {
       in_mtdc: false,
     });
     expect(operations?.fixedCosts.find((c) => c.name === "Spring gala costs")).toMatchObject({
-      charged_to: "Example Sailing Club",
+      charged_to: "Fundraising",
       revenue: false,
     });
-    expect(operations?.fixedCosts.find((c) => c.name === "Spring gala gifts")?.revenue).toBe(true);
+    // Revenue is still allowed on the organization (cyc-seattle/platform#512).
+    expect(operations?.fixedCosts.find((c) => c.name === "Spring gala gifts")).toMatchObject({
+      charged_to: "Example Sailing Club",
+      revenue: true,
+    });
     expect(operations?.fixedCosts.find((c) => c.name === "Storage dock upkeep")?.charged_to).toBe("Boat storage 2027");
     expect(operations?.staffTime).toEqual([
       expect.objectContaining({ name: "Winter boat repairs", staff_level: "Instructor", hours: 120 }),
     ]);
-    expect(operations?.salariedHours).toEqual([
-      {
-        key: `${ids.opsBudget}:Program Director on Guppies`,
-        position: "Program Director",
-        booked_to: "Guppies",
-        hours: 200,
-      },
+    expect(operations?.salariedHours.map((h) => [h.position, h.booked_to, h.hours])).toEqual([
+      ["Executive Director", "Management and general", 2_080],
+      ["Program Director", "Guppies", 200],
+      ["Program Director", "Management and general", 180],
+      ["Program Director", "Program admin", 1_400],
     ]);
     expect(operations?.closedDays.map((d) => d.date)).toEqual(["2027-07-05"]);
   });
