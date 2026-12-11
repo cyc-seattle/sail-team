@@ -186,11 +186,23 @@ describe("reading a Financial Plan's inputs from Directus", () => {
         term: null,
       },
     ]);
-    expect(operations?.boatRates.find((b) => b.boat_class === "Sailqube")).toMatchObject({
+    expect(operations?.boatRates.find((b) => b.boat_class === "Sailqube")).toEqual({
+      key: expect.any(String),
+      boat_class: "Sailqube",
+      boat_class_id: expect.any(String),
       maintenance_per_boat_hour_cents: 200,
       fuel_per_hour_cents: 50,
-      charter_per_day_cents: null,
     });
+    // CSC's own first, then the rest by name, each with its cost a day by class.
+    expect(operations?.boatProviders.map((p) => [p.name, p.owned_by_organization, p.rates])).toEqual([
+      ["CSC", true, []],
+      ["Participants", false, []],
+      [
+        "Sound Charters",
+        false,
+        [{ key: `${ids.opsBudget}:Sound Charters RIB`, boat_class: "RIB", per_day_cents: 10_000 }],
+      ],
+    ]);
     expect(products).toEqual([
       { key: `${ids.opsBudget}:Boat storage`, product: "Boat storage", product_id: expect.any(String) },
     ]);
@@ -250,7 +262,7 @@ describe("reading a Financial Plan's inputs from Directus", () => {
       "2 Coaches",
       "2 powerboats",
       "3 420s",
-      "3 sailor-owned 420s",
+      "3 420s from Participants",
     ]);
   });
 

@@ -40,8 +40,18 @@ export const Operations: Story = {
     );
     await expect(canvas.getByRole("row", { name: /Card fees/ })).toHaveTextContent("programs and charters");
     await expect(canvas.getByRole("row", { name: /Volunteer Coach/ })).toHaveTextContent("Volunteer");
-    // Fuel, upkeep and charter for the year; how many boats CSC has is platform's asset list, not the plan's.
-    await expect(canvas.getByRole("row", { name: /RIB/ })).toHaveTextContent(/^RIB\$15\.00\$8\.00\$300$/);
+    // Fuel and upkeep for the year; how many boats CSC has is platform's asset list, not the plan's.
+    const boatRates = canvas.getByRole("table", { name: "Boat rates" });
+    await expect(within(boatRates).getByRole("row", { name: /RIB/ })).toHaveTextContent(/^RIB\$15\.00\$8\.00$/);
+    // Another provider's boats cost what it charges a day, and a class it has no rate for is free.
+    const providers = canvas.getByRole("table", { name: "Boat providers" });
+    await expect(within(providers).getByRole("row", { name: /Sound Charters.*RIB/ })).toHaveTextContent(
+      /^Sound ChartersRIB\$300$/,
+    );
+    await expect(within(providers).getByRole("row", { name: /Participants/ })).toHaveTextContent(
+      /^ParticipantsEvery classFree$/,
+    );
+    await expect(within(providers).getByRole("checkbox", { name: "CSC's own", checked: true })).toBeInTheDocument();
   },
 };
 
@@ -142,12 +152,16 @@ export const EditingAsPlanAdmin: Story = {
       payrollTaxes: true,
       charges: true,
       boatRates: true,
+      providerRates: true,
       closedDays: true,
       positions: true,
     }),
   ],
   play: async ({ canvas }) => {
     await expect(canvas.getByRole("textbox", { name: "Coach per hour" })).toHaveValue("32");
+    // A provider's cost a day changes; who the providers are doesn't.
+    await expect(canvas.getByRole("textbox", { name: "Sound Charters RIB per day" })).toHaveValue("300");
+    await expect(canvas.queryByRole("textbox", { name: /Participants/ })).toBeNull();
     await expect(canvas.getByRole("textbox", { name: "WA unemployment share of wages" })).toHaveValue("0.27");
     await expect(canvas.getByRole("textbox", { name: "L&I an hour worked" })).toHaveValue("0.45235");
     await expect(canvas.getByRole("textbox", { name: "Card fees rate" })).toHaveValue("3");

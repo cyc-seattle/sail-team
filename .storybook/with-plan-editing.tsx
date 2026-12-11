@@ -38,6 +38,7 @@ export function withPlanEditing(can: Partial<PlanEditing["can"]> = {}): Decorato
         removeSalariedHours: false,
         payrollTaxes: false,
         charges: false,
+        providerRates: false,
         boatRates: false,
         closedDays: false,
         positions: false,

@@ -288,9 +288,12 @@ export function OperationsAssumptionsView({
         {a.charges.length > 0 && <ChargesTable charges={a.charges} editable={!!can?.charges} warnings={warnings} />}
         <BudgetTable title="Other revenue" lines={revenue} cost={false} level={3} warnings={warnings} />
       </Part>
-      <Part title="Resources" shown={a.boatRates.length > 0 || !!storage}>
+      <Part title="Resources" shown={a.boatRates.length + a.boatProviders.length > 0 || !!storage}>
         {a.boatRates.length > 0 && (
           <BoatRatesTable rates={a.boatRates} editable={!!can?.boatRates} warnings={warnings} />
+        )}
+        {a.boatProviders.length > 0 && (
+          <BoatProvidersTable providers={a.boatProviders} editable={!!can?.providerRates} />
         )}
         {storage}
       </Part>
@@ -662,7 +665,7 @@ function ChargesTable({
   );
 }
 
-/** Each boat class's fuel and upkeep an hour on the water, and a day's charter. Fuel and charter may be none. */
+/** Each boat class's fuel and upkeep for an hour one of CSC's boats is on the water. Fuel may be none. */
 function BoatRatesTable({
   rates,
   editable,
@@ -672,8 +675,8 @@ function BoatRatesTable({
   editable: boolean;
   warnings: PlanWarning[];
 }) {
-  type Field = "fuel_per_hour_cents" | "maintenance_per_boat_hour_cents" | "charter_per_day_cents";
-  const cell = (b: OperationsAssumptions["boatRates"][number], name: Field, words: string, whole = false) =>
+  type Field = "fuel_per_hour_cents" | "maintenance_per_boat_hour_cents";
+  const cell = (b: OperationsAssumptions["boatRates"][number], name: Field, words: string) =>
     editable ? (
       <HeldNumber
         refTo={{ table: "plan_boat_rates", id: b.key, field: name }}
@@ -683,11 +686,11 @@ function BoatRatesTable({
         label={`${b.boat_class} ${words}`}
       />
     ) : (
-      money(b[name], whole)
+      money(b[name])
     );
   return (
     <TableSection title="Boat rates" level={3}>
-      <RateTable label="Boat rates" head={["Boat class", "Fuel per hour", "Upkeep per hour", "Charter per day"]}>
+      <RateTable label="Boat rates" head={["Boat class", "Fuel per hour", "Upkeep per hour"]}>
         {[...rates]
           .sort((x, y) => x.boat_class.localeCompare(y.boat_class, undefined, { numeric: true }))
           .map((b) => (
@@ -695,9 +698,60 @@ function BoatRatesTable({
               <NameCell warnings={about(warnings, b.boat_class_id)}>{b.boat_class}</NameCell>
               <Num>{cell(b, "fuel_per_hour_cents", "fuel per hour")}</Num>
               <Num>{cell(b, "maintenance_per_boat_hour_cents", "upkeep per hour")}</Num>
-              <Num>{cell(b, "charter_per_day_cents", "charter per day", true)}</Num>
             </TableRow>
           ))}
+      </RateTable>
+    </TableSection>
+  );
+}
+
+/**
+ * Who provides boats, and what one of each provider's boats of a class costs a day, which a Plan Admin changes. A
+ * class with no cost a day is free, and CSC's own boats cost their upkeep, under Boat rates (cyc-seattle/platform#532).
+ */
+function BoatProvidersTable({
+  providers,
+  editable,
+}: {
+  providers: OperationsAssumptions["boatProviders"];
+  editable: boolean;
+}) {
+  return (
+    <TableSection title="Boat providers" level={3}>
+      <RateTable
+        label="Boat providers"
+        head={["Provider", "CSC's own", "Boat class", "Per day"]}
+        text={["CSC's own", "Boat class"]}
+      >
+        {providers.flatMap((p) =>
+          (p.rates.length > 0 ? p.rates : [null]).map((r) => (
+            <TableRow key={r?.key ?? p.key}>
+              <TableCell>{p.name}</TableCell>
+              <TableCell>
+                <BooleanCheck checked={p.owned_by_organization} label="CSC's own" />
+              </TableCell>
+              <TableCell>{r?.boat_class ?? "Every class"}</TableCell>
+              <Num>
+                {r === null ? (
+                  p.owned_by_organization ? (
+                    "—"
+                  ) : (
+                    "Free"
+                  )
+                ) : editable ? (
+                  <HeldNumber
+                    refTo={{ table: "plan_boat_provider_rates", id: r.key, field: "per_day_cents" }}
+                    was={r.per_day_cents}
+                    kind="dollars"
+                    label={`${p.name} ${r.boat_class} per day`}
+                  />
+                ) : (
+                  money(r.per_day_cents, true)
+                )}
+              </Num>
+            </TableRow>
+          )),
+        )}
       </RateTable>
     </TableSection>
   );

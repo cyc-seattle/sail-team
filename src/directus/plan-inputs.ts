@@ -102,82 +102,106 @@ async function operationsAssumptions(
   planIds: string[],
   year: number,
 ): Promise<Omit<OperationsAssumptions, "fixedCosts" | "staffTime" | "bookingTargets">> {
-  const [rates, payrollTaxes, staffLevels, positions, charges, boatRates, bonuses, bonusProducts, bookings, closed] =
-    await Promise.all([
-      // Every field, since platform makes the rates a list (cyc-seattle/platform#493), and Directus refuses a field it
-      // doesn't have.
-      rowsOf<Record<string, unknown>>("plan_rates", [operations]),
-      rowsOf<PlanPayrollTax>("plan_payroll_taxes", [operations], ["id", "name", "wage_share", "hourly_cents", "sort"]),
-      rowsOf<StaffLevelRow>(
-        "plan_staff_levels",
-        [operations],
-        [
-          "id",
-          "hourly_rate_cents",
-          "staff_level_id.id",
-          "staff_level_id.name",
-          "staff_level_id.grade",
-          "staff_level_id.role_id.id",
-          "staff_level_id.role_id.name",
-          "staff_level_id.role_id.sort",
-        ],
-      ),
-      rowsOf<PlanSalariedPosition>(
-        "plan_salaried_positions",
-        [operations],
-        ["id", "name", "annual_salary_cents", "hourly_coaching_rate_cents"],
-      ),
-      rowsOf<PlanRevenueCharge & { account_id: MtdcAccount }>(
-        "plan_revenue_charges",
-        [operations],
-        ["*", ...mtdcAccountFields],
-      ),
-      // Every field, since platform adds the fuel and charter rates (cyc-seattle/platform#126).
-      rowsOf<{
-        id: string;
-        boat_class_id: { id: string; name: string };
-        maintenance_per_boat_hour_cents: number;
-        fuel_per_hour_cents?: number | null;
-        charter_per_day_cents?: number | null;
-      }>("plan_boat_rates", [operations], ["*", "boat_class_id.id", "boat_class_id.name"]),
-      rowsOf<BonusRow>("plan_bonus_owners", planIds, [
+  const [
+    rates,
+    payrollTaxes,
+    staffLevels,
+    positions,
+    charges,
+    boatRates,
+    providers,
+    providerRates,
+    bonuses,
+    bonusProducts,
+    bookings,
+    closed,
+  ] = await Promise.all([
+    // Every field, since platform makes the rates a list (cyc-seattle/platform#493), and Directus refuses a field it
+    // doesn't have.
+    rowsOf<Record<string, unknown>>("plan_rates", [operations]),
+    rowsOf<PlanPayrollTax>("plan_payroll_taxes", [operations], ["id", "name", "wage_share", "hourly_cents", "sort"]),
+    rowsOf<StaffLevelRow>(
+      "plan_staff_levels",
+      [operations],
+      [
         "id",
-        "role_name",
-        "position_id",
-        "term_id.name",
-        ...accountFields,
-      ]),
-      rowsOf<{
-        id: string;
-        bonus_owner_id: string;
-        product_id: { name: string };
-        bonus_rate: number;
-        shared_cost_rate: number;
-      }>("plan_bonus_owner_products", planIds, [
+        "hourly_rate_cents",
+        "staff_level_id.id",
+        "staff_level_id.name",
+        "staff_level_id.grade",
+        "staff_level_id.role_id.id",
+        "staff_level_id.role_id.name",
+        "staff_level_id.role_id.sort",
+      ],
+    ),
+    rowsOf<PlanSalariedPosition>(
+      "plan_salaried_positions",
+      [operations],
+      ["id", "name", "annual_salary_cents", "hourly_coaching_rate_cents"],
+    ),
+    rowsOf<PlanRevenueCharge & { account_id: MtdcAccount }>(
+      "plan_revenue_charges",
+      [operations],
+      ["*", ...mtdcAccountFields],
+    ),
+    rowsOf<{
+      id: string;
+      boat_class_id: { id: string; name: string };
+      maintenance_per_boat_hour_cents: number;
+      fuel_per_hour_cents?: number | null;
+    }>(
+      "plan_boat_rates",
+      [operations],
+      ["id", "maintenance_per_boat_hour_cents", "fuel_per_hour_cents", "boat_class_id.id", "boat_class_id.name"],
+    ),
+    rowsOf<{ id: string; name: string; owned_by_organization: boolean }>(
+      "plan_boat_providers",
+      [operations],
+      ["id", "name", "owned_by_organization"],
+    ),
+    rowsOf<{ id: string; provider_id: string; boat_class_id: { name: string }; per_day_cents: number }>(
+      "plan_boat_provider_rates",
+      [operations],
+      ["id", "provider_id", "per_day_cents", "boat_class_id.name"],
+    ),
+    rowsOf<BonusRow>("plan_bonus_owners", planIds, [
+      "id",
+      "role_name",
+      "position_id",
+      "term_id.name",
+      ...accountFields,
+    ]),
+    rowsOf<{
+      id: string;
+      bonus_owner_id: string;
+      product_id: { name: string };
+      bonus_rate: number;
+      shared_cost_rate: number;
+    }>("plan_bonus_owner_products", planIds, [
+      "id",
+      "bonus_owner_id",
+      "product_id.name",
+      "bonus_rate",
+      "shared_cost_rate",
+    ]),
+    rowsOf<{
+      id: string;
+      position_id: Row;
+      product_id: Row | null;
+      program_area_id: Row | null;
+      pool_id: Row | null;
+      hours: number;
+    }>(
+      "plan_salaried_bookings",
+      [operations],
+      [
         "id",
-        "bonus_owner_id",
-        "product_id.name",
-        "bonus_rate",
-        "shared_cost_rate",
-      ]),
-      rowsOf<{
-        id: string;
-        position_id: Row;
-        product_id: Row | null;
-        program_area_id: Row | null;
-        pool_id: Row | null;
-        hours: number;
-      }>(
-        "plan_salaried_bookings",
-        [operations],
-        [
-          "id",
-          "hours",
-          ...["position_id", "product_id", "program_area_id", "pool_id"].flatMap((f) => [`${f}.id`, `${f}.name`]),
-        ],
-      ),
-      rowsOf<PlanClosedDate>("plan_closed_dates", [operations], ["id", "date", "name"]),
-    ]);
+        "hours",
+        ...["position_id", "product_id", "program_area_id", "pool_id"].flatMap((f) => [`${f}.id`, `${f}.name`]),
+      ],
+    ),
+    rowsOf<PlanClosedDate>("plan_closed_dates", [operations], ["id", "date", "name"]),
+  ]);
   const positionName = new Map(positions.map((p) => [p.id, p.name]));
   const all: Bonus[] = bonuses
     .map((b) => ({
@@ -224,9 +248,20 @@ async function operationsAssumptions(
         boat_class_id: b.boat_class_id.id,
         fuel_per_hour_cents: b.fuel_per_hour_cents ?? null,
         maintenance_per_boat_hour_cents: b.maintenance_per_boat_hour_cents,
-        charter_per_day_cents: b.charter_per_day_cents ?? null,
       }))
       .sort((a, b) => a.boat_class.localeCompare(b.boat_class)),
+    // CSC's own first, then the rest by name.
+    boatProviders: [...providers]
+      .sort((a, b) => Number(b.owned_by_organization) - Number(a.owned_by_organization) || a.name.localeCompare(b.name))
+      .map((p) => ({
+        key: p.id,
+        name: p.name,
+        owned_by_organization: p.owned_by_organization,
+        rates: providerRates
+          .filter((r) => r.provider_id === p.id)
+          .map((r) => ({ key: r.id, boat_class: r.boat_class_id.name, per_day_cents: r.per_day_cents }))
+          .sort((a, b) => a.boat_class.localeCompare(b.boat_class, undefined, { numeric: true })),
+      })),
     bonuses: all,
     salariedHours: bookings
       .map((b): SalariedHours => {
@@ -267,11 +302,18 @@ async function blockRows(planIds: string[]) {
       planIds,
       ["activity_id", "staff_level_id.name", "position_id", "count", "pay"],
     ),
-    rowsOf<Omit<PlanActivityBoats, "boat_class_id"> & { boat_class_id: { name: string; max_capacity: number } }>(
-      "plan_activity_boats",
-      planIds,
-      ["*", "boat_class_id.name", "boat_class_id.max_capacity"],
-    ),
+    rowsOf<
+      Omit<PlanActivityBoats, "boat_class_id" | "provider_id"> & {
+        boat_class_id: { name: string; max_capacity: number };
+        provider_id: { name: string; owned_by_organization: boolean } | null;
+      }
+    >("plan_activity_boats", planIds, [
+      "*",
+      "boat_class_id.name",
+      "boat_class_id.max_capacity",
+      "provider_id.name",
+      "provider_id.owned_by_organization",
+    ]),
     // Every field, since platform adds a rate and a quantity (cyc-seattle/platform#493).
     rowsOf<{
       activity_id: string;
@@ -528,8 +570,7 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id" | "fiscal_y
           boat_class: b.boat_class_id.name,
           max_capacity: b.boat_class_id.max_capacity,
           count: b.count,
-          chartered: b.chartered ?? null,
-          sailor_owned: b.sailor_owned,
+          provider: !b.provider_id || b.provider_id.owned_by_organization ? null : b.provider_id.name,
         })),
         costs: blocks.costs.map((c) => {
           const rate = c.rate_id == null ? undefined : priceOf.get(c.rate_id);

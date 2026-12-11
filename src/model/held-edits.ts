@@ -3,6 +3,7 @@ export type HeldTable =
   | "plan_programs"
   | "plan_bonus_owner_products"
   | "plan_boat_rates"
+  | "plan_boat_provider_rates"
   | "plan_budget_lines"
   | "plan_closed_dates"
   | "plan_labor_lines"

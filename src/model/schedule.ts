@@ -12,7 +12,7 @@ export interface ScheduledActivity {
   start_time: string | null;
   end_time: string | null;
   on_water_minutes: number;
-  /** Its staff, then its boats: the club's own, sailor-owned, then chartered, each as people say it, such as "3 Instructors". */
+  /** Its staff, then its boats: the club's own, then other providers', each as people say it, such as "3 Instructors". */
   parts: string[];
   /** Which of its parts are paid by the hour, such as a salaried position coaching at an hourly rate. */
   hourly?: string[];
@@ -50,8 +50,8 @@ export interface BlockParts {
     /** Its class's sailor seats: 0 is a powerboat. */
     max_capacity: number;
     count: number;
-    chartered: number | null;
-    sailor_owned: number | null;
+    /** Who provides them, such as a regatta host, or none for the club's own boats. */
+    provider: string | null;
   }[];
   /** Its other costs, such as food or a van: a quantity at one of the year's rates, or the whole amount entered. */
   costs: {
@@ -114,16 +114,12 @@ export function scheduleOf(blocks: BlockRow[], activities: ActivityRow[], parts:
       .map((s) => (s.position ? counted(s.count, s.position) : counted(s.count, s.staff_level ?? "staff")))
       .sort(),
     ...parts.boats
-      .filter((b) => b.activity_id === id && (b.count > 0 || !b.chartered))
+      .filter((b) => b.activity_id === id && b.provider === null)
       .map((b) => counted(b.count, boatName(b)))
       .sort(),
     ...parts.boats
-      .filter((b) => b.activity_id === id && (b.sailor_owned ?? 0) > 0)
-      .map((b) => counted(b.sailor_owned ?? 0, `sailor-owned ${boatName(b)}`))
-      .sort(),
-    ...parts.boats
-      .filter((b) => b.activity_id === id && (b.chartered ?? 0) > 0)
-      .map((b) => counted(b.chartered ?? 0, `chartered ${boatName(b)}`))
+      .filter((b) => b.activity_id === id && b.provider !== null && b.count > 0)
+      .map((b) => `${counted(b.count, boatName(b))} from ${b.provider}`)
       .sort(),
     ...parts.costs
       .filter((c) => c.activity_id === id)

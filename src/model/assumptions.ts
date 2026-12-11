@@ -69,7 +69,7 @@ export interface OperationsAssumptions {
       in_mtdc: boolean;
       account: Account;
     })[];
-  /** Each boat class's rates for the year: fuel and upkeep an hour on the water, and a day's charter. */
+  /** Each boat class's rates for the year: fuel and upkeep for each hour one of CSC's boats is on the water. */
   boatRates: {
     key: string;
     boat_class: string;
@@ -77,8 +77,17 @@ export interface OperationsAssumptions {
     boat_class_id?: string;
     fuel_per_hour_cents: number | null;
     maintenance_per_boat_hour_cents: number;
-    charter_per_day_cents: number | null;
   }[];
+  /**
+   * Who provides boats, such as CSC, a charter company or participants (cyc-seattle/platform#532), each with what one
+   * of its boats of a class costs a day. A class with no cost a day is free.
+   */
+  boatProviders: (Keyed & {
+    name: string;
+    /** Its boats are CSC's own, which count against Inventory and cost upkeep. */
+    owned_by_organization: boolean;
+    rates: (Keyed & { boat_class: string; per_day_cents: number })[];
+  })[];
   /** Every plan's bonuses. */
   bonuses: Bonus[];
   fixedCosts: FixedCost[];

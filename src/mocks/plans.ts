@@ -332,9 +332,16 @@ function operations(plan: string): Copy {
       boat_class_id: boat.id,
       maintenance_per_boat_hour_cents: upkeep,
       fuel_per_hour_cents: fuel,
-      charter_per_day_cents: boat === boatClasses.rib ? 10_000 : null,
     });
   }
+  c.add("plan_boat_providers", "CSC", { name: "CSC", owned_by_organization: true });
+  c.add("plan_boat_providers", "Participants", { name: "Participants", owned_by_organization: false });
+  c.add("plan_boat_providers", "Sound Charters", { name: "Sound Charters", owned_by_organization: false });
+  c.add("plan_boat_provider_rates", "Sound Charters RIB", {
+    provider_id: c.id("Sound Charters"),
+    boat_class_id: boatClasses.rib.id,
+    per_day_cents: 10_000,
+  });
   c.add("plan_revenue_charges", "Card fees", {
     name: "Card fees",
     rate: 0.03,
@@ -497,9 +504,17 @@ function given(
     c.add("plan_activity_boats", `${name} ${boat.name}`, {
       activity_id: activityId,
       boat_class_id: boat.id,
+      provider_id: c.op("CSC"),
       count,
-      sailor_owned: owned ?? null,
     });
+    if (owned) {
+      c.add("plan_activity_boats", `${name} ${boat.name} owned`, {
+        activity_id: activityId,
+        boat_class_id: boat.id,
+        provider_id: c.op("Participants"),
+        count: owned,
+      });
+    }
   }
 }
 
@@ -812,6 +827,8 @@ const rowTables = [
   "plan_salaried_positions",
   "plan_salaried_bookings",
   "plan_boat_rates",
+  "plan_boat_providers",
+  "plan_boat_provider_rates",
   "plan_pools",
   "plan_bonus_owners",
   "plan_bonus_owner_products",
@@ -1041,6 +1058,11 @@ export const tables: Record<string, Row[]> = {
     boat_class_id: catalog.boat_classes.find((b) => b.id === r["boat_class_id"])!,
   })),
   plan_activity_boats: rowsOf(planIds, "plan_activity_boats").map((r) => ({
+    ...r,
+    boat_class_id: catalog.boat_classes.find((b) => b.id === r["boat_class_id"])!,
+    provider_id: rowsOf(planIds, "plan_boat_providers").find((p) => p["id"] === r["provider_id"]) ?? null,
+  })),
+  plan_boat_provider_rates: rowsOf(planIds, "plan_boat_provider_rates").map((r) => ({
     ...r,
     boat_class_id: catalog.boat_classes.find((b) => b.id === r["boat_class_id"])!,
   })),
