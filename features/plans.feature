@@ -255,7 +255,7 @@ Feature: Seeing the Financial Plans
       When I open Youth Racing's report in the draft
       Then a warning says the practice falls on a closed day, on that day
       When I open that day from the warning
-      Then the calendar shows the day, with the warning under it
+      Then the calendar shows the day, with the warning on the practice
 
     Scenario: The same problem on several days is one warning
       Given I'm a planner who can read plans

@@ -183,12 +183,17 @@ export const WarningsCounted: Story = {
   },
 };
 
-/** A day with warnings lists them under its date. */
+/** A day with warnings marks its block's on the block, and the organization's beside its date. */
 export const SummerDayWithWarnings: Story = {
   args: { ...Summer.args },
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByRole("button", { name: /^Week of Jul 12/ }));
-    await expect(canvas.getByText(/Summer Camp needs 4 powerboats/, { selector: "li span" })).toBeVisible();
+    const heading = canvas.getByRole("heading", { name: /July 12/ });
+    // The organization's Sailqubes, and the day's charter with no rate, which is on no one block.
+    await expect(within(heading.parentElement!).getByRole("button", { name: "2 warnings" })).toBeVisible();
+    await expect(
+      within(canvas.getByRole("group", { name: "Summer Camp" })).getByRole("button", { name: "1 error" }),
+    ).toBeVisible();
   },
 };
 

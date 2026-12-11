@@ -310,6 +310,11 @@ export function PlanCalendar({
   const choose = (d: string) => onDayChange(d);
   const closed = closedOn(today);
   const light = daylightOn(today);
+  // Platform names a block's shortage by its block's id, or a lone activity's (cyc-seattle/platform#535).
+  const ownOf = (block: DayBlock) =>
+    warningsOn(today).filter((w) => w.subject === block.key || block.activities.some((a) => a.key === w.subject));
+  // The rest are the day's, such as the organization's boats running short, so they're beside its date.
+  const ofDay = warningsOn(today).filter((w) => !placed.some((p) => ownOf(p.block).includes(w)));
   return (
     <div className="grid gap-6">
       <div className="grid gap-2">
@@ -353,12 +358,14 @@ export function PlanCalendar({
               </button>
             ))}
           </div>
-          <DayHeading id="calendar-day" className="font-medium">
-            {longDay(today)}
-            {closed && <span className="font-normal text-muted-foreground"> · Closed for {closed.name}</span>}
-          </DayHeading>
+          <div className="flex items-center gap-1">
+            <DayHeading id="calendar-day" className="font-medium">
+              {longDay(today)}
+              {closed && <span className="font-normal text-muted-foreground"> · Closed for {closed.name}</span>}
+            </DayHeading>
+            <WarningMark warnings={ofDay} side="bottom" />
+          </div>
         </div>
-        {warningsOn(today).length > 0 && <WarningList warnings={warningsOn(today)} className="max-w-3xl text-sm" />}
 
         <div className="relative overflow-hidden rounded-lg border bg-card" style={{ height: hours.length * HOUR }}>
           <DaylightStrip light={light} from={first * 60} to={last * 60} top={top} />
@@ -381,10 +388,7 @@ export function PlanCalendar({
               // A block of one activity is drawn as just that activity, without its own name.
               const framed = p.block.activities.length > 1;
               const title = p.block.name ?? programs.join(" and ");
-              // Platform names a block's shortage by its block's id, or a lone activity's (cyc-seattle/platform#535).
-              const own = dayWarnings.filter(
-                (w) => w.subject === p.block.key || p.block.activities.some((a) => a.key === w.subject),
-              );
+              const own = ownOf(p.block);
               const at = columnsOf(activities);
               const ys = heightsOf(activities, top);
               const y0 = Math.min(...[...ys.values()].map((y) => y.y0));

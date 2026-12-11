@@ -545,9 +545,14 @@ When("I open that day from the warning", async ({ page }) => {
   await closedDayWarning(page).getByRole("button", { name: /Jul 5/ }).click();
 });
 
-Then("the calendar shows the day, with the warning under it", async ({ page }) => {
+Then("the calendar shows the day, with the warning on the practice", async ({ page }) => {
   const day = page.getByRole("region", { name: /July 5/ });
-  await expect(day.getByRole("listitem").filter({ hasText: CLOSED_DAY })).toBeVisible();
+  // The practice is a block of one, so its warning is in what it opens to on hover.
+  await day
+    .locator("div", { has: page.getByText(", 1 warning") })
+    .last()
+    .hover();
+  await expect(page.getByRole("dialog").filter({ hasText: CLOSED_DAY })).toBeVisible();
 });
 
 const OTHER_CLOSED_DAY = "the work party";

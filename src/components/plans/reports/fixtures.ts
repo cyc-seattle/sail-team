@@ -986,17 +986,17 @@ export const warnings: PlanWarning[] = [
     area: "summer",
     date: "2027-07-12",
     message:
-      "Mon July 12, 9:00 am-4:00 pm: Summer Camp needs 4 powerboats and has 3: 14 Optis at 6 a powerboat (2.33) and 11 Sailqubes at 8 (1.38).",
+      "Mon July 12, 9:00 am-4:00 pm: Summer Camp needs 4 powerboats and has 3: 14 Optis at 6 per powerboat (2.33) and 11 Sailqubes at 8 per powerboat (1.38).",
   },
   {
     key: "w2",
     code: "over_inventory_boats",
     category: "allocation",
     severity: "warning",
-    subject: "dock-2027-07-12",
+    subject: "sailqube",
     area: "summer",
     date: "2027-07-12",
-    message: "Summer Camp has 11 Sailqubes out. CSC has 8.",
+    message: "Mon July 12, 9:30 am-3:30 pm: 11 Sailqubes out at once. CSC has 8.",
   },
   {
     key: "w3",

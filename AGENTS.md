@@ -143,8 +143,9 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   program's; it and each area's
   report keep their day in the address (`?day=<date>`). A block's warnings, which platform names by the block's id
   (cyc-seattle/platform#535), are marked after its name and open on hover. Those about the organization's boats, which
-  every area's blocks share (`isFleet` in `src/model/warnings.ts`), are on the Calendar and listed on the Overview, each
-  linked to its day, and left out of an area's report and its count. A Calendar day shows the light at CSC, by Shilshole Bay Marina, which suncalc works out in the browser
+  every area's blocks share (`isFleet` in `src/model/warnings.ts`), name no block, so the Calendar marks them beside the
+  day's date, with any other day warning on no block drawn; they're listed on the Overview, each linked to its day, and
+  left out of an area's report and its count. A Calendar day shows the light at CSC, by Shilshole Bay Marina, which suncalc works out in the browser
   for the day in Seattle's time (`src/model/daylight.ts`): a strip beside its hours, over the hour lines, fading
   from daylight through civil twilight to night at nautical dawn and dusk, with a line and an icon at sunrise and sunset,
   which opens to all six times. The report pages hold no explanatory captions. The engine's warnings and errors show where they apply (`placeOf` in `src/model/warnings.ts`): on a calendar
