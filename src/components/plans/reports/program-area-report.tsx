@@ -3,7 +3,7 @@ import type { FixedCost, StaffTime } from "@/model/assumptions";
 import type { ScheduleBlock } from "@/model/schedule";
 import type { Explained, Per, PlanWarning, ProgramSettings, ReportOffering, StatementFor } from "@/model/reports";
 import type { PlanLine } from "@/model/financial-plans";
-import { placeOf } from "@/model/warnings";
+import { isFleet, placeOf } from "@/model/warnings";
 import { BudgetLines, StaffTimeTable } from "../assumptions";
 import { HeldNumber, HeldSelect } from "../held-field";
 import { usePlanEditing } from "../plan-editing";
@@ -211,7 +211,12 @@ export function ProgramAreaReport({
   const own = warnings.filter((w) => w.area === areaKey);
   return (
     <>
-      <WarningsSection warnings={own} onDay={(d) => (onDayChange ?? setOwnDay)(d)} />
+      <WarningsSection
+        // The organization's boats are looked into on the plan's Calendar, beside every area's blocks, though its own
+        // calendar still marks them on its blocks.
+        warnings={own.filter((w) => !isFleet(w))}
+        onDay={(d) => (onDayChange ?? setOwnDay)(d)}
+      />
       <div className="grid gap-2">
         <AreaAssumptions
           area={area}

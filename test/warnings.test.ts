@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { PlanWarning } from "../src/model/reports.ts";
-import { bySeverity, datesOf, distinct, groupsOf, kindName, placeOf, warningCount } from "../src/model/warnings.ts";
+import {
+  bySeverity,
+  datesOf,
+  distinct,
+  groupsOf,
+  isFleet,
+  kindName,
+  placeOf,
+  warningCount,
+} from "../src/model/warnings.ts";
 
 const warning = (over: Partial<PlanWarning>): PlanWarning => ({
   key: "a",
@@ -31,6 +40,20 @@ describe("placeOf", () => {
   it("leaves a warning with nowhere to go in the table only", () => {
     expect(placeOf(warning({ code: "unknown_block", category: "data", subject: "b" }))).toBe("list");
     expect(placeOf(warning({ code: "no_indirect_cost_rate", category: "data" }))).toBe("list");
+  });
+});
+
+describe("isFleet", () => {
+  it("is a warning that counts the organization's boats, which every area's blocks share", () => {
+    expect(isFleet(warning({ code: "over_inventory_boats" }))).toBe(true);
+    expect(isFleet(warning({ code: "short_of_boats", severity: "error" }))).toBe(true);
+    expect(isFleet(warning({ code: "short_of_powerboats", severity: "warning" }))).toBe(true);
+  });
+
+  it("isn't one about a block's own staff, seats or powerboats", () => {
+    expect(isFleet(warning({ code: "short_of_powerboats", severity: "error" }))).toBe(false);
+    expect(isFleet(warning({ code: "short_of_staff", severity: "error" }))).toBe(false);
+    expect(isFleet(warning({ code: "boats_seat_too_few", severity: "error" }))).toBe(false);
   });
 });
 
@@ -68,18 +91,32 @@ describe("kindName", () => {
 });
 
 describe("groupsOf", () => {
+  it("makes one group of a kind about the organization's boats, whatever area each block is in", () => {
+    const groups = groupsOf([
+      warning({ key: "1", code: "over_inventory_boats", date: "2027-06-22", message: "a" }),
+      warning({ key: "2", code: "over_inventory_boats", date: "2027-06-22", message: "b", area: "doublehanded" }),
+      warning({ key: "3", code: "closed_date", date: "2027-09-06" }),
+      warning({ key: "4", code: "closed_date", date: "2027-09-06", message: "b", area: "doublehanded" }),
+    ]);
+    expect(groups.map((g) => [g.code, g.warnings.length])).toEqual([
+      ["over_inventory_boats", 2],
+      ["closed_date", 1],
+      ["closed_date", 1],
+    ]);
+  });
+
   it("makes one group of each kind in a plan, errors first, then the biggest", () => {
     const groups = groupsOf([
       warning({ key: "1", code: "over_inventory_boats", date: "2027-06-22", message: "a" }),
       warning({ key: "2", code: "over_inventory_boats", date: "2027-06-23", message: "b" }),
       warning({ key: "3", code: "closed_date", date: "2027-09-06" }),
       warning({ key: "4", severity: "error", date: "2027-03-05" }),
-      warning({ key: "5", code: "over_inventory_boats", area: "singlehanded", date: "2027-06-22", message: "c" }),
+      warning({ key: "5", code: "closed_date", area: "singlehanded", date: "2027-09-06", message: "c" }),
     ]);
     expect(groups.map((g) => [g.code, g.severity, g.warnings.length])).toEqual([
       ["short_of_boats", "error", 1],
       ["over_inventory_boats", "warning", 2],
-      ["over_inventory_boats", "warning", 1],
+      ["closed_date", "warning", 1],
       ["closed_date", "warning", 1],
     ]);
   });

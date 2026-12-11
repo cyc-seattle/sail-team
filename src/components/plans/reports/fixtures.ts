@@ -979,23 +979,24 @@ export const storageCosts: StorageCost[] = [
 export const warnings: PlanWarning[] = [
   {
     key: "w1",
-    code: "short_of_boats",
+    code: "short_of_powerboats",
     category: "allocation",
     severity: "error",
-    subject: "RIB",
+    subject: "dock-2027-07-12",
     area: "summer",
     date: "2027-07-12",
-    message: "Guppies, Opti Camp, and Race Camp need 4 powerboats. CSC has 3.",
+    message:
+      "Mon July 12, 9:00 am-4:00 pm: Summer Camp needs 4 powerboats and has 3: 14 Optis at 6 a powerboat (2.33) and 11 Sailqubes at 8 (1.38).",
   },
   {
     key: "w2",
     code: "over_inventory_boats",
     category: "allocation",
     severity: "warning",
-    subject: "Sailqube",
+    subject: "dock-2027-07-12",
     area: "summer",
     date: "2027-07-12",
-    message: "11 Sailqubes out: Guppies 7, Opti Camp 4. CSC has 8.",
+    message: "Summer Camp has 11 Sailqubes out. CSC has 8.",
   },
   {
     key: "w3",

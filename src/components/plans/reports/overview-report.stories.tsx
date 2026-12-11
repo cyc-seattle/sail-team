@@ -74,7 +74,7 @@ export const StatementOfActivity: Story = {
     await expect(amount(statement, "Net operating income", 1)).toBe(amount(programs, "Net operating income", 8));
     await expect(statement.querySelector("tfoot")).toHaveTextContent("Net change in cash");
     // Capital's warnings show on their rows in Capital purchases, marked on the statement's row, not in the list.
-    await expect(canvas.queryByRole("table", { name: "Warnings" })).toBeNull();
+    await expect(canvas.queryByRole("table", { name: "Warnings" })).not.toHaveTextContent("Capital");
     await expect(
       within(statement)
         .getByRole("row", { name: /^Capital purchases/ })

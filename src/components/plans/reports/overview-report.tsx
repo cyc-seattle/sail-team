@@ -29,7 +29,7 @@ import {
   type SortKey,
   type Steps,
 } from "@/model/reports";
-import { distinct, isCapital } from "@/model/warnings";
+import { distinct, isCapital, isFleet } from "@/model/warnings";
 import { cn } from "@/lib/utils";
 import { Figure } from "../figure";
 import { Money } from "../money";
@@ -55,7 +55,7 @@ function AreaLink({ setId, row }: { setId: string; row: Pick<OverviewRow, "repor
 
 /** How many errors and warnings an area has, linked to its own list of them. */
 function AreaWarnings({ setId, row, warnings }: { setId: string; row: OverviewRow; warnings: PlanWarning[] }) {
-  const own = distinct(warnings.filter((w) => w.area === row.report));
+  const own = distinct(warnings.filter((w) => w.area === row.report && !isFleet(w)));
   if (own.length === 0) {
     return null;
   }
@@ -626,7 +626,7 @@ export interface OverviewReportProps {
   operations: { other: Steps; organization: Steps };
   /** Each program area's offerings with their results, by its report's key. */
   offerings: Record<string, ReportOffering[]>;
-  /** Every warning: those about no program area are listed here, and each area's counted beside it. */
+  /** Every warning: those about no program area or the organization's boats are listed here, and each area's counted beside it. */
   warnings: PlanWarning[];
   /** The year by account, for the Statement of activity. */
   activity: Activity;
@@ -668,10 +668,20 @@ export function OverviewReport({
     <>
       <Notes note={note} notes={notes} />
       <WarningsSection
-        // Capital's show on their rows in Capital purchases, and are marked on the statement's.
-        warnings={warnings.filter((w) => w.area === "non-program" && !isCapital(w))}
+        // Capital's show on their rows in Capital purchases, and are marked on the statement's. The organization's boats
+        // are every area's, so they're here, each linked to its day on the Calendar.
+        warnings={warnings.filter((w) => (w.area === "non-program" && !isCapital(w)) || isFleet(w))}
         linkOf={(w) =>
-          w.subject && positions.includes(w.subject) ? (
+          isFleet(w) && w.date ? (
+            <Link
+              to="/plans/financial/$setId/$planId"
+              params={{ setId, planId: "calendar" }}
+              search={{ day: w.date }}
+              className="text-link underline"
+            >
+              Calendar
+            </Link>
+          ) : w.subject && positions.includes(w.subject) ? (
             <Link
               to="/plans/financial/$setId/$planId"
               params={{ setId, planId: "rates" }}

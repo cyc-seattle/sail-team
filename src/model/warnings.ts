@@ -114,6 +114,16 @@ export function placeOf(w: PlanWarning): WarningPlace {
   return "list";
 }
 
+/**
+ * Whether it counts the organization's own boats, which every program area's blocks share, so it's looked into on the
+ * plan's Calendar, where every area's blocks are, not in one area's report: more boats out than there are, too few
+ * sailboats, and too few powerboats if every offering fills. Too few powerboats for the sailors expected is one block's.
+ */
+export const isFleet = (w: Pick<PlanWarning, "code" | "severity">) =>
+  w.code === "over_inventory_boats" ||
+  w.code === "short_of_boats" ||
+  (w.code === "short_of_powerboats" && w.severity === "warning");
+
 /** Each problem once: the engine repeats one about boats in every plan whose blocks it counts. */
 export function distinct(warnings: PlanWarning[]): PlanWarning[] {
   const seen = new Set<string>();
@@ -170,7 +180,8 @@ export interface WarningGroup {
 export function groupsOf(warnings: PlanWarning[]): WarningGroup[] {
   const groups = new Map<string, WarningGroup>();
   for (const w of distinct(warnings)) {
-    const key = [w.severity, w.code, w.area].join("|");
+    // One about the organization's boats is on each block out at once, in each one's area, but it's one problem.
+    const key = [w.severity, w.code, isFleet(w) ? "" : w.area].join("|");
     const group = groups.get(key) ?? { key, code: w.code, severity: w.severity, warnings: [] };
     group.warnings.push(w);
     groups.set(key, group);
