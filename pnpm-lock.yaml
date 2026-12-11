@@ -79,8 +79,8 @@ importers:
         version: 1.4.0
     devDependencies:
       '@cyc-seattle/ts-config':
-        specifier: ^0.1.2
-        version: 0.1.2(@types/node@22.20.5)(eslint@9.39.5(jiti@2.7.0))(prettier@3.9.10)(typescript@5.9.3)(vitest@5.0.5)
+        specifier: ^0.2.0
+        version: 0.2.0(@types/node@22.20.5)(eslint@9.39.5(jiti@2.7.0))(prettier@3.9.10)(typescript@5.9.3)(vitest@5.0.5)
       '@playwright/test':
         specifier: ^1.64.1
         version: 1.64.1
@@ -400,9 +400,10 @@ packages:
       '@pulumi/pulumi':
         optional: true
 
-  '@cyc-seattle/ts-config@0.1.2':
-    resolution: {integrity: sha512-2iihagdSERKnk9XiF5Wd/GVeGLMWvgeuODRyST1twTHMBpL8FygchF4Gz+YayvyuBGllIGyRrM6RL9bfnRdjqQ==}
+  '@cyc-seattle/ts-config@0.2.0':
+    resolution: {integrity: sha512-C47LHM+FEs6ByGwFeyyHjwcElAIkhIU1gEG3Ojs3jVo3PtdgEtgsu4SkZUN8mmw/mjZT2QhnxyvQC8wyhjniWw==}
     engines: {node: '>=22'}
+    hasBin: true
     peerDependencies:
       '@types/node': ^22.0.0
       eslint: ^9.39.0
@@ -4903,7 +4904,7 @@ snapshots:
       '@pulumi/kubernetes': 4.34.2(typescript@5.9.3)
       '@pulumi/pulumi': 3.272.0(typescript@5.9.3)
 
-  '@cyc-seattle/ts-config@0.1.2(@types/node@22.20.5)(eslint@9.39.5(jiti@2.7.0))(prettier@3.9.10)(typescript@5.9.3)(vitest@5.0.5)':
+  '@cyc-seattle/ts-config@0.2.0(@types/node@22.20.5)(eslint@9.39.5(jiti@2.7.0))(prettier@3.9.10)(typescript@5.9.3)(vitest@5.0.5)':
     dependencies:
       '@eslint/js': 9.39.5
       '@tsconfig/node22': 22.0.6

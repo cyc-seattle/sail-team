@@ -51,9 +51,14 @@ run = ["pnpm exec prettier --write .", "pnpm exec eslint --fix ."]
 
 # The build writes src/routeTree.gen.ts, which the typecheck reads.
 [tasks.check]
-description = "Build, typecheck, then check formatting and lint"
+description = "Build, typecheck, check formatting and lint, and check added lines for real data"
 depends = ["build"]
-run = ["pnpm exec tsc -p tsconfig.json", "pnpm exec prettier --check .", "pnpm exec eslint ."]
+run = [
+  "pnpm exec tsc -p tsconfig.json",
+  "pnpm exec prettier --check .",
+  "pnpm exec eslint .",
+  "pnpm exec cyc-check-public-data",
+]
 
 [tasks.test]
 description = "Run unit tests"
