@@ -109,6 +109,26 @@ const NAMED = 18;
 
 /** The gap between two activities, across or down, so a block reads as one grid. */
 const GAP = 2;
+/** The least an activity is drawn tall, so a 15-minute setup or clean up still reads as its name and times. */
+const LEAST = 20;
+
+/**
+ * Each of a block's activities' top and bottom, in pixels down the day. One too short for its name grows to LEAST: up
+ * when it starts the block, as a setup does, so it never runs over what follows it, and down otherwise.
+ */
+function heightsOf(list: DayActivity[], top: (m: number) => number): Map<string, { y0: number; y1: number }> {
+  const start = Math.min(...list.map((a) => a.from));
+  return new Map(
+    list.map((a) => {
+      const y0 = top(a.from);
+      const y1 = top(a.to);
+      if (y1 - y0 - GAP >= LEAST) {
+        return [a.key, { y0, y1 }];
+      }
+      return [a.key, a.from === start && list.length > 1 ? { y0: y1 - LEAST - GAP, y1 } : { y0, y1: y0 + LEAST + GAP }];
+    }),
+  );
+}
 
 /**
  * Each of a block's activities' place across it, as fractions of its width: side by side with those it overlaps, and
@@ -273,12 +293,12 @@ export function PlanCalendar({
   const days = weekDays(weekOf(today));
   const closedOn = (d: string) => closedDays.find((c) => c.date === d);
   const placed = placeBlocks(blocksOn(all, today));
-  // An hour more when a block's name, above it, would be cut off.
+  // An hour more when a block's name, or a short setup drawn taller above it, would be cut off.
   const first = Math.max(
     0,
-    Math.floor(Math.min(8 * 60, ...placed.map((p) => p.start - (p.block.activities.length > 1 ? 20 : 0))) / 60),
+    Math.floor(Math.min(8 * 60, ...placed.map((p) => p.start - (p.block.activities.length > 1 ? 30 : 0))) / 60),
   );
-  const last = Math.ceil(Math.max(20 * 60, ...placed.map((p) => p.end)) / 60);
+  const last = Math.ceil(Math.max(20 * 60, ...placed.map((p) => p.end + 10)) / 60);
   const hours = Array.from({ length: last - first }, (_, i) => first + i);
   const top = (m: number) => ((m - first * 60) / 60) * HOUR;
   const programOf = (key: string) => offerings.get(key)?.program ?? key;
@@ -362,6 +382,9 @@ export function PlanCalendar({
               const title = p.block.name ?? programs.join(" and ");
               const own = dayWarnings.filter((w) => p.block.activities.some((a) => a.key === w.subject));
               const at = columnsOf(activities);
+              const ys = heightsOf(activities, top);
+              const y0 = Math.min(...[...ys.values()].map((y) => y.y0));
+              const y1 = Math.max(...[...ys.values()].map((y) => y.y1));
               const inset = framed ? 4 : 0;
               // The room inside the block's frame, which its activities share.
               const room = `(100% - ${2 * inset}px)`;
@@ -376,8 +399,8 @@ export function PlanCalendar({
                     p.over && "rounded-md shadow-md ring-2 ring-card",
                   )}
                   style={{
-                    top: top(p.start) - inset,
-                    height: top(p.end) - top(p.start) + 2 * inset,
+                    top: y0 - inset,
+                    height: y1 - y0 + 2 * inset,
                     left: `calc(${p.left * 100}% + 2px)`,
                     width: `calc(${p.width * 100}% - 4px)`,
                   }}
@@ -394,6 +417,7 @@ export function PlanCalendar({
                   )}
                   {activities.map((a) => {
                     const { left, width } = at.get(a.key)!;
+                    const y = ys.get(a.key)!;
                     return (
                       <ActivityBox
                         key={a.key}
@@ -402,9 +426,9 @@ export function PlanCalendar({
                         program={a.offering_id === null ? null : programOf(a.offering_id)}
                         style={{
                           ...colorOf(p.block.key, a.offering_id),
-                          top: top(a.from) - top(p.start) + inset,
+                          top: y.y0 - y0 + inset,
                           // Only its own time, so a short setup never runs under the activities after it.
-                          height: Math.max(4, top(a.to) - top(a.from) - GAP),
+                          height: y.y1 - y.y0 - GAP,
                           left: `calc(${room} * ${left} + ${inset}px)`,
                           width: `calc(${room} * ${width} - ${GAP}px)`,
                         }}
@@ -492,7 +516,6 @@ function ActivityBox({
           className,
           "cursor-default outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
           short && "flex items-center py-0 leading-none",
-          short && length < 20 && "text-[0.625rem]",
         )}
         style={style}
       >
