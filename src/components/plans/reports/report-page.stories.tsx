@@ -189,7 +189,8 @@ export const SummerDayWithWarnings: Story = {
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByRole("button", { name: /^Week of Jul 12/ }));
     const heading = canvas.getByRole("heading", { name: /July 12/ });
-    await expect(within(heading.parentElement!).getByRole("button", { name: "1 warning" })).toBeVisible();
+    // The organization's Sailqubes, and the day's charter with no rate, which is on no one block.
+    await expect(within(heading.parentElement!).getByRole("button", { name: "2 warnings" })).toBeVisible();
     await expect(
       within(canvas.getByRole("group", { name: "Summer Camp" })).getByRole("button", { name: "1 error" }),
     ).toBeVisible();
