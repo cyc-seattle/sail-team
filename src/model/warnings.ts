@@ -153,3 +153,64 @@ export const about = (warnings: PlanWarning[], key: string | null | undefined) =
 
 /** A warning about a capital purchase, which shows on its row in Capital purchases, not in a list of warnings. */
 export const isCapital = (w: Pick<PlanWarning, "code">) => w.code.startsWith("capital_");
+
+/** One kind of problem in one plan, with every date it's on: one row of the warnings table. */
+export interface WarningGroup {
+  key: string;
+  code: string;
+  severity: PlanWarning["severity"];
+  /** Each of its warnings, by date. */
+  warnings: PlanWarning[];
+}
+
+/**
+ * Warnings of a kind in a plan as one group, since the engine warns about the same shortage once a day, so a plan can
+ * have hundreds. Errors first, then the biggest groups.
+ */
+export function groupsOf(warnings: PlanWarning[]): WarningGroup[] {
+  const groups = new Map<string, WarningGroup>();
+  for (const w of distinct(warnings)) {
+    const key = [w.severity, w.code, w.area].join("|");
+    const group = groups.get(key) ?? { key, code: w.code, severity: w.severity, warnings: [] };
+    group.warnings.push(w);
+    groups.set(key, group);
+  }
+  return [...groups.values()]
+    .map((g) => ({ ...g, warnings: g.warnings.sort(bySeverity) }))
+    .sort(
+      (a, b) =>
+        (a.severity === b.severity ? 0 : a.severity === "error" ? -1 : 1) ||
+        b.warnings.length - a.warnings.length ||
+        kindName(a.code).localeCompare(kindName(b.code)),
+    );
+}
+
+const weekdays = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
+const monthDay = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const fullDay = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+
+/**
+ * A group's dates in words: "Mon, Sep 6" for one, "Fridays, Mar 5 to Nov 5" when they fall on three weekdays or fewer
+ * over more than a week, or just "Mar 1 to Nov 14". Empty when none has a date.
+ */
+export function datesOf(warnings: Pick<PlanWarning, "date">[]): string {
+  const dates = [...new Set(warnings.flatMap((w) => (w.date ? [w.date] : [])))].sort();
+  if (dates.length === 0) {
+    return "";
+  }
+  const days = dates.map((d) => new Date(`${d}T00:00:00Z`));
+  const first = days[0]!;
+  const last = days.at(-1)!;
+  if (dates.length === 1) {
+    return fullDay.format(first);
+  }
+  const range = `${monthDay.format(first)} to ${monthDay.format(last)}`;
+  const on = [...new Set(days.map((d) => d.getUTCDay()))].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+  // Within a week, the range says which days already.
+  if (on.length > 3 || last.getTime() - first.getTime() < 7 * 86_400_000) {
+    return range;
+  }
+  const names = on.map((d) => weekdays[d]);
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  return `${list}, ${range}`;
+}

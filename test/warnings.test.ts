@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlanWarning } from "../src/model/reports.ts";
-import { bySeverity, distinct, kindName, placeOf, warningCount } from "../src/model/warnings.ts";
+import { bySeverity, datesOf, distinct, groupsOf, kindName, placeOf, warningCount } from "../src/model/warnings.ts";
 
 const warning = (over: Partial<PlanWarning>): PlanWarning => ({
   key: "a",
@@ -64,5 +64,53 @@ describe("kindName", () => {
     expect(kindName("short_of_boats")).toBe("Too few boats");
     expect(kindName("short_of_powerboats")).toBe("Too few powerboats");
     expect(kindName("some_new_code")).toBe("Some new code");
+  });
+});
+
+describe("groupsOf", () => {
+  it("makes one group of each kind in a plan, errors first, then the biggest", () => {
+    const groups = groupsOf([
+      warning({ key: "1", code: "over_inventory_boats", date: "2027-06-22", message: "a" }),
+      warning({ key: "2", code: "over_inventory_boats", date: "2027-06-23", message: "b" }),
+      warning({ key: "3", code: "closed_date", date: "2027-09-06" }),
+      warning({ key: "4", severity: "error", date: "2027-03-05" }),
+      warning({ key: "5", code: "over_inventory_boats", area: "singlehanded", date: "2027-06-22", message: "c" }),
+    ]);
+    expect(groups.map((g) => [g.code, g.severity, g.warnings.length])).toEqual([
+      ["short_of_boats", "error", 1],
+      ["over_inventory_boats", "warning", 2],
+      ["over_inventory_boats", "warning", 1],
+      ["closed_date", "warning", 1],
+    ]);
+  });
+
+  it("keeps each group's warnings by date, once each", () => {
+    const [group] = groupsOf([
+      warning({ key: "1", date: "2027-03-12", message: "b" }),
+      warning({ key: "2", date: "2027-03-05", message: "a" }),
+      warning({ key: "3", date: "2027-03-05", message: "a" }),
+    ]);
+    expect(group!.warnings.map((w) => w.date)).toEqual(["2027-03-05", "2027-03-12"]);
+  });
+});
+
+describe("datesOf", () => {
+  const on = (...dates: (string | null)[]) => datesOf(dates.map((date) => ({ date })));
+
+  it("names the weekdays of a run longer than a week, Monday first", () => {
+    expect(on("2027-03-05", "2027-03-12", "2027-11-05")).toBe("Fridays, Mar 5 to Nov 5");
+    expect(on("2027-03-07", "2027-03-05", "2027-03-06", "2027-11-05")).toBe(
+      "Fridays, Saturdays and Sundays, Mar 5 to Nov 5",
+    );
+  });
+
+  it("gives only the range for four weekdays or more, or a week or less", () => {
+    expect(on("2027-03-01", "2027-03-02", "2027-03-03", "2027-03-11")).toBe("Mar 1 to Mar 11");
+    expect(on("2027-06-22", "2027-06-23")).toBe("Jun 22 to Jun 23");
+  });
+
+  it("gives one date in full, and nothing for none", () => {
+    expect(on("2027-09-06", "2027-09-06")).toBe("Mon, Sep 6");
+    expect(on(null)).toBe("");
   });
 });
