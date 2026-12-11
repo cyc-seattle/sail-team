@@ -194,3 +194,114 @@ export const ASharedColumn: Story = {
     }
   },
 };
+
+const ilca = [
+  { ...kPod, key: "ILCA-Spring", program: "ILCA", session: "Spring" },
+  { ...kPod, key: "ILCA-4-Spring", program: "ILCA 4", session: "Spring" },
+];
+const camps = summerOfferings.filter((o) => /-(1|4)$/.test(o.key)).slice(0, 4);
+
+/**
+ * A weekday in spring and a camp day in summer, as planners set them up: each block's setup and clean up are 15 minutes,
+ * before and after the practices, and each stays visible and opens to its staff.
+ */
+export const SetupAndCleanUp: Story = {
+  args: {
+    day: "2027-03-02",
+    areas: [
+      {
+        key: "singlehanded",
+        name: "Singlehanded",
+        offerings: ilca,
+        blocks: [
+          {
+            key: "ilca",
+            date: "2027-03-02",
+            name: "ILCA Practice",
+            activities: [
+              at("ilca-setup", null, "setup", "15:45:00", "16:00:00", ["1 Coach"]),
+              at("ilca-7", "ILCA-Spring", "practice", "16:00:00", "18:30:00", ["1 Coach", "1 powerboat"]),
+              at("ilca-4", "ILCA-4-Spring", "practice", "16:00:00", "18:30:00", ["1 Coach", "1 powerboat"]),
+              at("ilca-clean", null, "clean_up", "18:30:00", "18:45:00", ["1 Coach"]),
+            ],
+          },
+        ],
+      },
+      {
+        key: "doublehanded",
+        name: "Doublehanded",
+        offerings: pods,
+        blocks: [
+          {
+            key: "dh",
+            date: "2027-03-02",
+            name: "Doublehanded Practice",
+            activities: [
+              at("dh-setup", null, "setup", "16:15:00", "16:30:00", ["1 Coach", "1 Sailing Director"]),
+              at("dh-j", "J-Pod-Spring", "practice", "16:30:00", "18:30:00", ["1 Coach"]),
+              at("dh-k", "K-Pod-Spring", "practice", "16:30:00", "18:30:00", ["1 Coach"]),
+              at("dh-clean", null, "clean_up", "18:30:00", "18:45:00", ["1 Coach", "1 Sailing Director"]),
+            ],
+          },
+        ],
+      },
+      {
+        key: "summer",
+        name: "Summer",
+        offerings: camps,
+        blocks: [
+          {
+            key: "camp",
+            date: "2027-06-29",
+            name: "Summer Camp",
+            activities: [
+              at("camp-setup", null, "setup", "08:45:00", "09:00:00", ["4 Instructors"]),
+              ...camps.map((o, i) => at(`camp-${i}`, o.key, "practice", "09:00:00", "16:00:00", ["2 Instructors"])),
+              at("camp-boats", null, "practice", "09:00:00", "16:00:00", ["6 powerboats"]),
+              at("camp-clean", null, "clean_up", "16:00:00", "16:15:00", ["4 Instructors"]),
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByRole("button", { name: /^Setup/ })).toHaveLength(2);
+    await expectReadable(canvas.getByRole("group", { name: "ILCA Practice" }));
+    await expectReadable(canvas.getByRole("group", { name: "Doublehanded Practice" }));
+  },
+};
+
+/**
+ * A block's setup and clean up are tall enough for their name and times, inside the block, clear of its name above it
+ * and of the activities beside and after them.
+ */
+async function expectReadable(block: HTMLElement) {
+  const box = (e: Element) => e.getBoundingClientRect();
+  const frame = box(block);
+  const boxes = [...block.querySelectorAll<HTMLElement>("[data-slot=popover-trigger], [aria-haspopup]")];
+  const around = boxes.filter((e) => /^(Setup|Clean up)/.test(e.textContent ?? ""));
+  await expect(around).toHaveLength(2);
+  const title = block.querySelector("span[aria-hidden]")!;
+  for (const e of around) {
+    const r = box(e);
+    await expect(e).toBeVisible();
+    await expect(r.height).toBeGreaterThanOrEqual(18);
+    await expect(r.top).toBeGreaterThanOrEqual(frame.top);
+    await expect(r.bottom).toBeLessThanOrEqual(frame.bottom);
+    await expect(r.top).toBeGreaterThanOrEqual(box(title).bottom);
+    for (const other of boxes.filter((o) => o !== e)) {
+      const o = box(other);
+      const overlaps = r.left < o.right && o.left < r.right && r.top < o.bottom && o.top < r.bottom;
+      await expect(overlaps).toBe(false);
+    }
+  }
+}
+
+/** A camp day's setup before its camps and their shared powerboats, and its clean up after them. */
+export const CampSetupAndCleanUp: Story = {
+  args: { ...SetupAndCleanUp.args, day: "2027-06-29" },
+  play: async ({ canvas }) => {
+    await expectReadable(canvas.getByRole("group", { name: "Summer Camp" }));
+  },
+};
