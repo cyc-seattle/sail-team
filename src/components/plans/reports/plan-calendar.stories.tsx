@@ -103,7 +103,7 @@ export const ABlockOfOne: Story = {
   args: { day: "2027-06-29" },
   play: async ({ canvas }) => {
     await expect(canvas.getByText("9 of 16 participants")).toBeVisible();
-    await expect(canvas.getAllByText("4 sailor-owned 420s")[0]).toBeVisible();
+    await expect(canvas.getAllByText("4 420s from Participants")[0]).toBeVisible();
   },
 };
 

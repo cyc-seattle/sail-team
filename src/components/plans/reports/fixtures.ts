@@ -246,7 +246,7 @@ export const doublehandedSchedule: ScheduleBlock[] = doublehandedOfferings.flatM
           start_time: "16:00:00",
           end_time: "19:00:00",
           on_water_minutes: 150,
-          parts: ["2 Coaches", "2 powerboats", "6 420s", "4 sailor-owned 420s"],
+          parts: ["2 Coaches", "2 powerboats", "6 420s", "4 420s from Participants"],
         },
       ],
     });
@@ -827,7 +827,6 @@ export const reportAssumptions: OperationsAssumptions = {
       boat_class: "Opti",
       fuel_per_hour_cents: null,
       maintenance_per_boat_hour_cents: 150,
-      charter_per_day_cents: null,
     },
     {
       key: "sailqube",
@@ -835,22 +834,33 @@ export const reportAssumptions: OperationsAssumptions = {
       boat_class_id: "class-sailqube",
       fuel_per_hour_cents: null,
       maintenance_per_boat_hour_cents: 200,
-      charter_per_day_cents: null,
     },
     {
       key: "420",
       boat_class: "420",
       fuel_per_hour_cents: null,
       maintenance_per_boat_hour_cents: 300,
-      charter_per_day_cents: 7_500,
     },
     {
       key: "rib",
       boat_class: "RIB",
       fuel_per_hour_cents: 1_500,
       maintenance_per_boat_hour_cents: 800,
-      charter_per_day_cents: 30_000,
     },
+  ],
+  boatProviders: [
+    { key: "csc", name: "CSC", owned_by_organization: true, rates: [] },
+    {
+      key: "charter",
+      name: "Sound Charters",
+      owned_by_organization: false,
+      rates: [
+        { key: "charter-420", boat_class: "420", per_day_cents: 7_500 },
+        { key: "charter-rib", boat_class: "RIB", per_day_cents: 30_000 },
+      ],
+    },
+    { key: "participants", name: "Participants", owned_by_organization: false, rates: [] },
+    { key: "host", name: "Regatta host", owned_by_organization: false, rates: [] },
   ],
   bonuses: [
     programDirectorBonus,
@@ -1384,7 +1394,7 @@ export const summerSchedule: ScheduleBlock[] = summerOfferings
                       "1 Program Director",
                       "1 RIB",
                       "6 420s",
-                      "4 sailor-owned 420s",
+                      "4 420s from Participants",
                     ]),
                     hourly: ["1 Program Director"],
                   },

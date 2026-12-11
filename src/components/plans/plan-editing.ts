@@ -33,6 +33,8 @@ export interface PlanEditing {
     payrollTaxes: boolean;
     charges: boolean;
     boatRates: boolean;
+    /** What each boat provider's boats cost a day, by class. */
+    providerRates: boolean;
     closedDays: boolean;
   };
   /** Saves the area's notes, or a program's by its row's id, as soon as they're written; absent when they can't be. */

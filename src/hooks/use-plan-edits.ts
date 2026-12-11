@@ -24,6 +24,7 @@ const tableWords: Record<HeldTable, string> = {
   plan_programs: "programs",
   plan_bonus_owner_products: "bonuses",
   plan_boat_rates: "boat rates",
+  plan_boat_provider_rates: "boat providers' costs",
   plan_budget_lines: "fixed costs",
   plan_closed_dates: "closed days",
   plan_labor_lines: "staff time",
@@ -134,11 +135,8 @@ export function usePlanEdits(
         removeSalariedHours: assumptions && canWrite(permissions, "plan_salaried_bookings", "delete"),
         payrollTaxes: ops("plan_payroll_taxes", ["wage_share", "hourly_cents"]),
         charges: ops("plan_revenue_charges", ["rate", "product_kinds"]),
-        boatRates: ops("plan_boat_rates", [
-          "fuel_per_hour_cents",
-          "maintenance_per_boat_hour_cents",
-          "charter_per_day_cents",
-        ]),
+        boatRates: ops("plan_boat_rates", ["fuel_per_hour_cents", "maintenance_per_boat_hour_cents"]),
+        providerRates: ops("plan_boat_provider_rates", ["per_day_cents"]),
         closedDays: ops("plan_closed_dates", ["date"]),
         positions:
           assumptions &&
