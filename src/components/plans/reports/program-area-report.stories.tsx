@@ -111,6 +111,19 @@ export const Summer: Story = {
   },
 };
 
+/**
+ * Its warnings leave out those about the organization's boats, such as more Sailqubes out than there are: every area's
+ * blocks share them, so they're on the plan's Calendar.
+ */
+export const NoFleetWarnings: Story = {
+  args: Summer.args!,
+  play: async ({ canvas }) => {
+    const table = canvas.getByRole("table", { name: "Warnings" });
+    await expect(table).toHaveTextContent("Too few powerboats");
+    await expect(table).not.toHaveTextContent("More boats than there are");
+  },
+};
+
 /** Its calendar shows only this area's offerings. */
 export const Calendar: Story = {
   args: Summer.args!,

@@ -166,12 +166,19 @@ export const WarningsCounted: Story = {
       "href",
       "/plans/financial/budget#warnings",
     );
-    await expect(canvas.getByRole("link", { name: "1 error, 9 warnings" })).toHaveAttribute(
+    // Summer's own; the one about the organization's Sailqubes is every area's, so the Overview lists it.
+    await expect(canvas.getByRole("link", { name: "1 error, 8 warnings" })).toHaveAttribute(
       "href",
       "/plans/financial/budget/summer#warnings",
     );
-    // The Overview's one warning is about capital, so it's marked on Cash's Capital purchases row, not listed.
-    await expect(canvas.queryByRole("table", { name: "Warnings" })).toBeNull();
+    const listed = canvas.getByRole("table", { name: "Warnings" });
+    await expect(listed).toHaveTextContent("More boats than there are");
+    await expect(within(listed).getByRole("link", { name: "Calendar" })).toHaveAttribute(
+      "href",
+      "/plans/financial/budget/calendar?day=2027-07-12",
+    );
+    // The one about capital is marked on Cash's Capital purchases row, not listed.
+    await expect(listed).not.toHaveTextContent("Capital");
     await expect(canvas.getByRole("button", { name: "1 warning" })).toBeVisible();
   },
 };
@@ -181,7 +188,7 @@ export const SummerDayWithWarnings: Story = {
   args: { ...Summer.args },
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByRole("button", { name: /^Week of Jul 12/ }));
-    await expect(canvas.getByText(/need 4 powerboats/, { selector: "li span" })).toBeVisible();
+    await expect(canvas.getByText(/Summer Camp needs 4 powerboats/, { selector: "li span" })).toBeVisible();
   },
 };
 

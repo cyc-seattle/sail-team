@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { PlanWarning } from "../src/model/reports.ts";
-import { bySeverity, datesOf, distinct, groupsOf, kindName, placeOf, warningCount } from "../src/model/warnings.ts";
+import {
+  bySeverity,
+  datesOf,
+  distinct,
+  groupsOf,
+  isFleet,
+  kindName,
+  placeOf,
+  warningCount,
+} from "../src/model/warnings.ts";
 
 const warning = (over: Partial<PlanWarning>): PlanWarning => ({
   key: "a",
@@ -31,6 +40,20 @@ describe("placeOf", () => {
   it("leaves a warning with nowhere to go in the table only", () => {
     expect(placeOf(warning({ code: "unknown_block", category: "data", subject: "b" }))).toBe("list");
     expect(placeOf(warning({ code: "no_indirect_cost_rate", category: "data" }))).toBe("list");
+  });
+});
+
+describe("isFleet", () => {
+  it("is a warning that counts the organization's boats, which every area's blocks share", () => {
+    expect(isFleet(warning({ code: "over_inventory_boats" }))).toBe(true);
+    expect(isFleet(warning({ code: "short_of_boats", severity: "error" }))).toBe(true);
+    expect(isFleet(warning({ code: "short_of_powerboats", severity: "warning" }))).toBe(true);
+  });
+
+  it("isn't one about a block's own staff, seats or powerboats", () => {
+    expect(isFleet(warning({ code: "short_of_powerboats", severity: "error" }))).toBe(false);
+    expect(isFleet(warning({ code: "short_of_staff", severity: "error" }))).toBe(false);
+    expect(isFleet(warning({ code: "boats_seat_too_few", severity: "error" }))).toBe(false);
   });
 });
 

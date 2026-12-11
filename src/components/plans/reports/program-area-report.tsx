@@ -3,7 +3,7 @@ import type { FixedCost, StaffTime } from "@/model/assumptions";
 import type { ScheduleBlock } from "@/model/schedule";
 import type { Explained, Per, PlanWarning, ProgramSettings, ReportOffering, StatementFor } from "@/model/reports";
 import type { PlanLine } from "@/model/financial-plans";
-import { placeOf } from "@/model/warnings";
+import { isFleet, placeOf } from "@/model/warnings";
 import { BudgetLines, StaffTimeTable } from "../assumptions";
 import { HeldNumber, HeldSelect } from "../held-field";
 import { usePlanEditing } from "../plan-editing";
@@ -208,7 +208,8 @@ export function ProgramAreaReport({
   const showFor = onShowChange ?? setOwnShow;
   const [ownDay, setOwnDay] = useState<string | null>(null);
   const [ownPer, setOwnPer] = useState<Per>("overall");
-  const own = warnings.filter((w) => w.area === areaKey);
+  // The organization's boats are looked into on the plan's Calendar, beside every area's blocks.
+  const own = warnings.filter((w) => w.area === areaKey && !isFleet(w));
   return (
     <>
       <WarningsSection warnings={own} onDay={(d) => (onDayChange ?? setOwnDay)(d)} />

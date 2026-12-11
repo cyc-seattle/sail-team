@@ -14,7 +14,7 @@ type Story = StoryObj<typeof meta>;
 export const ProgramArea: Story = {
   play: async ({ canvas, args }) => {
     const rows = canvas.getByRole("table", { name: "Warnings" }).querySelectorAll("tbody tr");
-    await expect(rows[0]).toHaveTextContent("Too few boats");
+    await expect(rows[0]).toHaveTextContent("Too few powerboats");
     await expect(rows[0]).toHaveTextContent("Error");
     await userEvent.click(canvas.getByRole("button", { name: "Mon, Jul 5" }));
     await expect(args.onDay).toHaveBeenCalledWith("2027-07-05");

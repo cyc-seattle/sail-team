@@ -60,7 +60,16 @@ export function WarningList({ warnings, className }: { warnings: PlanWarning[]; 
  * The engine's warnings about one thing, behind an icon beside it, in the worst one's color: shown on hover, or on a tap
  * on a phone. Nothing when there are none.
  */
-export function WarningMark({ warnings: given, className }: { warnings: PlanWarning[]; className?: string }) {
+export function WarningMark({
+  warnings: given,
+  className,
+  side = "top",
+}: {
+  warnings: PlanWarning[];
+  className?: string;
+  /** Where the list opens: above, or below where that would cover what's above it. */
+  side?: "top" | "bottom";
+}) {
   const warnings = distinct(given);
   const worst = worstOf(warnings);
   if (!worst) {
@@ -80,7 +89,7 @@ export function WarningMark({ warnings: given, className }: { warnings: PlanWarn
       >
         <SeverityIcon severity={worst} />
       </PopoverTrigger>
-      <PopoverContent side="top" className="w-auto max-w-sm font-normal whitespace-normal" aria-label={label}>
+      <PopoverContent side={side} className="w-auto max-w-sm font-normal whitespace-normal" aria-label={label}>
         <WarningList warnings={warnings} />
       </PopoverContent>
     </Popover>

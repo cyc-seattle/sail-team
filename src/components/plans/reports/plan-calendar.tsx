@@ -30,7 +30,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { Clock, Sunrise, Sunset } from "lucide-react";
-import { SeverityIcon, WarningList } from "../warning-mark";
+import { SeverityIcon, WarningList, WarningMark } from "../warning-mark";
 import { SpanGrid, type SpanRow } from "./span-grid";
 
 /** A program area on the calendar: its report's key, its name, its blocks and its offerings. */
@@ -269,7 +269,7 @@ export function PlanCalendar({
   });
   // One area's own row already says it.
   if (shown.length > 1) {
-    rows.push({
+    rows.unshift({
       key: "all-programs",
       name: "All programs",
       heading: true,
@@ -321,8 +321,9 @@ export function PlanCalendar({
             name: `Week of ${formatShortDay(w)}`,
             head: (
               <>
-                <span className="block text-xs text-muted-foreground">
-                  {i === 0 || monthOf(w) !== monthOf(weeks[i - 1]!) ? monthOf(w) : " "}
+                {/* A line of its own in every week, so a month's first week lines up with the rest. */}
+                <span className="block h-4 text-xs text-muted-foreground">
+                  {i === 0 || monthOf(w) !== monthOf(weeks[i - 1]!) ? monthOf(w) : null}
                 </span>
                 <span className="text-xs">{dayOf(w)}</span>
                 <WeekMark warnings={dayWarnings.filter((x) => x.date && weekOf(x.date) === w)} />
@@ -380,7 +381,10 @@ export function PlanCalendar({
               // A block of one activity is drawn as just that activity, without its own name.
               const framed = p.block.activities.length > 1;
               const title = p.block.name ?? programs.join(" and ");
-              const own = dayWarnings.filter((w) => p.block.activities.some((a) => a.key === w.subject));
+              // Platform names a block's shortage by its block's id, or a lone activity's (cyc-seattle/platform#535).
+              const own = dayWarnings.filter(
+                (w) => w.subject === p.block.key || p.block.activities.some((a) => a.key === w.subject),
+              );
               const at = columnsOf(activities);
               const ys = heightsOf(activities, top);
               const y0 = Math.min(...[...ys.values()].map((y) => y.y0));
@@ -407,12 +411,14 @@ export function PlanCalendar({
                 >
                   {framed && (
                     <span
-                      aria-hidden
                       // Opaque, over any activity or block it overlaps, so it stays readable.
-                      className="absolute left-0 z-20 truncate rounded-sm bg-card px-1 font-medium"
+                      className="absolute left-0 z-20 flex items-center gap-1 rounded-sm bg-card px-1"
                       style={{ top: -NAMED, height: NAMED, maxWidth: "100%" }}
                     >
-                      {title}
+                      <span aria-hidden className="truncate font-medium">
+                        {title}
+                      </span>
+                      <WarningMark warnings={own} side="bottom" className="size-4 [&_svg]:size-3" />
                     </span>
                   )}
                   {activities.map((a) => {
@@ -424,6 +430,8 @@ export function PlanCalendar({
                         activity={a}
                         offering={a.offering_id === null ? undefined : offerings.get(a.offering_id)}
                         program={a.offering_id === null ? null : programOf(a.offering_id)}
+                        // A block of one is drawn as its activity, whose name is the block's.
+                        warnings={framed ? [] : own}
                         style={{
                           ...colorOf(p.block.key, a.offering_id),
                           top: y.y0 - y0 + inset,
@@ -435,14 +443,6 @@ export function PlanCalendar({
                       />
                     );
                   })}
-                  {own.length > 0 && (
-                    <>
-                      <span className="sr-only">, {warningCount(own)}</span>
-                      <span aria-hidden className="absolute -top-1.5 -left-1.5 rounded-full bg-background p-px">
-                        <SeverityIcon severity={worstOf(own)!} className="size-3" />
-                      </span>
-                    </>
-                  )}
                 </div>
               );
             })}
@@ -463,13 +463,25 @@ function ActivityBox({
   activity: a,
   offering,
   program,
+  warnings = [],
   style,
 }: {
   activity: DayActivity;
   offering: NumberedOffering | undefined;
   program: string | null;
+  /** Its block's warnings, when it's drawn as its block: marked after its name, and listed when it opens. */
+  warnings?: PlanWarning[];
   style: CSSProperties;
 }) {
+  const own = distinct(warnings);
+  const worst = worstOf(own);
+  // It opens on hover already, so its mark is just an icon, and its list is in what opens.
+  const mark = worst && (
+    <>
+      <SeverityIcon severity={worst} className="size-3" />
+      <span className="sr-only">, {warningCount(own)}</span>
+    </>
+  );
   const around = AROUND.has(a.kind);
   const name = program ?? (around ? kindLabel(a.kind) : "Shared");
   const times = timeSpan(a.start_time, a.end_time);
@@ -520,12 +532,18 @@ function ActivityBox({
         style={style}
       >
         {short ? (
-          <span className="truncate">
-            {label} {times}
+          <span className="flex min-w-0 items-center gap-1">
+            <span className="truncate">
+              {label} {times}
+            </span>
+            {mark}
           </span>
         ) : (
           <>
-            <span className={cn("block truncate", !around && "text-sm")}>{label}</span>
+            <span className={cn("flex min-w-0 items-center gap-1", !around && "text-sm")}>
+              <span className="truncate">{label}</span>
+              {mark}
+            </span>
             {what && <span className="block truncate text-muted-foreground">{what}</span>}
             {/* Muted only on a program's pale wash: Shared's grey is too dark for it. */}
             <span className={cn("block truncate", program !== null && !around && "text-muted-foreground")}>
@@ -552,6 +570,7 @@ function ActivityBox({
         <p>{times}</p>
         {participants && <p>{participants}</p>}
         {a.parts.length > 0 ? parts("mt-1") : <p className="text-muted-foreground">No staff or boats</p>}
+        {own.length > 0 && <WarningList warnings={own} className="mt-2 border-t pt-2" />}
       </PopoverContent>
     </Popover>
   );

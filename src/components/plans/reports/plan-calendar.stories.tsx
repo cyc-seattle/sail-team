@@ -1,7 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, userEvent, within } from "storybook/test";
-import { closedDays, doublehandedOfferings, doublehandedSchedule, summerOfferings, summerSchedule } from "./fixtures";
+import {
+  closedDays,
+  doublehandedOfferings,
+  doublehandedSchedule,
+  summerOfferings,
+  summerSchedule,
+  warnings,
+} from "./fixtures";
 import { PlanCalendar } from "./plan-calendar";
 
 const meta = {
@@ -27,11 +34,11 @@ type Story = StoryObj<typeof meta>;
 /** Every area's offerings over the year, and a day's blocks at their times. */
 export const Calendar: Story = {};
 
-/** Each area's row shows its participants each week, and the last row every program's. */
+/** Each area's row shows its participants each week, and the first row every program's. */
 export const ParticipantsPerWeek: Story = {
   play: async ({ canvas }) => {
     const year = canvas.getByRole("group", { name: "Year" });
-    await expect(year).toHaveTextContent("All programs");
+    await expect(year.textContent!.indexOf("All programs")).toBeLessThan(year.textContent!.indexOf("Summer"));
     // Doublehanded's eight offerings: in its first week, J-Pod, K-Pod and L-Pod's spring offerings, 12 + 14 + 8.
     await expect(within(year).getAllByText("34").length).toBeGreaterThan(0);
   },
@@ -303,5 +310,108 @@ export const CampSetupAndCleanUp: Story = {
   args: { ...SetupAndCleanUp.args, day: "2027-06-29" },
   play: async ({ canvas }) => {
     await expectReadable(canvas.getByRole("group", { name: "Summer Camp" }));
+  },
+};
+
+const optis = [
+  { ...kPod, key: "Opti-Dev-Spring", program: "Opti Development", session: "Spring" },
+  { ...kPod, key: "Opti-Race-Spring", program: "Opti Race Team", session: "Spring" },
+];
+
+/** A block that's short shows the worst of its warnings at its corner, which opens on hover to each one. */
+export const AShortBlock: Story = {
+  args: {
+    day: "2027-03-01",
+    areas: [
+      {
+        key: "singlehanded",
+        name: "Singlehanded",
+        offerings: optis,
+        blocks: [
+          {
+            key: "opti-practice",
+            date: "2027-03-01",
+            name: "Opti Practice",
+            activities: [
+              at("opti-setup", null, "setup", "15:45:00", "16:00:00", ["1 Coach"]),
+              at("opti-dev", "Opti-Dev-Spring", "practice", "16:00:00", "18:30:00", [
+                "1 Coach",
+                "10 SailQubes",
+                "1 powerboat",
+              ]),
+              at("opti-race", "Opti-Race-Spring", "practice", "16:00:00", "18:30:00", [
+                "1 Coach",
+                "9 Optis",
+                "1 powerboat",
+              ]),
+              at("opti-clean", null, "clean_up", "18:30:00", "18:45:00", ["1 Coach"]),
+            ],
+          },
+        ],
+      },
+    ],
+    warnings: [
+      {
+        key: "opti-powerboats",
+        code: "short_of_powerboats",
+        category: "allocation",
+        severity: "error",
+        subject: "opti-practice",
+        area: "singlehanded",
+        date: "2027-03-01",
+        message:
+          "Mon March 1, 4:00 pm-6:30 pm: Opti Practice needs 3 powerboats and has 2: 10 SailQubes at 8 a powerboat (1.25) and 8 Optis at 10 (0.8).",
+      },
+    ],
+  },
+  play: async ({ canvas, canvasElement }) => {
+    await userEvent.hover(canvas.getByRole("button", { name: "1 error" }));
+    const card = await within(canvasElement.ownerDocument.body).findByRole("dialog", { name: "1 error" });
+    await expect(card).toHaveTextContent("Opti Practice needs 3 powerboats and has 2");
+  },
+};
+
+/**
+ * A block of one is drawn as its activity, so its mark follows the activity's name, and its warnings are with the rest
+ * of it when it opens.
+ */
+export const AShortBlockOfOne: Story = {
+  args: {
+    day: "2027-06-30",
+    warnings: [
+      {
+        key: "clinic-staff",
+        code: "short_of_staff",
+        category: "allocation",
+        severity: "error",
+        subject: "clinic-2027-06-30",
+        area: "summer",
+        date: "2027-06-30",
+        message: "Wed June 30, 1:00 pm-4:00 pm: 2027 Summer Race Camp · Week 1 needs 2 staff. It has 1.",
+      },
+    ],
+  },
+  play: async ({ canvas, canvasElement }) => {
+    // Its mark is read out after its name, as the day's is under its date.
+    const clinic = canvas
+      .getAllByText(", 1 error")
+      .map((mark) => mark.closest<HTMLElement>("div")!)
+      .find((box) => box.textContent!.startsWith("Race Camp"))!;
+    await userEvent.hover(clinic);
+    const card = await within(canvasElement.ownerDocument.body).findByRole("dialog", { name: /^Race Camp, 1:00 PM/ });
+    await expect(card).toHaveTextContent("needs 2 staff. It has 1.");
+  },
+};
+
+/**
+ * Every area's Calendar shows a warning about the organization's boats on its block, beside the other areas' blocks out
+ * that day.
+ */
+export const TheOrganizationsBoats: Story = {
+  args: { day: "2027-07-12", warnings },
+  play: async ({ canvas, canvasElement }) => {
+    await userEvent.hover(canvas.getByRole("button", { name: "1 error, 1 warning" }));
+    const list = await within(canvasElement.ownerDocument.body).findByRole("dialog", { name: "1 error, 1 warning" });
+    await expect(list).toHaveTextContent("Summer Camp has 11 Sailqubes out. CSC has 8.");
   },
 };
