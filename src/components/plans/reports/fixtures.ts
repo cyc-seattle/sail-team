@@ -867,10 +867,12 @@ export const reportAssumptions: OperationsAssumptions = {
     }),
     fixedCost("audit", "Audit", "6410 Audit", 450_000, "Management and general", { in_mtdc: false }),
     fixedCost("software", "Registration software", "6420 Software", 240_000, "Program admin"),
-    fixedCost("gala", "Spring gala costs", "7010 Event costs", 300_000, "Example Sailing Club"),
+    fixedCost("gala", "Spring gala costs", "7010 Event costs", 300_000, "Fundraising"),
     fixedCost("gifts", "Spring gala gifts", "4500 Individual gifts", 2_000_000, "Example Sailing Club", {
       revenue: true,
     }),
+    // Charged to the whole club before the database refused it (cyc-seattle/platform#505).
+    fixedCost("lockers", "Locker rental", "6310 Clubhouse rent", 120_000, "Example Sailing Club"),
     fixedCost("dock", "Storage dock upkeep", "5130 Boat upkeep", 300_000, "Boat storage 2027"),
   ],
   staffTime: [
@@ -1386,6 +1388,13 @@ const rowWarning = (
 
 /** Warnings about one row each, which show on that row: on Assumptions, Operations, and a program area's tables. */
 export const rowWarnings: PlanWarning[] = [
+  rowWarning(
+    "r0",
+    "expense_on_organization",
+    "lockers",
+    "non-program",
+    "Locker rental is charged to Example Sailing Club, so no program pays it. Charge it to a program, a program area, a pool, or Fundraising.",
+  ),
   {
     ...rowWarning(
       "r1",
