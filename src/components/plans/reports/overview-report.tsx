@@ -6,6 +6,7 @@ import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, Table
 import {
   defaultSort,
   divisorOf,
+  hoursOf,
   grossMarginOf,
   netOf,
   nextSort,
@@ -232,9 +233,13 @@ function dividedBy<T extends Steps>(row: T, by: number): T | null {
   };
 }
 
-/** Offerings' targets and capacity added up, per participant. */
+/** Offerings' targets and capacity added up, per participant; or their hours on the water, per hour. */
 function EnrollmentCells({ offerings, per }: { offerings: ReportOffering[] | null; per: Per }) {
   if (per === "overall") return null;
+  if (per === "hour") {
+    const hours = offerings && hoursOf(offerings);
+    return <Count>{hours == null ? "" : hours.toLocaleString("en-US", { maximumFractionDigits: 1 })}</Count>;
+  }
   if (offerings === null) {
     return (
       <>
@@ -252,7 +257,7 @@ function EnrollmentCells({ offerings, per }: { offerings: ReportOffering[] | nul
 }
 
 /**
- * Every program from revenue to net, in all, or for each participant after its target and capacity. By name, each is under its area's subtotal, then, in all, other revenue, what's not charged to a
+ * Every program from revenue to net, in all, for each participant after its target and capacity, or for each hour on the water after its hours. By name, each is under its area's subtotal, then, in all, other revenue, what's not charged to a
  * program, and the net operating income. By any figure, the programs are one ranked list, each with its area's name, and
  * the only other row is every program's total: what an area spends outside its programs isn't a program, so it's only
  * under its area.
@@ -296,7 +301,7 @@ function Programs({
     return any
       ? [
           ...own,
-          // Divided over the whole area's participants, as it is on the area's Budget.
+          // Divided over the whole area's participants or hours, as it is on the area's Offerings.
           {
             ...charged,
             key: `${area.report} charged`,
@@ -367,6 +372,7 @@ function Programs({
               <TableHead className="text-right">Capacity</TableHead>
             </>
           )}
+          {per === "hour" && <TableHead className="text-right">Hours</TableHead>}
           {head("revenue_cents", "Revenue")}
           {overall && <ShareHead of="Revenue" />}
           {head("direct_cents", "Direct costs")}
@@ -630,15 +636,15 @@ export interface OverviewReportProps {
   explained?: Map<string, Explained>;
   /** The salaried positions' keys: a warning about one links to Salaried staff on Assumptions. */
   positions?: string[];
-  /** Whether Programs shows its money in all, or for each participant or participant-hour. Kept by the report when not given. */
+  /** Whether Programs shows its money in all, or for each participant or hour on the water. Kept by the report when not given. */
   per?: Per;
   onPerChange?: (per: Per) => void;
 }
 
 /**
  * A Financial Plan's year, for the board: its notes and warnings, then its Statement of activity, by account down to
- * the net change in cash, then each program's participants and its revenue to net, in all or for each participant or
- * participant-hour.
+ * the net change in cash, then each program's participants and its revenue to net, in all or for each participant or hour
+ * on the water.
  */
 export function OverviewReport({
   setId,

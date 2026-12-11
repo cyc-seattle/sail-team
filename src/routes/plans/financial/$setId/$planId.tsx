@@ -1,10 +1,10 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import type { Per } from "@/model/reports";
+import { isPer, type Per } from "@/model/reports";
 import { PlanReport } from "../-plan-report";
 
 /**
  * Kept in the address: the calendar's day, on the Calendar and on a program area's report, and on a program area's
- * report, whether its Offerings show their money for each participant, and what its revenue and
+ * report, whether its Offerings show their money for each participant or hour, and what its revenue and
  * expenses are for.
  */
 export interface CalendarSearch {
@@ -15,7 +15,6 @@ export interface CalendarSearch {
 }
 
 const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
-const isPer = (v: unknown): v is Exclude<Per, "overall"> => v === "participant";
 
 export const Route = createFileRoute("/plans/financial/$setId/$planId")({
   validateSearch: (search: Record<string, unknown>): CalendarSearch => ({

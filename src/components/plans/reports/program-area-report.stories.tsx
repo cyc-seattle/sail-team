@@ -156,6 +156,20 @@ export const PerParticipant: Story = {
   },
 };
 
+/** Per hour divides each row's money by its own hours on the water, which add up, and shows nothing else first. */
+export const PerHour: Story = {
+  args: { per: "hour" },
+  play: async ({ canvas }) => {
+    const table = canvas.getByRole("table", { name: "Offerings" });
+    await expect(headsOf(table)).toEqual(["Offering", "Hours", ...money]);
+    const rows = rowsOf(table);
+    await expect(rows[0]?.slice(0, 2)).toEqual(["Spring", "165"]);
+    // $93,000 over 440 hours.
+    await expect(rows.at(-1)?.slice(0, 3)).toEqual(["Total", "440", "$211"]);
+    await expect(rows.some((r) => r[0] === "Outside its programs")).toBe(false);
+  },
+};
+
 /** A program's or an offering's name shows its revenue and expenses alone, and the dropdown shows the whole area again. */
 export const ShowsItsStatement: Story = {
   play: async ({ canvas }) => {

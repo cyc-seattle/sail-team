@@ -181,6 +181,26 @@ export const PerParticipant: Story = {
   },
 };
 
+/** Per hour divides each row's money by its own hours on the water, shown first, and stops at all programs. */
+export const PerHour: Story = {
+  play: async ({ canvas }) => {
+    const table = canvas.getByRole("table", { name: "Programs" });
+    const [, revenue] = allPrograms(table);
+    await userEvent.click(canvas.getByRole("combobox", { name: "Show amounts" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Per hour" }));
+    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+    await expect([...table.querySelectorAll("thead th")].slice(0, 3).map((h) => h.textContent)).toEqual([
+      "Program",
+      "Hours",
+      "Revenue",
+    ]);
+    const [, hours, each] = allPrograms(table);
+    await expect(Math.abs(money(each!) - money(revenue!) / Number(hours!.replace(/,/g, "")))).toBeLessThan(1);
+    const foot = [...table.querySelectorAll("tfoot tr")].map((r) => r.querySelector("td")?.textContent);
+    await expect(foot).toEqual(["All programs"]);
+  },
+};
+
 /** A warning about a salaried position links to Salaried staff on Assumptions, where it's fixed. */
 export const PositionWarning: Story = {
   args: { warnings: [...warnings, ...rowWarnings.filter((w) => w.subject === "pd")], positions: ["pd"] },

@@ -904,14 +904,19 @@ describe("withBonusesExplained", () => {
 
 describe("divisorOf", () => {
   const offerings = [
-    { estimated: 8, hours: 90 },
-    { estimated: 2, hours: 10 },
+    { estimated: 8, on_water_hours: 22.5 },
+    { estimated: 2, on_water_hours: 7.5 },
   ];
 
-  it("is 1 in all, or the participants for each", () => {
+  it("is 1 in all, the participants for each, or the hours on the water for each", () => {
     expect(divisorOf(offerings, "overall")).toBe(1);
     expect(divisorOf(offerings, "participant")).toBe(10);
+    expect(divisorOf(offerings, "hour")).toBe(30);
     expect(perUnit(1_000, 3)).toBe(333);
     expect(perUnit(1_000, 0)).toBeNull();
+  });
+
+  it("divides by no hours when an offering's results have none, as before platform stored them", () => {
+    expect(divisorOf([...offerings, { estimated: 4, on_water_hours: null }], "hour")).toBe(0);
   });
 });

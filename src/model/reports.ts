@@ -168,6 +168,11 @@ export interface ReportOffering {
   days: number;
   /** Hours on the water for one sailor, across the whole offering. */
   hours: number;
+  /**
+   * Its hours on the water, from the results: its own activities' and those its blocks share, but for travel, setup and
+   * clean up. None in results from before platform stored them (cyc-seattle/platform#507).
+   */
+  on_water_hours?: number | null;
   /** The share of its revenue that goes to the cost of what it sells. */
   cogs_rate: number | null;
   note: string | null;
@@ -701,12 +706,30 @@ export function stepsOf(lines: Line[]): Steps {
   };
 }
 
-/** How a table's money is shown: in all, or for each participant. */
-export type Per = "overall" | "participant";
+/** How a table's money is shown: in all, for each participant, or for each hour on the water. */
+export type Per = "overall" | "participant" | "hour";
 
-/** What offerings' money is divided by: 1 in all, or their target participants. */
-export function divisorOf(offerings: Pick<ReportOffering, "estimated">[], per: Per): number {
-  return per === "overall" ? 1 : offerings.reduce((total, o) => total + o.estimated, 0);
+/** Whether `value` is a way to show money other than in all, as the address keeps it. */
+export const isPer = (value: unknown): value is Exclude<Per, "overall"> => value === "participant" || value === "hour";
+
+/**
+ * Offerings' hours on the water added up, from the results; null when one has none, as in results from before
+ * platform stored them (cyc-seattle/platform#507).
+ */
+export function hoursOf(offerings: Pick<ReportOffering, "on_water_hours">[]): number | null {
+  let total = 0;
+  for (const o of offerings) {
+    if (o.on_water_hours == null) return null;
+    total += o.on_water_hours;
+  }
+  return total;
+}
+
+/** What offerings' money is divided by: 1 in all, their target participants, or their hours on the water. */
+export function divisorOf(offerings: Pick<ReportOffering, "estimated" | "on_water_hours">[], per: Per): number {
+  if (per === "overall") return 1;
+  if (per === "hour") return hoursOf(offerings) ?? 0;
+  return offerings.reduce((total, o) => total + o.estimated, 0);
 }
 
 /** Money divided by `by`, to the cent; none when there's nothing to divide by. */
@@ -1047,7 +1070,12 @@ export function withResults(
     PnlRow,
     "level" | "subject_id" | "revenue_cents" | "expense_cents" | "allocated_capacity" | "breakeven_enrollment"
   > &
-    Partial<Pick<PnlRow, "mtdc_cents" | "revenue_explanation" | "expense_explanation" | "breakeven_explanation">>)[],
+    Partial<
+      Pick<
+        PnlRow,
+        "mtdc_cents" | "revenue_explanation" | "expense_explanation" | "breakeven_explanation" | "on_water_hours"
+      >
+    >)[],
 ): ReportOffering[] {
   const rows = new Map(pnl.filter((p) => p.level === "offering").map((p) => [p.subject_id, p]));
   return offerings.map((o) => {
@@ -1062,6 +1090,7 @@ export function withResults(
       revenue_explanation: row?.revenue_explanation ?? null,
       expense_explanation: row?.expense_explanation ?? null,
       breakeven_explanation: row?.breakeven_explanation ?? null,
+      on_water_hours: row?.on_water_hours ?? null,
     };
   });
 }
