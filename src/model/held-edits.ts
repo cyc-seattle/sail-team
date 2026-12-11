@@ -60,26 +60,56 @@ export function hold(edits: HeldEdits, ref: FieldRef, was: HeldValue, value: Hel
   return next;
 }
 
-export const countHeld = (edits: HeldEdits) => Object.keys(edits).length;
+/** A row added and not applied yet, whose fields are held under an id of its own until Apply creates it. */
+export const newRowId = () => `new:${crypto.randomUUID()}`;
+export const isNewRow = (id: string) => id.startsWith("new:");
+
+/** The field held on a row to be removed at Apply. */
+export const REMOVED = "$removed";
+
+/** The changes held: one for each field changed, and one for each row added or removed, whatever it holds. */
+export function countHeld(edits: HeldEdits): number {
+  const rows = new Set<string>();
+  let fields = 0;
+  for (const { ref } of Object.values(edits)) {
+    if (isNewRow(ref.id) || ref.field === REMOVED) rows.add(`${ref.table}/${ref.id}`);
+    else if (!(`${ref.table}/${ref.id}/${REMOVED}` in edits)) fields++;
+  }
+  return rows.size + fields;
+}
 export const heldErrors = (edits: HeldEdits) => Object.values(edits).filter((h) => h.error).length;
 
-/** Each table's changed rows, each with its changed fields, for one batch update per table. */
-export function batchesOf(
-  edits: HeldEdits,
-): { table: HeldTable; rows: ({ id: string } & Record<string, HeldValue>)[] }[] {
-  const tables = new Map<HeldTable, Map<string, { id: string } & Record<string, HeldValue>>>();
+type Row = { id: string } & Record<string, HeldValue>;
+
+/**
+ * Each table's changes, for one request of each kind per table: the rows changed, each with its changed fields; the rows
+ * added, with theirs; and the ids of the rows removed. A removed row's other changes go with it.
+ */
+export function batchesOf(edits: HeldEdits): { table: HeldTable; rows: Row[]; added: Row[]; removed: string[] }[] {
+  const tables = new Map<HeldTable, Map<string, Row>>();
   for (const { ref, value } of Object.values(edits)) {
-    const rows = tables.get(ref.table) ?? new Map();
+    const rows = tables.get(ref.table) ?? new Map<string, Row>();
     tables.set(ref.table, rows);
     const row = rows.get(ref.id) ?? { id: ref.id };
     rows.set(ref.id, { ...row, [ref.field]: value });
   }
-  return [...tables].map(([table, rows]) => ({ table, rows: [...rows.values()] }));
+  return [...tables].map(([table, byId]) => {
+    const all = [...byId.values()];
+    const removed = all.filter((r) => r[REMOVED] === true && !isNewRow(r.id));
+    return {
+      table,
+      rows: all.filter((r) => !isNewRow(r.id) && !(REMOVED in r)),
+      added: all.filter((r) => isNewRow(r.id) && r[REMOVED] !== true),
+      removed: removed.map((r) => r.id),
+    };
+  });
 }
 
-/** `edits` without those in `table`, once they're applied. */
-export const withoutTable = (edits: HeldEdits, table: HeldTable): HeldEdits =>
-  Object.fromEntries(Object.entries(edits).filter(([, h]) => h.ref.table !== table));
+/** `edits` without those on the rows of `table` named by `ids`, once they're applied. */
+export function withoutRows(edits: HeldEdits, table: HeldTable, ids: string[]): HeldEdits {
+  const gone = new Set(ids);
+  return Object.fromEntries(Object.entries(edits).filter(([, h]) => h.ref.table !== table || !gone.has(h.ref.id)));
+}
 
 /**
  * A number typed into a field, or what's wrong with it. Blank is none when `optional`. Commas and a dollar sign are

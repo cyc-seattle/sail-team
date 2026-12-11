@@ -22,7 +22,9 @@ import {
   ratesOf,
   type Bonus,
   type FixedCost,
+  type BookingTarget,
   type OperationsAssumptions,
+  type SalariedHours,
   type StaffTime,
 } from "@/model/assumptions";
 import { type FinancialPlanSummary, type Plan } from "@/model/financial-plans";
@@ -67,6 +69,9 @@ type LaborRow = CostRow<Pick<PlanLaborLine, "id" | "name" | "hours" | "note">> &
 /** A row's staff level, read through its link to the catalog. */
 type Named = { name: string };
 
+/** A row another links to, with its name. */
+type Row = { id: string; name: string };
+
 /** A plan's rate for a staff level, with the level, its role and its grade from the catalog. */
 type StaffLevelRow = Pick<PlanStaffLevel, "id" | "hourly_rate_cents"> & {
   staff_level_id: Pick<StaffLevel, "id" | "name" | "grade"> & {
@@ -96,7 +101,7 @@ async function operationsAssumptions(
   operations: string,
   planIds: string[],
   year: number,
-): Promise<Omit<OperationsAssumptions, "fixedCosts" | "staffTime">> {
+): Promise<Omit<OperationsAssumptions, "fixedCosts" | "staffTime" | "bookingTargets">> {
   const [rates, payrollTaxes, staffLevels, positions, charges, boatRates, bonuses, bonusProducts, bookings, closed] =
     await Promise.all([
       // Every field, since platform makes the rates a list (cyc-seattle/platform#493), and Directus refuses a field it
@@ -157,15 +162,19 @@ async function operationsAssumptions(
       ]),
       rowsOf<{
         id: string;
-        position_id: { name: string };
-        product_id: { name: string } | null;
-        program_area_id: { name: string } | null;
-        pool_id: { name: string } | null;
+        position_id: Row;
+        product_id: Row | null;
+        program_area_id: Row | null;
+        pool_id: Row | null;
         hours: number;
       }>(
         "plan_salaried_bookings",
         [operations],
-        ["id", "hours", "position_id.name", "product_id.name", "program_area_id.name", "pool_id.name"],
+        [
+          "id",
+          "hours",
+          ...["position_id", "product_id", "program_area_id", "pool_id"].flatMap((f) => [`${f}.id`, `${f}.name`]),
+        ],
       ),
       rowsOf<PlanClosedDate>("plan_closed_dates", [operations], ["id", "date", "name"]),
     ]);
@@ -220,12 +229,23 @@ async function operationsAssumptions(
       .sort((a, b) => a.boat_class.localeCompare(b.boat_class)),
     bonuses: all,
     salariedHours: bookings
-      .map((b) => ({
-        key: b.id,
-        position: b.position_id.name,
-        booked_to: b.product_id?.name ?? b.program_area_id?.name ?? b.pool_id?.name ?? "",
-        hours: b.hours,
-      }))
+      .map((b): SalariedHours => {
+        const [kind, target] = b.product_id
+          ? (["product", b.product_id] as const)
+          : b.program_area_id
+            ? (["program_area", b.program_area_id] as const)
+            : b.pool_id
+              ? (["pool", b.pool_id] as const)
+              : [null, null];
+        return {
+          key: b.id,
+          position: b.position_id.name,
+          position_id: b.position_id.id,
+          booked_to: target?.name ?? "",
+          target: kind && target ? { kind, id: target.id } : null,
+          hours: b.hours,
+        };
+      })
       .sort((a, b) => a.position.localeCompare(b.position) || a.booked_to.localeCompare(b.booked_to)),
     closedDays: [...closed]
       .sort((a, b) => a.date.localeCompare(b.date))
@@ -273,6 +293,26 @@ async function costCenterNames() {
   ]);
   const named = (rows: { id: string; name: string }[]) => new Map(rows.map((r) => [r.id, r.name]));
   return { products: named(products), areas: named(areas), organization: organizations[0]?.name ?? "" };
+}
+
+/**
+ * What salaried hours can be charged to, each kind by name: the programs with an offering in the plan, its program
+ * areas, and its pools.
+ */
+function bookingTargets(offerings: { product_id: Row }[], plans: Plan[], pools: Row[]): BookingTarget[] {
+  const byName = (rows: BookingTarget[]) => [...rows].sort((a, b) => a.name.localeCompare(b.name));
+  const products = new Map(offerings.map((o) => [o.product_id.id, o.product_id.name]));
+  return [
+    ...byName([...products].map(([id, name]) => ({ kind: "product" as const, id, name }))),
+    ...byName(
+      plans.flatMap((p) =>
+        p.kind === "program_area" && p.program_area_id
+          ? [{ kind: "program_area" as const, id: p.program_area_id, name: reportName(p) }]
+          : [],
+      ),
+    ),
+    ...byName(pools.map((p) => ({ kind: "pool" as const, id: p.id, name: p.name }))),
+  ];
 }
 
 /** What a Financial Plan's reports show besides its results: what planners entered in its plans. */
@@ -556,6 +596,7 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id" | "fiscal_y
           ...operations,
           fixedCosts: fixedCosts.filter(ofOperations),
           staffTime: staffTime.filter(ofOperations),
+          bookingTargets: bookingTargets(offerings, plans, pools),
         },
         schedule: Object.fromEntries(
           plans

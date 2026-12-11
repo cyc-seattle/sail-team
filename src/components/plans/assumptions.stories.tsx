@@ -168,6 +168,81 @@ export const EditingAsPlanAdmin: Story = {
   },
 };
 
+const pick = async (combobox: HTMLElement, option: string) => {
+  await userEvent.click(combobox);
+  await userEvent.click(await screen.findByRole("option", { name: option }));
+  await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+};
+
+const salariedHoursEditing = withPlanEditing({
+  settings: false,
+  fixedCosts: false,
+  staffTime: false,
+  offerings: false,
+  salariedHours: true,
+  addSalariedHours: true,
+  removeSalariedHours: true,
+});
+
+/**
+ * A Plan Writer adds salaried hours: a position, what it's charged to, and its hours. Apply waits until all three are
+ * chosen, and the new row counts as one change.
+ */
+export const AddingSalariedHours: Story = {
+  decorators: [salariedHoursEditing],
+  play: async ({ canvas }) => {
+    const table = canvas.getByRole("table", { name: "Salaried hours" });
+    await userEvent.click(canvas.getByRole("button", { name: "Add salaried hours" }));
+    await expect(canvas.getByText(/1 change/)).toBeVisible();
+    await expect(within(table).getByText("Choose a position")).toBeVisible();
+    await expect(within(table).getByText("Choose what it's charged to")).toBeVisible();
+    await pick(within(table).getByRole("combobox", { name: "New salaried hours: position" }), "Executive Director");
+    await pick(within(table).getByRole("combobox", { name: "New salaried hours: charged to" }), "Program admin");
+    await userEvent.type(within(table).getByRole("textbox", { name: "New salaried hours: hours" }), "200{Enter}");
+    await expect(within(table).queryByText(/^Choose/)).toBeNull();
+    await expect(canvas.getByText(/1 change/)).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Apply" })).toBeEnabled();
+    // Dropped before Apply, it's as if it was never added.
+    await userEvent.click(within(table).getByRole("button", { name: "Remove New salaried hours" }));
+    await expect(canvas.queryByText(/1 change/)).toBeNull();
+  },
+};
+
+/**
+ * A Plan Writer changes what salaried hours are charged to, from the programs, program areas and pools, and removes a
+ * row, held until Apply, struck through until then.
+ */
+export const ChangingAndRemovingSalariedHours: Story = {
+  decorators: [salariedHoursEditing],
+  play: async ({ canvas }) => {
+    const table = canvas.getByRole("table", { name: "Salaried hours" });
+    const chargedTo = within(table).getByRole("combobox", {
+      name: "Program Director hours on J-Pod: charged to",
+    });
+    await expect(chargedTo).toHaveTextContent("J-Pod");
+    await userEvent.click(chargedTo);
+    await expect((await screen.findAllByRole("group")).map((g) => g.firstElementChild?.textContent)).toEqual([
+      "Programs",
+      "Program areas",
+      "Pools",
+    ]);
+    await userEvent.click(screen.getByRole("option", { name: "Doublehanded" }));
+    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+    await expect(chargedTo).toHaveAttribute("title", "Was J-Pod");
+    await expect(canvas.getByText(/2 changes/)).toBeVisible();
+    await userEvent.click(
+      within(table).getByRole("button", { name: "Remove Executive Director hours on Management and general" }),
+    );
+    const removed = within(table).getByRole("row", { name: /Executive Director/ });
+    await expect(within(removed).getByText("Executive Director")).toHaveClass("line-through");
+    await expect(canvas.getByText(/3 changes/)).toBeVisible();
+    await userEvent.click(
+      within(table).getByRole("button", { name: "Keep Executive Director hours on Management and general" }),
+    );
+    await expect(canvas.getByText(/2 changes/)).toBeVisible();
+  },
+};
+
 /** A Plan Admin chooses the kinds of product a charge applies to; none chosen applies it to everything. */
 export const EditingWhatAChargeAppliesTo: Story = {
   decorators: [withPlanEditing({ settings: false, offerings: false, charges: true })],

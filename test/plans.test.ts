@@ -3,6 +3,7 @@ import { setupServer } from "msw/node";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { financialPlanQuery, financialPlansQuery, type FinancialPlan } from "../src/directus/financial-plans.ts";
 import { planInputsQuery, type PlanInputs } from "../src/directus/plan-inputs.ts";
+import { addRows, removeRows } from "../src/directus/plan-edits.ts";
 import { handlers } from "../src/mocks/handlers.ts";
 import { ids } from "../src/mocks/plans.ts";
 import type { ListedPlan, PlanLine } from "../src/model/financial-plans.ts";
@@ -432,5 +433,23 @@ describe("the indirect costs", () => {
       (plan) => plan === "ops",
     );
     expect(management.map((a) => [a.number, a.name, a.cents])).toEqual([["6110", "Insurance", 900]]);
+  });
+});
+
+describe("salaried hours added and removed on a draft's Assumptions", () => {
+  it("offers the programs, program areas and pools, and adds and removes a row", async () => {
+    const before = (await inputs(ids.twoCoaches)).operations!;
+    expect(new Set(before.bookingTargets.map((t) => t.kind))).toEqual(new Set(["product", "program_area", "pool"]));
+    const admin = before.bookingTargets.find((t) => t.kind === "pool" && t.name === "Program admin")!;
+    const director = before.positions.find((p) => p.name === "Executive Director")!;
+    await addRows("plan_salaried_bookings", [
+      { plan_id: ids.opsTwo, position_id: director.key, pool_id: admin.id, hours: 100 },
+    ]);
+    const added = (await inputs(ids.twoCoaches)).operations!.salariedHours.find(
+      (h) => h.position === "Executive Director" && h.booked_to === "Program admin",
+    );
+    expect(added).toMatchObject({ hours: 100, target: { kind: "pool", id: admin.id } });
+    await removeRows("plan_salaried_bookings", [added!.key]);
+    expect((await inputs(ids.twoCoaches)).operations!.salariedHours).toEqual(before.salariedHours);
   });
 });
