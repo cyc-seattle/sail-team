@@ -114,8 +114,8 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   sorted by a figure it's one ranked list, with gross margin and net tinted green or red by size
   (`src/components/plans/report-table.tsx`). Programs and each program area's Offerings show their money Overall, Per
   participant or Per hour, from a dropdown beside the heading (`PerSelect`, kept in the address as `?per=`): each row's
-  own figures over its own target, with target and capacity beside them, or over its hours on the water, platform's
-  `plan_result_pnl.on_water_hours`, with its hours beside them (`divisorOf`); shares and the rows with no participants
+  own figures over its own target, with target and capacity beside them, or over its activity hours, platform's
+  `plan_result_pnl.activity_hours`, with its hours beside them (`divisorOf`); shares and the rows with no participants
   show only Overall.
   `/plans` lists every Financial Plan under its year,
   newest first, with the day each is active from: a plan is active from its `effective_from`, and the one in force on a day is its year's
@@ -141,7 +141,9 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   term and program, an offering is named by its session. Elsewhere, such as on the Calendar, it's labelled by platform's
   `offeringNames`: "J-Pod · Spring", "Guppies · Week 3". The Calendar shows every program area, each area's row with its participants each week, and a first row with every
   program's; it and each area's
-  report keep their day in the address (`?day=<date>`). A block's warnings, which platform names by the block's id
+  report keep their day in the address (`?day=<date>`). A staff or boat row's own times, which platform keeps on
+  `plan_activity_staff` and `plan_activity_boats` (empty is the activity's start or end, cyc-seattle/platform#538), show
+  under its line when they differ from its activity's, after a bar of the activity's time with theirs solid. A block's warnings, which platform names by the block's id
   (cyc-seattle/platform#535), are marked after its name and open on hover. Those about the organization's boats, which
   every area's blocks share (`isFleet` in `src/model/warnings.ts`), name no block, so the Calendar marks them beside the
   day's date, with any other day warning on no block drawn; they're listed on the Overview, each linked to its day, and

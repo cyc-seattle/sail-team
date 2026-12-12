@@ -477,19 +477,22 @@ const activity = (
     date: on,
     start_time: start,
     end_time: end,
-    on_water_minutes: null,
     kind,
     uses_boats: kind === "practice",
     block_id: block,
   });
 
-/** What an activity is given: its staff at one level, if any, and its boats: the club's, and any sailors bring. */
+/**
+ * What an activity is given: its staff at one level, if any, and its boats: the club's, and any sailors bring. The
+ * club's boats are out for its whole time, or between `out`'s times.
+ */
 function given(
   c: Copy,
   name: string,
   activityId: string,
   staff: [level: string, count: number] | null,
   boats: [boat: { id: string; name: string }, count: number, owned?: number][],
+  out?: { start_time: string; end_time: string },
 ) {
   if (staff) {
     c.add("plan_activity_staff", `${name} staff`, {
@@ -506,6 +509,8 @@ function given(
       boat_class_id: boat.id,
       provider_id: c.op("CSC"),
       count,
+      start_time: out?.start_time ?? null,
+      end_time: out?.end_time ?? null,
     });
     if (owned) {
       c.add("plan_activity_boats", `${name} ${boat.name} owned`, {
@@ -653,7 +658,9 @@ function summer(plan: string, operations: string, instructors: number): Copy {
         );
         const ribs: [{ id: string; name: string }, number][] = [[boatClasses.rib, shared.ribs]];
         if (own.length > 1) {
-          given(c, `${name} shared`, activity(c, `${name} shared`, null, on, "09:00:00", end, b), null, ribs);
+          // The morning's RIBs go out half an hour after it starts, and come in half an hour before it ends.
+          const out = shared.name === "Morning dock" ? { start_time: "09:30:00", end_time: "11:30:00" } : undefined;
+          given(c, `${name} shared`, activity(c, `${name} shared`, null, on, "09:00:00", end, b), null, ribs, out);
         }
         const boats = shared.boats(week);
         own.forEach((camp, i) => {
@@ -935,7 +942,7 @@ function results(setRow: Row, calculatedAt: string, platformVersion: string | nu
       revenue_explanation: p.revenue_explanation,
       expense_explanation: p.expense_explanation,
       breakeven_explanation: p.breakeven_explanation,
-      on_water_hours: String(p.on_water_hours),
+      activity_hours: String(p.activity_hours),
       ...resultTerm(p.term_id),
     })),
     plan_result_bonuses: out.bonuses.map((b) => ({

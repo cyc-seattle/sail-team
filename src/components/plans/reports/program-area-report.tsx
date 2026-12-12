@@ -170,7 +170,7 @@ export interface ProgramAreaReportProps {
   staffTime: StaffTime[];
   /** The Financial Plan's year, which heads the term that covers the whole year. */
   year?: number;
-  /** Whether its Budget's money is in all, or for each participant or hour on the water. Kept by the report when not given. */
+  /** Whether its Budget's money is in all, or for each participant or hour of activity. Kept by the report when not given. */
   per?: Per;
   onPerChange?: (per: Per) => void;
   /** What its revenue and expenses show: the whole area, a program or an offering. Kept by the report when not given. */

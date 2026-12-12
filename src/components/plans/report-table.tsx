@@ -10,7 +10,7 @@ const pers: { value: Per; name: string }[] = [
   { value: "hour", name: "Per hour" },
 ];
 
-/** Whether a table's money shows in all, for each participant, or for each hour on the water. */
+/** Whether a table's money shows in all, for each participant, or for each hour of activity. */
 export function PerSelect({ per, onChange }: { per: Per; onChange: (per: Per) => void }) {
   return (
     <Select
