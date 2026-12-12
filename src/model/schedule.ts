@@ -271,11 +271,12 @@ export function partWithin(
   return { before: from - start, after: end - to, length: end - start };
 }
 
-/** Minutes as people say them: "30 min", "1 hr", "1 hr 15 min". */
+/** Minutes as people say them: "30 minutes", "1 hour", "1 hour 15 minutes". */
 export function formatLength(minutes: number): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  return [h > 0 && `${h} hr`, (m > 0 || h === 0) && `${m} min`].filter(Boolean).join(" ");
+  const unit = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+  return [h > 0 && unit(h, "hour"), (m > 0 || h === 0) && unit(m, "minute")].filter(Boolean).join(" ");
 }
 
 const shortDay = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });

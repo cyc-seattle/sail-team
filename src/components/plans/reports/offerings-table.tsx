@@ -186,7 +186,7 @@ const help: Record<string, string> = {
   "Break even": "The fewest enrollments at which its net is zero or more",
   Capacity: "The most enrollments it takes",
   Hours:
-    "The time of its activities, start to end, and of those its activity blocks share, but for travel, setup and clean up",
+    "The time of its activities, start to end, and of those its activity blocks share, but for travel, setup and clean up. Time ashore counts",
 };
 const money = ["Revenue", "Direct costs", "Gross margin", "Indirect costs", "Net"];
 

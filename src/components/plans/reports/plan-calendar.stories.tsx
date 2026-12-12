@@ -421,7 +421,7 @@ export const TheOrganizationsBoats: Story = {
 
 /**
  * Staff and boats on an activity for less than all of it show their own times under them, after a bar of the activity's
- * time with theirs solid: RIBs out the middle two hours of a practice, and a coach who leaves an hour early. Those there
+ * time with theirs solid: powerboats out the middle two hours of a practice, and a coach who leaves an hour early. Those there
  * for all of it show no times.
  */
 export const PartOfAnActivity: Story = {
@@ -443,8 +443,8 @@ export const PartOfAnActivity: Story = {
               at("dh-k", "K-Pod-Spring", "practice", "16:30:00", "19:30:00", ["1 Coach", "6 FJs"], {
                 "1 Coach": { start_time: "16:30:00", end_time: "18:30:00" },
               }),
-              at("dh-boats", null, "practice", "16:30:00", "19:30:00", ["1 Sailing Director", "2 RIBs"], {
-                "2 RIBs": { start_time: "17:00:00", end_time: "19:00:00" },
+              at("dh-boats", null, "practice", "16:30:00", "19:30:00", ["1 Sailing Director", "2 powerboats"], {
+                "2 powerboats": { start_time: "17:00:00", end_time: "19:00:00" },
               }),
               at("dh-clean", null, "clean_up", "19:30:00", "19:45:00", ["1 Coach", "1 Sailing Director"]),
             ],
@@ -455,8 +455,10 @@ export const PartOfAnActivity: Story = {
   },
   play: async ({ canvas, canvasElement }) => {
     const practice = canvas.getByRole("group", { name: "Doublehanded Practice" });
-    await expect(practice).toHaveTextContent("2 RIBs, 5:00 PM–7:00 PM, starts 30 min in, ends 30 min early");
-    await expect(practice).toHaveTextContent("1 Coach, 4:30 PM–6:30 PM, ends 1 hr early");
+    await expect(practice).toHaveTextContent(
+      "2 powerboats, 5:00 PM–7:00 PM, starts 30 minutes in, ends 30 minutes early",
+    );
+    await expect(practice).toHaveTextContent("1 Coach, 4:30 PM–6:30 PM, ends 1 hour early");
     await expect(practice).not.toHaveTextContent("2 Coaches, ");
     // It shows when the activity opens, too.
     await userEvent.hover(canvas.getByText("Shared").closest<HTMLElement>("div")!);

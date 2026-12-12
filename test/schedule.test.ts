@@ -193,9 +193,9 @@ describe("partWithin", () => {
 
 describe("formatLength", () => {
   it("says minutes as people do", () => {
-    expect(formatLength(30)).toBe("30 min");
-    expect(formatLength(60)).toBe("1 hr");
-    expect(formatLength(75)).toBe("1 hr 15 min");
+    expect(formatLength(30)).toBe("30 minutes");
+    expect(formatLength(60)).toBe("1 hour");
+    expect(formatLength(121)).toBe("2 hours 1 minute");
   });
 });
 
