@@ -63,10 +63,10 @@ When("I add a sailboat of that class with sail number {int}", async ({ page, fle
   await expect(dialog).toBeHidden();
 });
 
-Then("the asset list shows it under Sailboats", async ({ page, fleet }) => {
+Then("the asset list shows it under its class", async ({ page, fleet }) => {
   await page.getByRole("searchbox", { name: "Find by name or number" }).fill(fleet.className);
   const table = assetList(page);
-  await expect(table.getByRole("rowheader")).toHaveText(["Sailboats 1"]);
+  await expect(table.getByRole("rowheader")).toHaveText([`${fleet.className} 1`]);
   await expect(table.getByRole("row").filter({ hasText: `${fleet.className} 77` })).toBeVisible();
 });
 
@@ -89,16 +89,12 @@ Then("I can't change the asset list", async ({ page }) => {
   await expect(page.getByRole("checkbox")).toHaveCount(0);
 });
 
-When("I change its sail number to {int} in the asset list", async ({ page, fleet }, sailNumber: number) => {
-  await changeCell(page, fleet.className, "sail_number", "Sail no.", String(sailNumber));
+When("I change its serial number to {string} in the asset list", async ({ page, fleet }, serial: string) => {
+  await changeCell(page, fleet.className, "identifier", "Serial no.", serial);
 });
 
 When("I change its value to {int} in the asset list", async ({ page, fleet }, value: number) => {
   await changeCell(page, fleet.className, "value_cents", "Value", String(value));
-});
-
-When("I change its make to {string} in the asset list", async ({ page, fleet }, make: string) => {
-  await changeCell(page, fleet.className, "make", "Make", make);
 });
 
 Then("the asset list says {int} unsaved change", async ({ page }, count: number) => {
@@ -115,9 +111,34 @@ When("I open Inventory again", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Inventory" })).toBeVisible({ timeout: 30_000 });
 });
 
-Then("the asset list shows sail number {int}", async ({ page, fleet }, sailNumber: number) => {
+Then("the asset list shows serial number {string}", async ({ page, fleet }, serial: string) => {
   const row = await boatRow(page, fleet.className);
-  await expect(row.locator('[data-col="sail_number"]')).toHaveText(String(sailNumber));
+  await expect(row.locator('[data-col="identifier"]')).toHaveText(serial);
+});
+
+When("I edit it", async ({ page, fleet }) => {
+  await boatRow(page, fleet.className);
+  await page.getByRole("button", { name: `More for ${fleet.className} 77` }).click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
+  await expect(page.getByRole("dialog", { name: "Edit asset" })).toBeVisible();
+});
+
+Then("its model shows its class", async ({ page, fleet }) => {
+  const model = page.getByRole("dialog", { name: "Edit asset" }).getByRole("textbox", { name: "Model" });
+  await expect(model).toHaveValue("");
+  await expect(model).toHaveAttribute("placeholder", fleet.className);
+});
+
+When("I set its model to {string} and save", async ({ page }, model: string) => {
+  const dialog = page.getByRole("dialog", { name: "Edit asset" });
+  await dialog.getByRole("textbox", { name: "Model" }).fill(model);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden({ timeout: 15_000 });
+});
+
+Then("its model says {string}", async ({ page }, model: string) => {
+  const dialog = page.getByRole("dialog", { name: "Edit asset" });
+  await expect(dialog.getByRole("textbox", { name: "Model" })).toHaveValue(model);
 });
 
 Then("its value says {string}", async ({ page, fleet }, message: string) => {

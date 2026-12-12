@@ -9,7 +9,7 @@ Feature: Inventory
     And I've signed in
     When I open Inventory
     And I add a sailboat of that class with sail number 77
-    Then the asset list shows it under Sailboats
+    Then the asset list shows it under its class
     And Boat classes counts 1 boat of that class
 
   Scenario: A Catalog Reader reads the asset list but can't change it
@@ -25,11 +25,23 @@ Feature: Inventory
     And a sailboat of a new boat class, with sail number 77
     And I've signed in
     When I open Inventory
-    And I change its sail number to 78 in the asset list
+    And I change its serial number to "HULL-78" in the asset list
     Then the asset list says 1 unsaved change
     When I save the changes
     And I open Inventory again
-    Then the asset list shows sail number 78
+    Then the asset list shows serial number "HULL-78"
+
+  Scenario: A Catalog Writer gives a boat a model of its own
+    Given I'm a Catalog Writer
+    And a sailboat of a new boat class, with sail number 77
+    And I've signed in
+    When I open Inventory
+    And I edit it
+    Then its model shows its class
+    When I set its model to "Club 420" and save
+    And I open Inventory again
+    And I edit it
+    Then its model says "Club 420"
 
   Scenario: A value below zero can't be saved
     Given I'm a Catalog Writer
@@ -45,7 +57,7 @@ Feature: Inventory
     And a sailboat of a new boat class, with sail number 77
     And I've signed in
     When I open Inventory
-    And I change its make to "Zim" in the asset list
+    And I change its serial number to "HULL-78" in the asset list
     And I try to open Boat classes
     Then I'm asked whether to leave without saving
     And when I stay, the asset list still says 1 unsaved change

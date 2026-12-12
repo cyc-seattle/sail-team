@@ -15,11 +15,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { refusalOf } from "@/directus/financial-plans";
 import { formatDay } from "@/model/dates";
 import {
-  assetKinds,
+  assetGroups,
   assetName,
   inService,
   isBoat,
   type Asset,
+  type AssetGrouping,
   type AssetInput,
   type AssetKind,
   type BoatClass,
@@ -33,9 +34,6 @@ interface AssetLine {
   kind: AssetKind;
   name: string | null;
   boat_class_id: string | null;
-  sail_number: string | null;
-  make: string | null;
-  model: string | null;
   identifier: string | null;
   location_id: string | null;
   acquired_on: string | null;
@@ -49,9 +47,6 @@ const lineOf = (a: Asset): AssetLine => ({
   kind: a.kind,
   name: a.name,
   boat_class_id: a.boat?.boat_class_id ?? null,
-  sail_number: a.boat?.sail_number ?? null,
-  make: a.make,
-  model: a.model,
   identifier: a.identifier,
   location_id: a.location_id,
   acquired_on: a.acquired_on,
@@ -64,8 +59,8 @@ const lineOf = (a: Asset): AssetLine => ({
 const inputOf = (asset: Asset, l: AssetLine): AssetInput => ({
   kind: l.kind,
   name: l.name,
-  make: l.make,
-  model: isBoat(l.kind) ? null : l.model,
+  make: asset.make,
+  model: asset.model,
   identifier: l.identifier,
   registration_number: asset.registration_number,
   value_cents: l.value_cents,
@@ -74,7 +69,10 @@ const inputOf = (asset: Asset, l: AssetLine): AssetInput => ({
   location_id: l.location_id,
   boat:
     isBoat(l.kind) && l.boat_class_id
-      ? { boat_class_id: l.boat_class_id, sail_number: l.kind === "sailboat" ? l.sail_number : null }
+      ? {
+          boat_class_id: l.boat_class_id,
+          sail_number: l.kind === "sailboat" ? (asset.boat?.sail_number ?? null) : null,
+        }
       : null,
 });
 
@@ -85,7 +83,7 @@ const gone = (asset: Asset, day: string) => !inService(asset, day) && asset.disp
 const sumValue = (lines: AssetLine[]) => <Money cents={lines.reduce((n, l) => n + (l.value_cents ?? 0), 0)} whole />;
 
 /**
- * The assets, by kind, as a table a Catalog Writer changes in place, saved only with Save. Ticked rows move to another
+ * The assets, by class or by location, as a table a Catalog Writer changes in place, saved only with Save. Ticked rows move to another
  * storage area at once. The ⋯ menu edits the rest in a dialog, disposes of an asset, or deletes one.
  */
 export function AssetTable({
@@ -95,6 +93,7 @@ export function AssetTable({
   areas,
   day,
   showDisposed,
+  groupBy,
   actions,
   onPick,
   onHeldChange,
@@ -106,12 +105,19 @@ export function AssetTable({
   areas: StorageArea[];
   day: string;
   showDisposed: boolean;
+  groupBy: AssetGrouping;
   actions: AssetActions;
   onPick: (kind: "edit" | "dispose" | "delete", asset: Asset) => void;
   onHeldChange: (count: number) => void;
 }) {
   const byId = useMemo(() => new Map(assets.map((a) => [a.id, a])), [assets]);
-  const lines = useMemo(() => assets.map(lineOf), [assets]);
+  const { groups, keyOf } = useMemo(() => assetGroups(groupBy, classes, areas), [groupBy, classes, areas]);
+  // The table shows groups in the order their first rows come.
+  const lines = useMemo(() => {
+    const order = new Map(groups.map((g, i) => [g.key, i]));
+    return assets.map(lineOf).sort((a, b) => order.get(keyOf(a))! - order.get(keyOf(b))!);
+  }, [assets, groups, keyOf]);
+  const labelOf = useCallback((key: string) => groups.find((g) => g.key === key)?.label ?? key, [groups]);
   const showLine = useCallback((l: AssetLine) => show(byId.get(l.id)!), [show, byId]);
   const nameOf = useCallback(
     (l: AssetLine) =>
@@ -119,7 +125,9 @@ export function AssetTable({
         {
           ...byId.get(l.id)!,
           name: l.name,
-          boat: l.boat_class_id ? { id: "", boat_class_id: l.boat_class_id, sail_number: l.sail_number } : null,
+          boat: l.boat_class_id
+            ? { id: "", boat_class_id: l.boat_class_id, sail_number: byId.get(l.id)!.boat?.sail_number ?? null }
+            : null,
         },
         classes,
       ),
@@ -156,14 +164,6 @@ export function AssetTable({
             ? { type: "select", required: true, options: classes.map((c) => ({ value: c.id, label: c.name })) }
             : undefined,
       },
-      {
-        id: "sail_number",
-        header: "Sail no.",
-        className: "tabular-nums",
-        editor: (l) => (l.kind === "sailboat" ? text : undefined),
-      },
-      { id: "make", header: "Make", editor: () => text },
-      { id: "model", header: "Model", editor: (l) => (isBoat(l.kind) ? undefined : text) },
       { id: "identifier", header: "Serial no.", className: "tabular-nums", editor: () => text },
       {
         id: "location_id",
@@ -212,8 +212,8 @@ export function AssetTable({
       rows={lines}
       show={showLine}
       columns={columns}
-      groupBy={(l) => l.kind}
-      groupLabel={(kind) => assetKinds.find((k) => k.kind === kind)?.plural ?? kind}
+      groupBy={keyOf}
+      groupLabel={labelOf}
       rowLabel={nameOf}
       editable={actions.canUpdate}
       rowClassName={(l) => (gone(byId.get(l.id)!, day) ? "text-muted-foreground" : undefined)}
