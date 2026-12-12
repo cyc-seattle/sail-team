@@ -1,5 +1,14 @@
 import { programColor } from "@cyc-seattle/platform/planning";
-import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import {
+  Fragment,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import {
   AROUND,
   numberedOfferings,
@@ -546,9 +555,15 @@ function ActivityBox({
   const participants = offering && !around ? `${offering.estimated} of ${offering.capacity} participants` : null;
   const line = (all: boolean) => cn("block", !all && "truncate");
   /** Its whole self, or as much as fits in its time on the day. */
+  const bar = program !== null && !around && <WaterBar off={offWaterOf(a)} />;
+  const clock = (
+    <span aria-hidden className="mr-1 inline-block w-3 text-center">
+      ◷
+    </span>
+  );
   const content = (all: boolean) => (
     <>
-      {program !== null && !around && <WaterBar off={offWaterOf(a)} />}
+      {bar}
       <span className={cn("flex min-w-0 items-center gap-1", !around && "text-sm")}>
         <span className={cn(!all && "truncate")}>{label}</span>
         {mark}
@@ -556,9 +571,7 @@ function ActivityBox({
       {what && <span className={line(all)}>{what}</span>}
       {times && (
         <span className={line(all)}>
-          <span aria-hidden className="mr-1 inline-block w-3 text-center">
-            ◷
-          </span>
+          {clock}
           {times}
         </span>
       )}
@@ -586,6 +599,17 @@ function ActivityBox({
       {all && own.length > 0 && <WarningList warnings={own} className="mt-2 border-t pt-2" />}
     </>
   );
+  const id = useId();
+  const [focused, setFocused] = useState(false);
+  // Escape closes it from anywhere, so one grown by the pointer alone can be put away.
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const close = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, [open]);
   const ariaLabel = `${program !== null && around ? `${name} · ${kindLabel(a.kind)}` : name}${a.continued ? " · Continued" : ""}, ${times}`;
   return (
     <>
@@ -594,6 +618,7 @@ function ActivityBox({
         tabIndex={0}
         aria-haspopup="dialog"
         aria-expanded={open}
+        aria-controls={open ? id : undefined}
         className={cn(
           "absolute cursor-default overflow-hidden outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
           look,
@@ -603,15 +628,30 @@ function ActivityBox({
         onMouseEnter={() => hover(true)}
         onMouseLeave={() => hover(false)}
         onClick={() => setOpen(true)}
-        onFocus={() => setOpen(true)}
+        onFocus={(e) => {
+          setFocused(e.currentTarget.matches(":focus-visible"));
+          setOpen(true);
+        }}
         // Not while the pointer's on it, so a click on what it grew to doesn't close it.
-        onBlur={() => !hovered.current && setOpen(false)}
-        onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
+        onBlur={() => {
+          setFocused(false);
+          if (!hovered.current) {
+            setOpen(false);
+          }
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setOpen((was) => !was);
+          }
+        }}
       >
         {short ? (
           <span className="flex min-w-0 items-center gap-1">
+            {bar}
             <span className="truncate">
-              {label} {times}
+              {label} {clock}
+              {times}
             </span>
             {mark}
           </span>
@@ -621,8 +661,15 @@ function ActivityBox({
       </div>
       {open && (
         <Grown
+          id={id}
           label={ariaLabel}
-          className={cn("absolute z-40 shadow-lg ring-1 ring-foreground/10", look, "text-xs")}
+          className={cn(
+            "absolute z-40 shadow-lg ring-1 ring-foreground/10",
+            look,
+            "text-xs",
+            // The ring the activity under it would show, which it covers.
+            focused && "ring-[3px] ring-ring/50",
+          )}
           style={{
             ...style,
             height: undefined,
@@ -645,12 +692,14 @@ function ActivityBox({
  * on the screen.
  */
 function Grown({
+  id,
   label,
   className,
   style,
   onHover,
   children,
 }: {
+  id: string;
   label: string;
   className: string;
   style: CSSProperties;
@@ -669,6 +718,7 @@ function Grown({
   return (
     <div
       ref={ref}
+      id={id}
       role="dialog"
       aria-label={label}
       className={className}

@@ -599,6 +599,14 @@ export const ACampDay: Story = {
     await expect(r.bottom).toBeLessThanOrEqual(window.innerHeight);
     await expect(r.right).toBeLessThanOrEqual(window.innerWidth);
     await expect(canvas.getByText("12 AM")).toBeInTheDocument();
+    // Escape puts it away, from anywhere, and Enter on the activity opens it again.
+    await userEvent.keyboard("{Escape}");
+    await expect(body.queryByRole("dialog", { name: /^J-Pod/ })).toBeNull();
+    canvas.getByRole("button", { name: /^J-Pod/ }).focus();
+    await userEvent.keyboard("{Escape}");
+    await expect(body.queryByRole("dialog", { name: /^J-Pod/ })).toBeNull();
+    await userEvent.keyboard("{Enter}");
+    await expect(await body.findByRole("dialog", { name: /^J-Pod/ })).toBeVisible();
   },
 };
 
