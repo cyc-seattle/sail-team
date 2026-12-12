@@ -288,6 +288,9 @@ async function operationsAssumptions(
   };
 }
 
+/** When a staff or boat row is on its activity, when it's for less than all of it (cyc-seattle/platform#538). */
+type RowTimes = { start_time?: string | null; end_time?: string | null };
+
 /** The program areas' blocks, and what each activity is given. */
 async function blockRows(planIds: string[]) {
   const [blocks, staff, boats, costs] = await Promise.all([
@@ -297,16 +300,16 @@ async function blockRows(planIds: string[]) {
       "date",
       "name",
     ]),
-    rowsOf<Omit<PlanActivityStaff, "staff_level_id"> & { staff_level_id: Named | null }>(
+    rowsOf<Omit<PlanActivityStaff, "staff_level_id"> & { staff_level_id: Named | null } & RowTimes>(
       "plan_activity_staff",
       planIds,
-      ["activity_id", "staff_level_id.name", "position_id", "count", "pay"],
+      ["activity_id", "staff_level_id.name", "position_id", "count", "pay", "start_time", "end_time"],
     ),
     rowsOf<
       Omit<PlanActivityBoats, "boat_class_id" | "provider_id"> & {
         boat_class_id: { name: string; max_capacity: number };
         provider_id: { name: string; owned_by_organization: boolean } | null;
-      }
+      } & RowTimes
     >("plan_activity_boats", planIds, [
       "*",
       "boat_class_id.name",
@@ -449,10 +452,8 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id" | "fiscal_y
           "offering_id",
           "date",
           "kind",
-          "uses_boats",
           "start_time",
           "end_time",
-          "on_water_minutes",
         ]),
         rowsOf<
           Omit<PlanProgram, "staff_level_id"> & {
@@ -564,6 +565,8 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id" | "fiscal_y
           position: (s.position_id && positionName.get(s.position_id)) ?? null,
           count: s.count,
           pay: s.pay,
+          start_time: s.start_time ?? null,
+          end_time: s.end_time ?? null,
         })),
         boats: blocks.boats.map((b) => ({
           activity_id: b.activity_id,
@@ -571,6 +574,8 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id" | "fiscal_y
           max_capacity: b.boat_class_id.max_capacity,
           count: b.count,
           provider: !b.provider_id || b.provider_id.owned_by_organization ? null : b.provider_id.name,
+          start_time: b.start_time ?? null,
+          end_time: b.end_time ?? null,
         })),
         costs: blocks.costs.map((c) => {
           const rate = c.rate_id == null ? undefined : priceOf.get(c.rate_id);

@@ -186,7 +186,7 @@ const help: Record<string, string> = {
   "Break even": "The fewest enrollments at which its net is zero or more",
   Capacity: "The most enrollments it takes",
   Hours:
-    "Its time on the water, in its own activities and those its activity blocks share, but for travel, setup and clean up",
+    "The time of its activities, start to end, and of those its activity blocks share, but for travel, setup and clean up",
 };
 const money = ["Revenue", "Direct costs", "Gross margin", "Indirect costs", "Net"];
 
@@ -320,7 +320,7 @@ export function OfferingsTable({ offerings, lines, explained, warnings, year, pe
                               <Breakeven offering={o} warnings={warnings} />
                             </>
                           )}
-                          {per === "hour" && <Num>{hoursText(o.on_water_hours ?? null)}</Num>}
+                          {per === "hour" && <Num>{hoursText(o.activity_hours ?? null)}</Num>}
                           <MoneyCells
                             steps={mine}
                             by={by([o])}

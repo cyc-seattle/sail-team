@@ -4,6 +4,7 @@ import type { PlanWarning } from "./reports.ts";
 // Platform names each kind only by its code (`plan_result_warnings.code`), so the app names them, in a few words.
 const kinds: Record<string, string> = {
   activity_without_offering: "Activity with no offering or activity block",
+  allocation_outside_activity: "Staff or boats outside their activity's times",
   area_on_non_program: "Not a program, but in a program area",
   block_date_mismatch: "Activity block on another day",
   bonus_outside_area: "Bonus outside its program area",

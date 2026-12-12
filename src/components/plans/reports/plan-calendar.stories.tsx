@@ -142,14 +142,15 @@ const at = (
   from: string,
   to: string,
   parts: string[],
+  times?: Record<string, { start_time: string; end_time: string }>,
 ) => ({
   key,
   offering_id,
   kind,
   start_time: from,
   end_time: to,
-  on_water_minutes: kind === "practice" ? 120 : 0,
   parts,
+  ...(times && { times }),
 });
 
 /**
@@ -415,5 +416,51 @@ export const TheOrganizationsBoats: Story = {
     const list = await within(canvasElement.ownerDocument.body).findByRole("dialog", { name: "1 warning" });
     await expect(list).toHaveTextContent("11 Sailqubes out at once. CSC has 8.");
     await expect(list).not.toHaveTextContent("needs 4 powerboats");
+  },
+};
+
+/**
+ * Staff and boats on an activity for less than all of it show their own times under them, after a bar of the activity's
+ * time with theirs solid: RIBs out the middle two hours of a practice, and a coach who leaves an hour early. Those there
+ * for all of it show no times.
+ */
+export const PartOfAnActivity: Story = {
+  args: {
+    day: "2027-03-02",
+    areas: [
+      {
+        key: "doublehanded",
+        name: "Doublehanded",
+        offerings: doublehandedOfferings,
+        blocks: [
+          {
+            key: "dh",
+            date: "2027-03-02",
+            name: "Doublehanded Practice",
+            activities: [
+              at("dh-setup", null, "setup", "16:15:00", "16:30:00", ["1 Coach", "1 Sailing Director"]),
+              at("dh-j", "J-Pod-Spring", "practice", "16:30:00", "19:30:00", ["2 Coaches", "6 420s"]),
+              at("dh-k", "K-Pod-Spring", "practice", "16:30:00", "19:30:00", ["1 Coach", "6 FJs"], {
+                "1 Coach": { start_time: "16:30:00", end_time: "18:30:00" },
+              }),
+              at("dh-boats", null, "practice", "16:30:00", "19:30:00", ["1 Sailing Director", "2 RIBs"], {
+                "2 RIBs": { start_time: "17:00:00", end_time: "19:00:00" },
+              }),
+              at("dh-clean", null, "clean_up", "19:30:00", "19:45:00", ["1 Coach", "1 Sailing Director"]),
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  play: async ({ canvas, canvasElement }) => {
+    const practice = canvas.getByRole("group", { name: "Doublehanded Practice" });
+    await expect(practice).toHaveTextContent("2 RIBs, 5:00 PM–7:00 PM, starts 30 min in, ends 30 min early");
+    await expect(practice).toHaveTextContent("1 Coach, 4:30 PM–6:30 PM, ends 1 hr early");
+    await expect(practice).not.toHaveTextContent("2 Coaches, ");
+    // It shows when the activity opens, too.
+    await userEvent.hover(canvas.getByText("Shared").closest<HTMLElement>("div")!);
+    const card = await within(canvasElement.ownerDocument.body).findByRole("dialog", { name: /^Shared/ });
+    await expect(card).toHaveTextContent("5:00 PM–7:00 PM");
   },
 };

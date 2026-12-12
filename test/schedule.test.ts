@@ -3,7 +3,9 @@ import {
   blockName,
   blocksOn,
   counted,
+  formatLength,
   lanes,
+  partWithin,
   runsOf,
   weekDays,
   scheduleOf,
@@ -17,7 +19,6 @@ const activity = (key: string, offering: string, start: string, end = "12:00:00"
   kind: "practice" as const,
   start_time: start,
   end_time: end,
-  on_water_minutes: 120,
   parts,
 });
 const block = (date: string, parts: string[], ...activities: ReturnType<typeof activity>[]): ScheduleBlock => ({
@@ -62,10 +63,8 @@ describe("scheduleOf", () => {
       block_id,
       date: "2027-03-02",
       kind: "practice" as const,
-      uses_boats: true,
       start_time: start,
       end_time: "18:00:00",
-      on_water_minutes: null,
     });
     const schedule = scheduleOf(
       [{ id: "b", date: "2027-03-02", name: "Tuesday practice" }],
@@ -118,14 +117,92 @@ describe("scheduleOf", () => {
     ]);
     // A position paid by the hour is marked, not worded.
     expect(schedule[0]?.activities[0]?.hourly).toEqual(["1 Head Coach"]);
-    expect(schedule[0]?.activities[0]?.on_water_minutes).toBe(120);
+    expect(schedule[0]?.activities[0]?.times).toBeUndefined();
+  });
+
+  it("gives the times of the staff and boats on an activity for less than all of it", () => {
+    const row = { id: "a", offering_id: "o", block_id: "x", date: "2027-03-02", kind: "practice" as const };
+    const at = { start_time: "16:30:00", end_time: "19:30:00" };
+    const [block] = scheduleOf([{ id: "x", date: "2027-03-02", name: null }], [{ ...row, ...at }], {
+      staff: [
+        // Leaves an hour early; an empty start is the activity's.
+        { activity_id: "a", staff_level: "Coach", position: null, count: 1, pay: null, end_time: "18:30:00" },
+        // Its own times, but the activity's, written without seconds.
+        { activity_id: "a", staff_level: "Instructor", position: null, count: 2, pay: null, start_time: "16:30" },
+      ],
+      boats: [
+        {
+          activity_id: "a",
+          boat_class: "RIB",
+          max_capacity: 0,
+          count: 2,
+          provider: null,
+          start_time: "17:00:00",
+          end_time: "19:00:00",
+        },
+        { activity_id: "a", boat_class: "FJ", max_capacity: 2, count: 6, provider: null },
+      ],
+      costs: [],
+    });
+    expect(block?.activities[0]?.times).toEqual({
+      "1 Coach": { start_time: "16:30:00", end_time: "18:30:00" },
+      "2 powerboats": { start_time: "17:00:00", end_time: "19:00:00" },
+    });
+  });
+});
+
+describe("partWithin", () => {
+  const practice = { start_time: "16:30:00", end_time: "19:30:00" };
+
+  it("is the minutes a part misses at the start and the end, of the activity's", () => {
+    expect(partWithin(practice, { start_time: "17:00:00", end_time: "19:00:00" })).toEqual({
+      before: 30,
+      after: 30,
+      length: 180,
+    });
+    expect(partWithin(practice, { start_time: "16:30:00", end_time: "18:30:00" })).toEqual({
+      before: 0,
+      after: 60,
+      length: 180,
+    });
+  });
+
+  it("counts times outside the activity as its start or end", () => {
+    expect(partWithin(practice, { start_time: "16:00:00", end_time: "20:00:00" })).toEqual({
+      before: 0,
+      after: 0,
+      length: 180,
+    });
+    // One that ends before it starts covers none of it.
+    expect(partWithin(practice, { start_time: "18:00:00", end_time: "17:00:00" })).toEqual({
+      before: 90,
+      after: 90,
+      length: 180,
+    });
+  });
+
+  it("works past midnight", () => {
+    const overnight = { start_time: "22:00:00", end_time: "02:00:00" };
+    expect(partWithin(overnight, { start_time: "23:00:00", end_time: "01:00:00" })).toEqual({
+      before: 60,
+      after: 60,
+      length: 240,
+    });
+  });
+});
+
+describe("formatLength", () => {
+  it("says minutes as people do", () => {
+    expect(formatLength(30)).toBe("30 min");
+    expect(formatLength(60)).toBe("1 hr");
+    expect(formatLength(75)).toBe("1 hr 15 min");
   });
 });
 
 describe("scheduleOf's parts", () => {
   it("lists an activity's parts the same way whatever order they come in", () => {
     const row = { id: "a", offering_id: "o", date: "2027-07-05", kind: "practice" as const };
-    const at = { uses_boats: true, start_time: null, end_time: null, on_water_minutes: null };
+    const at = { start_time: null, end_time: null };
     const boats = [
       { activity_id: "a", boat_class: "Qube", max_capacity: 1, count: 1, provider: null },
       { activity_id: "a", boat_class: "Harpoon", max_capacity: 6, count: 2, provider: null },
@@ -141,7 +218,7 @@ describe("scheduleOf's parts", () => {
 
   it("lists other providers' boats after the club's own, with who provides them", () => {
     const row = { id: "a", offering_id: "o", date: "2027-07-05", kind: "practice" as const };
-    const at = { uses_boats: true, start_time: null, end_time: null, on_water_minutes: null };
+    const at = { start_time: null, end_time: null };
     const [block] = scheduleOf([{ id: "x", date: "2027-07-05", name: null }], [{ ...row, ...at, block_id: "x" }], {
       staff: [{ activity_id: "a", staff_level: "Coach", position: null, count: 2, pay: null }],
       boats: [

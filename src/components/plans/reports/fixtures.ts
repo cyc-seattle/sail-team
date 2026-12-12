@@ -169,8 +169,7 @@ const camp = (program: string, n: number, fee: number, estimated: number, max: n
   allocated_capacity: program === "Opti Camp" && n === 4 ? 12 : max,
   breakeven: program === "Race Camp" ? 9 : program === "Guppies" ? 7 : 10,
   days: 5,
-  hours,
-  on_water_hours: hours,
+  activity_hours: hours,
   cogs_rate: program === "Race Camp" ? 0.08 : null,
   note: program === "Race Camp" && n === 4 ? "Doubles as the regional qualifier." : null,
 });
@@ -203,8 +202,7 @@ const termOffering = (
   allocated_capacity: 16,
   breakeven: session === "Summer" ? null : 9,
   days: 22,
-  hours: 66,
-  on_water_hours: 55,
+  activity_hours: 55,
   cogs_rate: null,
   note: session === "Summer" ? "Only if enough sailors sign up by May." : null,
 });
@@ -245,8 +243,9 @@ export const doublehandedSchedule: ScheduleBlock[] = doublehandedOfferings.flatM
           kind: "practice",
           start_time: "16:00:00",
           end_time: "19:00:00",
-          on_water_minutes: 150,
           parts: ["2 Coaches", "2 powerboats", "6 420s", "4 420s from Participants"],
+          // Out for the middle two hours of the practice.
+          times: { "2 powerboats": { start_time: "16:30:00", end_time: "18:30:00" } },
         },
       ],
     });
@@ -260,7 +259,6 @@ export const doublehandedSchedule: ScheduleBlock[] = doublehandedOfferings.flatM
       kind: "travel" as const,
       start_time,
       end_time,
-      on_water_minutes: 0,
       parts: ["2 Coaches"],
     });
     out.push({
@@ -275,7 +273,6 @@ export const doublehandedSchedule: ScheduleBlock[] = doublehandedOfferings.flatM
           kind: "regatta",
           start_time: "09:00:00",
           end_time: "16:00:00",
-          on_water_minutes: 294,
           parts: ["2 Coaches", "2 powerboats", "Hotel $600 (4 nights × $150)", "Regatta entry $170"],
         },
         leg("back", "16:30:00", "18:30:00"),
@@ -305,8 +302,7 @@ const offering = (
   estimated,
   capacity: max,
   days,
-  hours,
-  on_water_hours: hours,
+  activity_hours: hours,
   cogs_rate: null,
   note: null,
 });
@@ -1347,7 +1343,6 @@ const scheduled = (
   kind,
   start_time,
   end_time,
-  on_water_minutes: kind === "practice" ? 150 : 0,
   parts,
 });
 

@@ -17,6 +17,8 @@ import {
   lanes,
   longDay,
   monthOf,
+  partWithin,
+  formatLength,
   runsOf,
   timeSpan,
   weekDays,
@@ -516,7 +518,7 @@ function ActivityBox({
       <ul aria-label="Staff and boats" className={className}>
         {a.parts.map((part) => (
           <li key={part} className="truncate">
-            <Part part={part} hourly={a.hourly} />
+            <Part part={part} activity={a} />
           </li>
         ))}
       </ul>
@@ -664,19 +666,71 @@ function DaylightStrip({
   );
 }
 
-/** One of an activity's staff or boats, with a clock when it's a position paid by the hour. */
-function Part({ part, hourly = [] }: { part: string; hourly?: string[] | undefined }) {
-  if (!hourly.includes(part)) {
-    return <>{part}</>;
-  }
+/**
+ * One of an activity's staff or boats, with a clock when it's a position paid by the hour. One on the activity for less
+ * than all of it has its own times under it, after a bar of the activity's time with its own part solid.
+ */
+function Part({ part, activity: a }: { part: string; activity: DayActivity }) {
+  const own = a.times?.[part];
   return (
     <>
-      {part}{" "}
-      <span title="Paid by the hour" className="inline-flex align-middle">
-        <Clock aria-hidden className="size-3" />
-        <span className="sr-only">, paid by the hour</span>
-      </span>
+      {part}
+      {a.hourly?.includes(part) && (
+        <>
+          {" "}
+          <span title="Paid by the hour" className="inline-flex align-middle">
+            <Clock aria-hidden className="size-3" />
+            <span className="sr-only">, paid by the hour</span>
+          </span>
+        </>
+      )}
+      {own && a.start_time && a.end_time && (
+        <OwnTimes activity={{ start_time: a.start_time, end_time: a.end_time }} own={own} />
+      )}
     </>
+  );
+}
+
+/** A part's own times, after a bar of its activity's time, dashed, with the part's own time solid inside it. */
+function OwnTimes({
+  activity,
+  own,
+}: {
+  activity: { start_time: string; end_time: string };
+  own: { start_time: string; end_time: string };
+}) {
+  const { before, after, length } = partWithin(activity, own);
+  const missed = [
+    before > 0 && `starts ${formatLength(before)} in`,
+    after > 0 && `ends ${formatLength(after)} early`,
+  ].filter(Boolean);
+  return (
+    <span className="block truncate pl-3">
+      <svg aria-hidden viewBox="0 0 24 6" className="mr-1 inline h-2 w-8 align-middle">
+        <rect
+          x="0.5"
+          y="0.5"
+          width="23"
+          height="5"
+          rx="1.5"
+          fill="none"
+          stroke="currentColor"
+          strokeOpacity="0.45"
+          strokeDasharray="1.5 1"
+        />
+        <rect
+          x={(before / length) * 24}
+          y="0"
+          width={((length - before - after) / length) * 24}
+          height="6"
+          rx="1.5"
+          fill="currentColor"
+        />
+      </svg>
+      <span className="sr-only">, </span>
+      {timeSpan(own.start_time, own.end_time)}
+      {missed.length > 0 && <span className="sr-only">, {missed.join(", ")}</span>}
+    </span>
   );
 }
 
