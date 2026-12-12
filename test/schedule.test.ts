@@ -4,6 +4,7 @@ import {
   blocksOn,
   counted,
   lanes,
+  allOnWater,
   offWaterOf,
   onWaterOf,
   runsOf,
@@ -124,20 +125,27 @@ describe("scheduleOf", () => {
 describe("onWaterOf", () => {
   const practice = { start_time: "16:30:00", end_time: "19:30:00" };
 
-  it("is when its boats are on the water, an empty time being the activity's start or end", () => {
+  it("is between its on-water times", () => {
     expect(onWaterOf({ ...practice, on_water_start_time: "17:00:00", on_water_end_time: "19:00:00" })).toEqual({
       start_time: "17:00:00",
       end_time: "19:00:00",
     });
-    expect(onWaterOf({ ...practice, on_water_start_time: null, on_water_end_time: "18:30:00" })).toEqual({
-      start_time: "16:30:00",
-      end_time: "18:30:00",
-    });
   });
 
-  it("is none when its boats are out for all of it, or it has no times", () => {
+  it("is none when either is empty, as at anchor on an overnight, or the activity has no times", () => {
     expect(onWaterOf(practice)).toBeNull();
+    expect(onWaterOf({ ...practice, on_water_start_time: null, on_water_end_time: "18:30:00" })).toBeNull();
     expect(onWaterOf({ start_time: null, end_time: null, on_water_start_time: "17:00:00" })).toBeNull();
+  });
+});
+
+describe("allOnWater", () => {
+  const practice = { start_time: "16:30:00", end_time: "19:30:00" };
+
+  it("is whether its on-water times are its own", () => {
+    expect(allOnWater({ ...practice, on_water_start_time: "16:30", on_water_end_time: "19:30:00" })).toBe(true);
+    expect(allOnWater({ ...practice, on_water_start_time: "17:00:00", on_water_end_time: "19:30:00" })).toBe(false);
+    expect(allOnWater(practice)).toBe(false);
   });
 });
 
@@ -160,8 +168,15 @@ describe("offWaterOf", () => {
       before: 1 / 6,
       after: 1 / 6,
     });
-    expect(offWaterOf(day({ on_water_end_time: "18:30:00" }))).toEqual({ before: 0, after: 1 / 3 });
-    expect(offWaterOf(day({}))).toBeNull();
+    expect(offWaterOf(day({ on_water_start_time: "16:30:00", on_water_end_time: "18:30:00" }))).toEqual({
+      before: 0,
+      after: 1 / 3,
+    });
+  });
+
+  it("is all of it when its boats aren't on the water", () => {
+    expect(offWaterOf(day({}))).toEqual({ before: 1, after: 0 });
+    expect(offWaterOf(day({ on_water_end_time: "18:30:00" }))).toEqual({ before: 1, after: 0 });
   });
 
   it("counts times outside it as its start or end", () => {

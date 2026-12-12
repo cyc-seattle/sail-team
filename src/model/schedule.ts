@@ -242,24 +242,39 @@ export function blocksOn(blocks: ScheduleBlock[], date: string): DayBlock[] {
 export const timeSpan = (start: string | null, end: string | null) =>
   start && end ? `${time(start)}–${time(end)}` : null;
 
-/** When an activity's boats are on the water, or none when they're out for all of it. */
+/**
+ * When an activity's boats are on the water: between its on-water times. None when they aren't, as at anchor on an
+ * overnight, with either time empty (cyc-seattle/platform#544).
+ */
 export function onWaterOf(
   a: Pick<ScheduledActivity, "start_time" | "end_time" | "on_water_start_time" | "on_water_end_time">,
 ): { start_time: string; end_time: string } | null {
-  if (!a.start_time || !a.end_time || (!a.on_water_start_time && !a.on_water_end_time)) {
+  if (!a.start_time || !a.end_time || !a.on_water_start_time || !a.on_water_end_time) {
     return null;
   }
-  return { start_time: a.on_water_start_time ?? a.start_time, end_time: a.on_water_end_time ?? a.end_time };
+  return { start_time: a.on_water_start_time, end_time: a.on_water_end_time };
 }
+
+/** Whether an activity's boats are on the water for all of it. */
+export const allOnWater = (
+  a: Pick<ScheduledActivity, "start_time" | "end_time" | "on_water_start_time" | "on_water_end_time">,
+) => {
+  const on = onWaterOf(a);
+  return (
+    on !== null &&
+    minutesOf(on.start_time) === minutesOf(a.start_time!) &&
+    minutesOf(on.end_time) === minutesOf(a.end_time!)
+  );
+};
 
 /**
  * How much of an activity's part of a day is off the water before its boats go out and after they come in, as shares
- * of that part. None when they're out for all of it. Past midnight too.
+ * of that part: all of it when they aren't on the water. Past midnight too.
  */
-export function offWaterOf(a: DayActivity): { before: number; after: number } | null {
+export function offWaterOf(a: DayActivity): { before: number; after: number } {
   const on = onWaterOf(a);
   if (!on) {
-    return null;
+    return { before: 1, after: 0 };
   }
   const day = 24 * 60;
   const start = minutesOf(a.start_time!);

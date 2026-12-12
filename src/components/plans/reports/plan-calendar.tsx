@@ -1,5 +1,14 @@
 import { programColor } from "@cyc-seattle/platform/planning";
-import { Fragment, type CSSProperties } from "react";
+import {
+  Fragment,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import {
   AROUND,
   numberedOfferings,
@@ -17,6 +26,7 @@ import {
   lanes,
   longDay,
   monthOf,
+  allOnWater,
   offWaterOf,
   onWaterOf,
   runsOf,
@@ -57,7 +67,8 @@ export interface PlanCalendarProps {
 }
 
 const HOUR = 56;
-const hourName = (h: number) => (h === 0 ? "12 AM" : h === 12 ? "12 PM" : h > 12 ? `${h - 12} PM` : `${h} AM`);
+// 24 is the midnight at the end of a day with an overnight.
+const hourName = (h: number) => (h % 24 === 0 ? "12 AM" : h === 12 ? "12 PM" : h > 12 ? `${h - 12} PM` : `${h} AM`);
 
 /** A block on the chosen day: its times, and its place across the day, as fractions of its width. */
 interface Placed {
@@ -134,21 +145,36 @@ function heightsOf(list: DayActivity[], top: (m: number) => number): Map<string,
 
 /**
  * Each of a block's activities' place across it, as fractions of its width: side by side with those it overlaps, and
- * across the free columns beside it, so a setup before the camps spans them all. A column of only activities with no
- * offering, such as the powerboats the camps share, is half as wide. Those that start together keep the order given.
+ * across the free columns beside it, so a setup before the camps spans them all. A team's own setup or clean up is in
+ * its practice's column, as wide, right above or below it. A column of only activities with no offering, such as the
+ * powerboats the camps share, is half as wide. Those that start together keep the order given.
  */
 function columnsOf(list: DayActivity[]): Map<string, { left: number; width: number }> {
   const overlap = (x: DayActivity, y: DayActivity) => x.from < y.to && y.from < x.to;
+  // A team's setup or clean up, with the practice it's before or after: the nearest of its offering's that day.
+  const practiceOf = new Map(
+    list.flatMap((a) => {
+      if ((a.kind !== "setup" && a.kind !== "clean_up") || a.offering_id === null) {
+        return [];
+      }
+      const gap = (p: DayActivity) => Math.abs(a.kind === "setup" ? p.from - a.to : a.from - p.to);
+      const practice = list
+        .filter((p) => p.offering_id === a.offering_id && !AROUND.has(p.kind))
+        .sort((x, y) => gap(x) - gap(y))[0];
+      return practice ? [[a.key, practice] as const] : [];
+    }),
+  );
   const column = new Map<string, number>();
-  for (const a of [...list].sort((x, y) => x.from - y.from)) {
+  for (const a of [...list].filter((a) => !practiceOf.has(a.key)).sort((x, y) => x.from - y.from)) {
     let c = 0;
     while (list.some((b) => column.get(b.key) === c && overlap(a, b))) {
       c++;
     }
     column.set(a.key, c);
   }
+  practiceOf.forEach((p, key) => column.set(key, column.get(p.key)!));
   const columns = Math.max(1, ...[...column.values()].map((c) => c + 1));
-  const spans = new Map(
+  const spansOf = new Map(
     list.map((a) => {
       const c = column.get(a.key)!;
       let span = 1;
@@ -158,6 +184,7 @@ function columnsOf(list: DayActivity[]): Map<string, { left: number; width: numb
       return [a.key, { column: c, span }];
     }),
   );
+  const spans = new Map(list.map((a) => [a.key, spansOf.get(practiceOf.get(a.key)?.key ?? a.key)!]));
   const weights = Array.from({ length: columns }, (_, c) =>
     list.every((a) => spans.get(a.key)!.column !== c || spans.get(a.key)!.span > 1 || a.offering_id === null) ? 0.5 : 1,
   );
@@ -369,7 +396,8 @@ export function PlanCalendar({
           </div>
         </div>
 
-        <div className="relative overflow-hidden rounded-lg border bg-card" style={{ height: hours.length * HOUR }}>
+        {/* Not clipped, so an activity grown to show all of it can reach past the day's edge. */}
+        <div className="relative rounded-lg border bg-card" style={{ height: hours.length * HOUR }}>
           <DaylightStrip light={light} from={first * 60} to={last * 60} top={top} />
           {hours.map((h, i) => (
             <div key={h} className="absolute inset-x-0 border-t first:border-t-0" style={{ top: i * HOUR }}>
@@ -430,16 +458,18 @@ export function PlanCalendar({
                   {activities.map((a) => {
                     const { left, width } = at.get(a.key)!;
                     const y = ys.get(a.key)!;
+                    // A setup or clean up is the block's, even when it's one team's, which the practice under it says.
+                    const of = a.kind === "setup" || a.kind === "clean_up" ? null : a.offering_id;
                     return (
                       <ActivityBox
                         key={a.key}
                         activity={a}
-                        offering={a.offering_id === null ? undefined : offerings.get(a.offering_id)}
-                        program={a.offering_id === null ? null : programOf(a.offering_id)}
+                        offering={of === null ? undefined : offerings.get(of)}
+                        program={of === null ? null : programOf(of)}
                         // A block of one is drawn as its activity, whose name is the block's.
                         warnings={framed ? [] : own}
                         style={{
-                          ...colorOf(p.block.key, a.offering_id),
+                          ...colorOf(p.block.key, of),
                           top: y.y0 - y0 + inset,
                           // Only its own time, so a short setup never runs under the activities after it.
                           height: y.y1 - y.y0 - GAP,
@@ -460,11 +490,11 @@ export function PlanCalendar({
 }
 
 /**
- * One activity on the day: its program, then its session (or for one with no offering its kind, or Shared), its times
- * on a line of their own, its participants, and its staff and boats, one to a line. An offering's is a pale wash of its
- * program's color with a bar of it down its left, solid while its boats are on the water and pale off it; setup, clean
- * up and travel are hatched; Shared is grey. One too short to show more
- * than its name and times shows just those. Every one opens on hover to all of it, for what doesn't fit.
+ * One activity on the day: its program, then its session (or for one with no offering its kind, or Shared), its times,
+ * and under them its time on the water when that differs, its participants, and its staff and boats, one to a line. An
+ * offering's is a pale wash of its program's color with a bar of it down its left, solid while its boats are on the
+ * water and pale off it; setup, clean up and travel are hatched; Shared is grey. One too short to show more than its
+ * name and times shows just those. Every one grows in place, on hover or focus, to show all of it.
  */
 function ActivityBox({
   activity: a,
@@ -480,9 +510,17 @@ function ActivityBox({
   warnings?: PlanWarning[];
   style: CSSProperties;
 }) {
+  const [open, setOpen] = useState(false);
+  const opening = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const hovered = useRef(false);
+  const hover = (on: boolean) => {
+    hovered.current = on;
+    clearTimeout(opening.current);
+    opening.current = setTimeout(() => setOpen(on), on ? 100 : 50);
+  };
   const own = distinct(warnings);
   const worst = worstOf(own);
-  // It opens on hover already, so its mark is just an icon, and its list is in what opens.
+  // It grows on hover already, so its mark is just an icon, and its list is in what it grows to.
   const mark = worst && (
     <>
       <SeverityIcon severity={worst} className="size-3" />
@@ -493,16 +531,16 @@ function ActivityBox({
   const name = program ?? (around ? kindLabel(a.kind) : "Shared");
   const times = timeSpan(a.start_time, a.end_time);
   const onWater = onWaterOf(a);
-  const length = a.to - a.from;
-  const short = length < SHORT;
+  const waterTimes = onWater && !allOnWater(a) ? timeSpan(onWater.start_time, onWater.end_time) : null;
+  const short = a.to - a.from < SHORT;
   const shared = program === null && !around;
-  const className = cn(
-    "absolute overflow-hidden rounded-sm px-1 py-0.5 text-left leading-snug",
+  const look = cn(
+    "rounded-sm px-1 py-0.5 text-left leading-snug text-foreground",
     around
-      ? "border border-dashed border-(--program)/60 bg-[repeating-linear-gradient(135deg,color-mix(in_oklab,var(--program)_14%,var(--background))_0_6px,color-mix(in_oklab,var(--program)_28%,var(--background))_6px_8px)] text-foreground"
+      ? "border border-dashed border-(--program)/60 bg-[repeating-linear-gradient(135deg,color-mix(in_oklab,var(--program)_14%,var(--background))_0_6px,color-mix(in_oklab,var(--program)_28%,var(--background))_6px_8px)]"
       : shared
-        ? "border border-(--program)/60 bg-[color-mix(in_oklab,var(--program)_18%,var(--background))] text-foreground"
-        : "pl-2 bg-[color-mix(in_oklab,var(--program)_8%,var(--background))] text-foreground",
+        ? "border border-(--program)/60 bg-[color-mix(in_oklab,var(--program)_18%,var(--background))]"
+        : "bg-[color-mix(in_oklab,var(--program)_8%,var(--background))] pl-2",
   );
   const label = (
     <>
@@ -515,74 +553,181 @@ function ActivityBox({
   const what =
     offering && !around ? [offering.own, ...(a.kind !== "practice" ? [kindLabel(a.kind)] : [])].join(" · ") : null;
   const participants = offering && !around ? `${offering.estimated} of ${offering.capacity} participants` : null;
-  const parts = (className?: string) =>
-    a.parts.length > 0 && (
-      <ul aria-label="Staff and boats" className={className}>
-        {a.parts.map((part) => (
-          <li key={part} className="truncate">
-            <Part part={part} hourly={a.hourly} />
-          </li>
-        ))}
-      </ul>
-    );
+  const line = (all: boolean) => cn("block", !all && "truncate");
+  /** Its whole self, or as much as fits in its time on the day. */
+  const bar = program !== null && !around && <WaterBar off={offWaterOf(a)} />;
+  const clock = (
+    <span aria-hidden className="mr-1 inline-block w-3 text-center">
+      ◷
+    </span>
+  );
+  const content = (all: boolean) => (
+    <>
+      {bar}
+      <span className={cn("flex min-w-0 items-center gap-1", !around && "text-sm")}>
+        <span className={cn(!all && "truncate")}>{label}</span>
+        {mark}
+      </span>
+      {what && <span className={line(all)}>{what}</span>}
+      {times && (
+        <span className={line(all)}>
+          {clock}
+          {times}
+        </span>
+      )}
+      {waterTimes && (
+        <span className={line(all)}>
+          <span aria-hidden className="mr-1 inline-block w-3 text-center">
+            ≋
+          </span>
+          <span className="sr-only">On the water </span>
+          {waterTimes}
+        </span>
+      )}
+      {participants && <span className={line(all)}>{participants}</span>}
+      {a.parts.length > 0 ? (
+        <ul aria-label="Staff and boats" className={cn("mt-1", !around && "border-t border-(--program)/30 pt-1")}>
+          {a.parts.map((part) => (
+            <li key={part} className={cn(!all && "truncate")}>
+              <Part part={part} hourly={a.hourly} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        all && <span className="mt-1 block">No staff or boats</span>
+      )}
+      {all && own.length > 0 && <WarningList warnings={own} className="mt-2 border-t pt-2" />}
+    </>
+  );
+  const id = useId();
+  const [focused, setFocused] = useState(false);
+  // Escape closes it from anywhere, so one grown by the pointer alone can be put away.
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const close = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, [open]);
+  const ariaLabel = `${program !== null && around ? `${name} · ${kindLabel(a.kind)}` : name}${a.continued ? " · Continued" : ""}, ${times}`;
   return (
-    <Popover>
-      <PopoverTrigger
-        openOnHover
-        delay={100}
-        nativeButton={false}
-        render={<div />}
+    <>
+      <div
+        role="button"
+        tabIndex={0}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
         className={cn(
-          className,
-          "cursor-default outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+          "absolute cursor-default overflow-hidden outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+          look,
           short && "flex items-center py-0 leading-none",
         )}
         style={style}
+        onMouseEnter={() => hover(true)}
+        onMouseLeave={() => hover(false)}
+        onClick={() => setOpen(true)}
+        onFocus={(e) => {
+          setFocused(e.currentTarget.matches(":focus-visible"));
+          setOpen(true);
+        }}
+        // Not while the pointer's on it, so a click on what it grew to doesn't close it.
+        onBlur={() => {
+          setFocused(false);
+          if (!hovered.current) {
+            setOpen(false);
+          }
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setOpen((was) => !was);
+          }
+        }}
       >
-        {program !== null && !around && <WaterBar off={offWaterOf(a)} />}
         {short ? (
           <span className="flex min-w-0 items-center gap-1">
+            {bar}
             <span className="truncate">
-              {label} {times}
+              {label} {clock}
+              {times}
             </span>
             {mark}
           </span>
         ) : (
-          <>
-            <span className={cn("flex min-w-0 items-center gap-1", !around && "text-sm")}>
-              <span className="truncate">{label}</span>
-              {mark}
-            </span>
-            {what && <span className="block truncate text-muted-foreground">{what}</span>}
-            {/* Muted only on a program's pale wash: Shared's grey is too dark for it. */}
-            <span className={cn("block truncate", program !== null && !around && "text-muted-foreground")}>
-              {times}
-            </span>
-            {participants && <span className="block truncate">{participants}</span>}
-            {parts(
-              cn(
-                "mt-1",
-                !around && "border-t border-(--program)/30 pt-1",
-                program !== null && !around && "text-muted-foreground",
-              ),
-            )}
-          </>
+          content(false)
         )}
-      </PopoverTrigger>
-      <PopoverContent
-        side="bottom"
-        className="w-auto max-w-xs text-xs"
-        aria-label={`${program !== null && around ? `${name} · ${kindLabel(a.kind)}` : name}${a.continued ? " · Continued" : ""}, ${times}`}
-      >
-        <p>{label}</p>
-        {what && <p>{what}</p>}
-        <p>{times}</p>
-        {onWater && <p>On the water {timeSpan(onWater.start_time, onWater.end_time)}</p>}
-        {participants && <p>{participants}</p>}
-        {a.parts.length > 0 ? parts("mt-1") : <p className="text-muted-foreground">No staff or boats</p>}
-        {own.length > 0 && <WarningList warnings={own} className="mt-2 border-t pt-2" />}
-      </PopoverContent>
-    </Popover>
+      </div>
+      {open && (
+        <Grown
+          id={id}
+          label={ariaLabel}
+          className={cn(
+            "absolute z-40 shadow-lg ring-1 ring-foreground/10",
+            look,
+            "text-xs",
+            // The ring the activity under it would show, which it covers.
+            focused && "ring-[3px] ring-ring/50",
+          )}
+          style={{
+            ...style,
+            height: undefined,
+            minHeight: style.height,
+            width: undefined,
+            minWidth: `max(${String(style.width)}, 16rem)`,
+            maxWidth: "24rem",
+          }}
+          onHover={hover}
+        >
+          {content(true)}
+        </Grown>
+      )}
+    </>
+  );
+}
+
+/**
+ * An activity grown in place over its neighbours to show all of it, moved up or left only as far as it must be to stay
+ * on the screen.
+ */
+function Grown({
+  id,
+  label,
+  className,
+  style,
+  onHover,
+  children,
+}: {
+  id: string;
+  label: string;
+  className: string;
+  style: CSSProperties;
+  onHover: (on: boolean) => void;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [shift, setShift] = useState({ x: 0, y: 0 });
+  useLayoutEffect(() => {
+    const r = ref.current!.getBoundingClientRect();
+    setShift({
+      x: Math.max(8 - r.left, Math.min(0, window.innerWidth - 8 - r.right)),
+      y: Math.max(8 - r.top, Math.min(0, window.innerHeight - 8 - r.bottom)),
+    });
+  }, []);
+  return (
+    <div
+      ref={ref}
+      id={id}
+      role="dialog"
+      aria-label={label}
+      className={className}
+      style={{ ...style, transform: `translate(${shift.x}px, ${shift.y}px)` }}
+      onMouseEnter={() => onHover(true)}
+      onMouseLeave={() => onHover(false)}
+    >
+      {children}
+    </div>
   );
 }
 
