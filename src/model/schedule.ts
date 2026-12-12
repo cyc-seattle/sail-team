@@ -34,10 +34,18 @@ export interface ScheduleBlock {
 }
 
 type BlockRow = { id: string; date: string; name: string | null };
-/** When an activity's boats go out and come in; an empty one is its start or end (cyc-seattle/platform#538). */
-export type OnWaterTimes = { on_water_start_time?: string | null; on_water_end_time?: string | null };
-type ActivityRow = Pick<PlanActivity, "id" | "offering_id" | "block_id" | "date" | "kind" | "start_time" | "end_time"> &
-  OnWaterTimes;
+type ActivityRow = Pick<
+  PlanActivity,
+  | "id"
+  | "offering_id"
+  | "block_id"
+  | "date"
+  | "kind"
+  | "start_time"
+  | "end_time"
+  | "on_water_start_time"
+  | "on_water_end_time"
+>;
 
 /** What each activity is given, with the names of the levels, positions and boat classes it uses. */
 export interface BlockParts {
