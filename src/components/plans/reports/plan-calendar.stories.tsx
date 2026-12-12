@@ -420,8 +420,9 @@ export const TheOrganizationsBoats: Story = {
 };
 
 /**
- * An offering's bar down its left is solid while its boats are on the water and pale off it: J-Pod out the middle two
- * hours of its practice, K-Pod in an hour early, and L-Pod out for all of it. It says when when it opens.
+ * An offering's bar down its left is solid while its boats are on the water and pale off it, and its time on the water
+ * is under its own when they differ: J-Pod out the middle two hours of its practice, and K-Pod in an hour early. L-Pod
+ * has no on-water times, so it isn't on the water: its bar is all pale.
  */
 export const OnTheWater: Story = {
   args: {
@@ -447,7 +448,15 @@ export const OnTheWater: Story = {
                 ["1 Coach", "6 420s"],
                 ["17:00:00", "19:00:00"],
               ),
-              at("dh-k", "K-Pod-Spring", "practice", "16:30:00", "19:30:00", ["1 Coach", "6 FJs"], [null, "18:30:00"]),
+              at(
+                "dh-k",
+                "K-Pod-Spring",
+                "practice",
+                "16:30:00",
+                "19:30:00",
+                ["1 Coach", "6 FJs"],
+                ["16:30:00", "18:30:00"],
+              ),
               at("dh-l", "L-Pod-Spring", "practice", "16:30:00", "19:30:00", ["1 Coach", "4 FJs"]),
               at("dh-boats", null, "practice", "16:30:00", "19:30:00", ["1 Sailing Director", "2 powerboats"]),
               at("dh-clean", null, "clean_up", "19:30:00", "19:45:00", ["1 Coach", "1 Sailing Director"]),
@@ -460,7 +469,223 @@ export const OnTheWater: Story = {
   play: async ({ canvas, canvasElement }) => {
     const practice = canvas.getByRole("group", { name: "Doublehanded Practice" });
     await userEvent.hover(within(practice).getByText("J-Pod").closest<HTMLElement>("div")!);
+    await expect(within(practice).getAllByText("5:00 PM–7:00 PM")[0]).toBeVisible();
     const card = await within(canvasElement.ownerDocument.body).findByRole("dialog", { name: /^J-Pod/ });
     await expect(card).toHaveTextContent("On the water 5:00 PM–7:00 PM");
+    // L-Pod isn't on the water, so it has no time on the water.
+    const lPod = within(practice).getByRole("button", { name: /^L-Pod/ });
+    await expect(lPod).not.toHaveTextContent("On the water");
   },
 };
+
+const campDay = summerOfferings.filter((o) => ["Guppies-1", "Opti Camp-1", "Race Camp-1"].includes(o.key));
+const day = "2027-06-29";
+const on = (
+  key: string,
+  offering_id: string | null,
+  kind: "practice" | "setup" | "clean_up",
+  from: string,
+  to: string,
+  parts: string[],
+  onWater: [string | null, string | null] = [null, null],
+) => ({
+  key,
+  offering_id,
+  kind,
+  start_time: from,
+  end_time: to,
+  on_water_start_time: onWater[0],
+  on_water_end_time: onWater[1],
+  parts,
+});
+
+/**
+ * A camp day: an activity grows in place, over its neighbours, to show all of it, and an evening practice at the bottom
+ * of the day stays on the screen when it grows. An overnight at anchor isn't on the water, and the day runs to midnight.
+ */
+export const ACampDay: Story = {
+  args: {
+    day,
+    areas: [
+      {
+        key: "summer",
+        name: "Summer",
+        offerings: campDay,
+        blocks: [
+          {
+            key: "camp",
+            date: day,
+            name: "Summer Camp",
+            activities: [
+              on("setup", null, "setup", "08:30:00", "09:00:00", ["4 Instructors"]),
+              on(
+                "guppies",
+                "Guppies-1",
+                "practice",
+                "09:00:00",
+                "12:00:00",
+                ["2 Instructors", "6 Sailqubes"],
+                ["09:30:00", "11:30:00"],
+              ),
+              on(
+                "opti",
+                "Opti Camp-1",
+                "practice",
+                "09:00:00",
+                "15:00:00",
+                ["2 Instructors", "14 Optis"],
+                ["09:30:00", "14:30:00"],
+              ),
+              on(
+                "race",
+                "Race Camp-1",
+                "practice",
+                "09:00:00",
+                "15:00:00",
+                ["2 Coaches", "6 420s"],
+                ["09:00:00", "15:00:00"],
+              ),
+              on("ribs", null, "practice", "09:00:00", "15:00:00", ["4 powerboats"], ["09:30:00", "14:30:00"]),
+              on("clean", null, "clean_up", "15:00:00", "15:30:00", ["4 Instructors"]),
+            ],
+          },
+          {
+            key: "overnight",
+            date: day,
+            name: null,
+            activities: [
+              // At anchor through the night: out, but not on the water.
+              on("night", "Race Camp-1", "practice", "16:00:00", "09:00:00", [
+                "2 Coaches",
+                "1 powerboat",
+                "4 Harpoons",
+                "Food $450",
+              ]),
+            ],
+          },
+        ],
+      },
+      {
+        key: "doublehanded",
+        name: "Doublehanded",
+        offerings: doublehandedOfferings,
+        blocks: [
+          {
+            key: "jpod",
+            date: day,
+            name: null,
+            activities: [
+              on(
+                "jpod",
+                "J-Pod-Summer",
+                "practice",
+                "17:30:00",
+                "20:30:00",
+                ["2 Coaches", "2 powerboats", "6 420s", "4 420s from Participants"],
+                ["18:00:00", "20:00:00"],
+              ),
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  play: async ({ canvas, canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.hover(canvas.getByRole("button", { name: /^J-Pod/ }));
+    const grown = await body.findByRole("dialog", { name: /^J-Pod/ });
+    await expect(grown).toHaveTextContent("4 420s from Participants");
+    const r = grown.getBoundingClientRect();
+    await expect(r.bottom).toBeLessThanOrEqual(window.innerHeight);
+    await expect(r.right).toBeLessThanOrEqual(window.innerWidth);
+    await expect(canvas.getByText("12 AM")).toBeInTheDocument();
+  },
+};
+
+/**
+ * A team's own setup and clean up look like a block's shared ones, grey and hatched, without its name: they sit in its
+ * column above and below its practice, which names it.
+ */
+export const ATeamsSetup: Story = {
+  args: {
+    day: "2027-03-01",
+    areas: [
+      {
+        key: "singlehanded",
+        name: "Singlehanded",
+        offerings: optis,
+        blocks: [
+          {
+            key: "opti-practice",
+            date: "2027-03-01",
+            name: "Opti Practice",
+            activities: [
+              at("dev-setup", "Opti-Dev-Spring", "setup", "15:45:00", "16:00:00", ["1 Coach"]),
+              at("race-setup", "Opti-Race-Spring", "setup", "15:45:00", "16:00:00", ["1 Coach"]),
+              at("dev", "Opti-Dev-Spring", "practice", "16:00:00", "18:30:00", ["1 Coach", "10 SailQubes"]),
+              at("race", "Opti-Race-Spring", "practice", "16:00:00", "18:30:00", ["1 Coach", "9 Optis"]),
+              at("dev-clean", "Opti-Dev-Spring", "clean_up", "18:30:00", "18:45:00", ["1 Coach"]),
+              at("race-clean", "Opti-Race-Spring", "clean_up", "18:30:00", "18:45:00", ["1 Coach"]),
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    const block = canvas.getByRole("group", { name: "Opti Practice" });
+    await expect(within(block).getAllByRole("button", { name: /^Setup 3:45 PM–4:00 PM/ })).toHaveLength(2);
+    await expect(within(block).getAllByRole("button", { name: /^Clean up/ })).toHaveLength(2);
+    await expect(block).not.toHaveTextContent("· Setup");
+    await expectInLanes(block);
+  },
+};
+
+/**
+ * Each team's setup and clean up sit in its own practice's column, as wide, right above and below it, beside the
+ * practice the teams share, with its coaches and powerboats.
+ */
+export const ATeamsSetupBesideASharedPractice: Story = {
+  args: {
+    ...ATeamsSetup.args,
+    areas: [
+      {
+        ...ATeamsSetup.args!.areas![0]!,
+        blocks: [
+          {
+            ...ATeamsSetup.args!.areas![0]!.blocks[0]!,
+            activities: [
+              ...ATeamsSetup.args!.areas![0]!.blocks[0]!.activities,
+              at("shared", null, "practice", "16:00:00", "18:30:00", ["2 Coaches", "2 powerboats"]),
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expectInLanes(canvas.getByRole("group", { name: "Opti Practice" }));
+  },
+};
+
+/** Each team's setup is as wide as its practice and right above it, and its clean up right below it. */
+async function expectInLanes(block: HTMLElement) {
+  const boxes = [...block.querySelectorAll<HTMLElement>("[aria-haspopup]")].map((e) => ({
+    text: e.textContent ?? "",
+    r: e.getBoundingClientRect(),
+  }));
+  const practices = boxes.filter((b) => /^Opti/.test(b.text));
+  await expect(practices).toHaveLength(2);
+  for (const kind of ["Setup", "Clean up"]) {
+    const around = boxes.filter((b) => b.text.startsWith(kind));
+    for (const p of practices) {
+      const own = around.filter((b) => Math.abs(b.r.left - p.r.left) < 1 && Math.abs(b.r.width - p.r.width) < 1);
+      await expect(own).toHaveLength(1);
+      if (kind === "Setup") {
+        await expect(own[0]!.r.bottom).toBeLessThanOrEqual(p.r.top);
+      } else {
+        await expect(own[0]!.r.top).toBeGreaterThanOrEqual(p.r.bottom);
+      }
+    }
+  }
+}

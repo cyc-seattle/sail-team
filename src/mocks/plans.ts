@@ -471,7 +471,8 @@ const activity = (
   end: string,
   block: string | null,
   kind = "practice",
-  onWater: [start: string | null, end: string | null] = [null, null],
+  // A practice is on the water for all of it unless given less, as platform fills drafts (cyc-seattle/platform#544).
+  onWater: [start: string | null, end: string | null] = kind === "practice" ? [start, end] : [null, null],
 ) =>
   c.add("plan_activities", name, {
     offering_id: offeringId,

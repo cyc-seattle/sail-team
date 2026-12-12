@@ -274,6 +274,8 @@ export const doublehandedSchedule: ScheduleBlock[] = doublehandedOfferings.flatM
           kind: "regatta",
           start_time: "09:00:00",
           end_time: "16:00:00",
+          on_water_start_time: "09:30:00",
+          on_water_end_time: "15:30:00",
           parts: ["2 Coaches", "2 powerboats", "Hotel $600 (4 nights × $150)", "Regatta entry $170"],
         },
         leg("back", "16:30:00", "18:30:00"),
@@ -1344,6 +1346,8 @@ const scheduled = (
   kind,
   start_time,
   end_time,
+  // On the water for all of it, but for setup and clean up.
+  ...(kind === "practice" && { on_water_start_time: start_time, on_water_end_time: end_time }),
   parts,
 });
 
