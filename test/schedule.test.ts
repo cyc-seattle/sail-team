@@ -125,11 +125,11 @@ describe("onWaterOf", () => {
   const practice = { start_time: "16:30:00", end_time: "19:30:00" };
 
   it("is when its boats are on the water, an empty time being the activity's start or end", () => {
-    expect(onWaterOf({ ...practice, on_water_start: "17:00:00", on_water_end: "19:00:00" })).toEqual({
+    expect(onWaterOf({ ...practice, on_water_start_time: "17:00:00", on_water_end_time: "19:00:00" })).toEqual({
       start_time: "17:00:00",
       end_time: "19:00:00",
     });
-    expect(onWaterOf({ ...practice, on_water_start: null, on_water_end: "18:30:00" })).toEqual({
+    expect(onWaterOf({ ...practice, on_water_start_time: null, on_water_end_time: "18:30:00" })).toEqual({
       start_time: "16:30:00",
       end_time: "18:30:00",
     });
@@ -137,7 +137,7 @@ describe("onWaterOf", () => {
 
   it("is none when its boats are out for all of it, or it has no times", () => {
     expect(onWaterOf(practice)).toBeNull();
-    expect(onWaterOf({ start_time: null, end_time: null, on_water_start: "17:00:00" })).toBeNull();
+    expect(onWaterOf({ start_time: null, end_time: null, on_water_start_time: "17:00:00" })).toBeNull();
   });
 });
 
@@ -156,24 +156,27 @@ describe("offWaterOf", () => {
   });
 
   it("is the share of it before its boats go out and after they come in", () => {
-    expect(offWaterOf(day({ on_water_start: "17:00:00", on_water_end: "19:00:00" }))).toEqual({
+    expect(offWaterOf(day({ on_water_start_time: "17:00:00", on_water_end_time: "19:00:00" }))).toEqual({
       before: 1 / 6,
       after: 1 / 6,
     });
-    expect(offWaterOf(day({ on_water_end: "18:30:00" }))).toEqual({ before: 0, after: 1 / 3 });
+    expect(offWaterOf(day({ on_water_end_time: "18:30:00" }))).toEqual({ before: 0, after: 1 / 3 });
     expect(offWaterOf(day({}))).toBeNull();
   });
 
   it("counts times outside it as its start or end", () => {
-    expect(offWaterOf(day({ on_water_start: "16:00:00", on_water_end: "20:00:00" }))).toEqual({ before: 0, after: 0 });
+    expect(offWaterOf(day({ on_water_start_time: "16:00:00", on_water_end_time: "20:00:00" }))).toEqual({
+      before: 0,
+      after: 0,
+    });
   });
 
   it("splits an overnight between its two days", () => {
     const overnight = {
       start_time: "22:00:00",
       end_time: "02:00:00",
-      on_water_start: "23:00:00",
-      on_water_end: "01:00:00",
+      on_water_start_time: "23:00:00",
+      on_water_end_time: "01:00:00",
     };
     expect(offWaterOf(day({ ...overnight, from: 22 * 60, to: 24 * 60 }))).toEqual({ before: 0.5, after: 0 });
     expect(offWaterOf(day({ ...overnight, from: 0, to: 2 * 60, continued: true }))).toEqual({ before: 0, after: 0.5 });

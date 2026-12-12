@@ -255,6 +255,14 @@ describe("reading a Financial Plan's inputs from Directus", () => {
       [`${ids.summerBudget}:Sea Otters Week 1`, "practice", ["1 Instructor"]],
       [null, "clean_up", ["3 Instructors"]],
     ]);
+    // The camps' boats are on the water from 9:30 to 11:30.
+    expect(dock?.activities.map((a) => [a.on_water_start_time, a.on_water_end_time])).toEqual([
+      [null, null],
+      ["09:30:00", "11:30:00"],
+      ["09:30:00", "11:30:00"],
+      ["09:30:00", "11:30:00"],
+      [null, null],
+    ]);
     // "J-Pod 2027-03-02" only repeats the program and the date.
     expect(schedule[ids.doublehanded]?.[0]).toMatchObject({ name: null });
     expect(schedule[ids.doublehanded]?.[0]?.activities[0]?.parts).toEqual([

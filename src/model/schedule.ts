@@ -14,8 +14,8 @@ export interface ScheduledActivity {
    * When its boats go out and come in, when that's less than all of it; an empty one is its start or end
    * (cyc-seattle/platform#538).
    */
-  on_water_start?: string | null;
-  on_water_end?: string | null;
+  on_water_start_time?: string | null;
+  on_water_end_time?: string | null;
   /** Its staff, then its boats: the club's own, then other providers', each as people say it, such as "3 Instructors". */
   parts: string[];
   /** Which of its parts are paid by the hour, such as a salaried position coaching at an hourly rate. */
@@ -34,7 +34,10 @@ export interface ScheduleBlock {
 }
 
 type BlockRow = { id: string; date: string; name: string | null };
-type ActivityRow = Pick<PlanActivity, "id" | "offering_id" | "block_id" | "date" | "kind" | "start_time" | "end_time">;
+/** When an activity's boats go out and come in; an empty one is its start or end (cyc-seattle/platform#538). */
+export type OnWaterTimes = { on_water_start_time?: string | null; on_water_end_time?: string | null };
+type ActivityRow = Pick<PlanActivity, "id" | "offering_id" | "block_id" | "date" | "kind" | "start_time" | "end_time"> &
+  OnWaterTimes;
 
 /** What each activity is given, with the names of the levels, positions and boat classes it uses. */
 export interface BlockParts {
@@ -136,6 +139,8 @@ export function scheduleOf(blocks: BlockRow[], activities: ActivityRow[], parts:
     kind: a.kind,
     start_time: a.start_time,
     end_time: a.end_time,
+    on_water_start_time: a.on_water_start_time ?? null,
+    on_water_end_time: a.on_water_end_time ?? null,
     parts: partsOf(a.id),
     hourly: parts.staff
       .filter((s) => s.activity_id === a.id && s.position && s.pay === "hourly")
@@ -231,12 +236,12 @@ export const timeSpan = (start: string | null, end: string | null) =>
 
 /** When an activity's boats are on the water, or none when they're out for all of it. */
 export function onWaterOf(
-  a: Pick<ScheduledActivity, "start_time" | "end_time" | "on_water_start" | "on_water_end">,
+  a: Pick<ScheduledActivity, "start_time" | "end_time" | "on_water_start_time" | "on_water_end_time">,
 ): { start_time: string; end_time: string } | null {
-  if (!a.start_time || !a.end_time || (!a.on_water_start && !a.on_water_end)) {
+  if (!a.start_time || !a.end_time || (!a.on_water_start_time && !a.on_water_end_time)) {
     return null;
   }
-  return { start_time: a.on_water_start ?? a.start_time, end_time: a.on_water_end ?? a.end_time };
+  return { start_time: a.on_water_start_time ?? a.start_time, end_time: a.on_water_end_time ?? a.end_time };
 }
 
 /**

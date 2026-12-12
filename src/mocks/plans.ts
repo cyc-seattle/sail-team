@@ -471,12 +471,15 @@ const activity = (
   end: string,
   block: string | null,
   kind = "practice",
+  onWater: [start: string | null, end: string | null] = [null, null],
 ) =>
   c.add("plan_activities", name, {
     offering_id: offeringId,
     date: on,
     start_time: start,
     end_time: end,
+    on_water_start_time: onWater[0],
+    on_water_end_time: onWater[1],
     kind,
     uses_boats: kind === "practice",
     block_id: block,
@@ -650,9 +653,18 @@ function summer(plan: string, operations: string, instructors: number): Copy {
           staff,
           [],
         );
+        // The morning's boats go out half an hour after it starts, and come in half an hour before it ends.
+        const onWater: [string, string] | undefined =
+          shared.name === "Morning dock" ? ["09:30:00", "11:30:00"] : undefined;
         const ribs: [{ id: string; name: string }, number][] = [[boatClasses.rib, shared.ribs]];
         if (own.length > 1) {
-          given(c, `${name} shared`, activity(c, `${name} shared`, null, on, "09:00:00", end, b), null, ribs);
+          given(
+            c,
+            `${name} shared`,
+            activity(c, `${name} shared`, null, on, "09:00:00", end, b, "practice", onWater),
+            null,
+            ribs,
+          );
         }
         const boats = shared.boats(week);
         own.forEach((camp, i) => {
@@ -660,7 +672,7 @@ function summer(plan: string, operations: string, instructors: number): Copy {
           given(
             c,
             `${camp.p.name} ${on}`,
-            activity(c, `${camp.p.name} ${on}`, camp.id, on, "09:00:00", camp.end, b),
+            activity(c, `${camp.p.name} ${on}`, camp.id, on, "09:00:00", camp.end, b, "practice", onWater),
             [staff[0], count],
             [...(own.length === 1 ? ribs : []), ...boats.filter((_, j) => j % own.length === i)],
           );

@@ -150,7 +150,7 @@ const at = (
   start_time: from,
   end_time: to,
   parts,
-  ...(onWater && { on_water_start: onWater[0], on_water_end: onWater[1] }),
+  ...(onWater && { on_water_start_time: onWater[0], on_water_end_time: onWater[1] }),
 });
 
 /**

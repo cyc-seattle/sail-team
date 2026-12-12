@@ -30,7 +30,7 @@ import {
 import { type FinancialPlanSummary, type Plan } from "@/model/financial-plans";
 import { engineRows } from "@/model/plan-data";
 import { reportKey, reportName, reportOffering, type ProgramSettings, type ReportOffering } from "@/model/reports";
-import { blockName, scheduleOf, type BlockParts, type ScheduleBlock } from "@/model/schedule";
+import { blockName, scheduleOf, type BlockParts, type OnWaterTimes, type ScheduleBlock } from "@/model/schedule";
 import { readAll } from "./plans.ts";
 
 /** A table's rows in some plans, decimals as numbers. */
@@ -442,7 +442,7 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id" | "fiscal_y
             };
           }),
         ),
-        rowsOf<PlanActivity>("plan_activities", planIds, [
+        rowsOf<PlanActivity & OnWaterTimes>("plan_activities", planIds, [
           "id",
           "plan_id",
           "block_id",
@@ -451,6 +451,8 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id" | "fiscal_y
           "kind",
           "start_time",
           "end_time",
+          "on_water_start_time",
+          "on_water_end_time",
         ]),
         rowsOf<
           Omit<PlanProgram, "staff_level_id"> & {
