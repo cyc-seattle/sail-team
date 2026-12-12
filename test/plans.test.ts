@@ -248,13 +248,12 @@ describe("reading a Financial Plan's inputs from Directus", () => {
   it("reads each program area's blocks, with what each activity is given, and the names that say more than a date", async () => {
     const { schedule } = await inputs(ids.budget);
     const dock = schedule[ids.summer]!.find((b) => b.date === "2027-06-21" && b.name === "Morning dock");
-    expect(dock?.activities.map((a) => [a.offering_id, a.kind, a.parts, a.times])).toEqual([
-      [null, "setup", ["3 Instructors"], undefined],
-      // The RIBs go out half an hour after the camps start, and come in half an hour before they end.
-      [null, "practice", ["2 powerboats"], { "2 powerboats": { start_time: "09:30:00", end_time: "11:30:00" } }],
-      [`${ids.summerBudget}:Guppies Week 1`, "practice", ["2 Instructors", "6 Sailqubes"], undefined],
-      [`${ids.summerBudget}:Sea Otters Week 1`, "practice", ["1 Instructor"], undefined],
-      [null, "clean_up", ["3 Instructors"], undefined],
+    expect(dock?.activities.map((a) => [a.offering_id, a.kind, a.parts])).toEqual([
+      [null, "setup", ["3 Instructors"]],
+      [null, "practice", ["2 powerboats"]],
+      [`${ids.summerBudget}:Guppies Week 1`, "practice", ["2 Instructors", "6 Sailqubes"]],
+      [`${ids.summerBudget}:Sea Otters Week 1`, "practice", ["1 Instructor"]],
+      [null, "clean_up", ["3 Instructors"]],
     ]);
     // "J-Pod 2027-03-02" only repeats the program and the date.
     expect(schedule[ids.doublehanded]?.[0]).toMatchObject({ name: null });

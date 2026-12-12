@@ -142,7 +142,7 @@ const at = (
   from: string,
   to: string,
   parts: string[],
-  times?: Record<string, { start_time: string; end_time: string }>,
+  onWater?: [start: string | null, end: string | null],
 ) => ({
   key,
   offering_id,
@@ -150,7 +150,7 @@ const at = (
   start_time: from,
   end_time: to,
   parts,
-  ...(times && { times }),
+  ...(onWater && { on_water_start: onWater[0], on_water_end: onWater[1] }),
 });
 
 /**
@@ -420,11 +420,10 @@ export const TheOrganizationsBoats: Story = {
 };
 
 /**
- * Staff and boats on an activity for less than all of it show their own times under them, after a bar of the activity's
- * time with theirs solid: powerboats out the middle two hours of a practice, and a coach who leaves an hour early. Those there
- * for all of it show no times.
+ * An offering's bar down its left is solid while its boats are on the water and pale off it: J-Pod out the middle two
+ * hours of its practice, K-Pod in an hour early, and L-Pod out for all of it. It says when when it opens.
  */
-export const PartOfAnActivity: Story = {
+export const OnTheWater: Story = {
   args: {
     day: "2027-03-02",
     areas: [
@@ -439,13 +438,18 @@ export const PartOfAnActivity: Story = {
             name: "Doublehanded Practice",
             activities: [
               at("dh-setup", null, "setup", "16:15:00", "16:30:00", ["1 Coach", "1 Sailing Director"]),
-              at("dh-j", "J-Pod-Spring", "practice", "16:30:00", "19:30:00", ["2 Coaches", "6 420s"]),
-              at("dh-k", "K-Pod-Spring", "practice", "16:30:00", "19:30:00", ["1 Coach", "6 FJs"], {
-                "1 Coach": { start_time: "16:30:00", end_time: "18:30:00" },
-              }),
-              at("dh-boats", null, "practice", "16:30:00", "19:30:00", ["1 Sailing Director", "2 powerboats"], {
-                "2 powerboats": { start_time: "17:00:00", end_time: "19:00:00" },
-              }),
+              at(
+                "dh-j",
+                "J-Pod-Spring",
+                "practice",
+                "16:30:00",
+                "19:30:00",
+                ["1 Coach", "6 420s"],
+                ["17:00:00", "19:00:00"],
+              ),
+              at("dh-k", "K-Pod-Spring", "practice", "16:30:00", "19:30:00", ["1 Coach", "6 FJs"], [null, "18:30:00"]),
+              at("dh-l", "L-Pod-Spring", "practice", "16:30:00", "19:30:00", ["1 Coach", "4 FJs"]),
+              at("dh-boats", null, "practice", "16:30:00", "19:30:00", ["1 Sailing Director", "2 powerboats"]),
               at("dh-clean", null, "clean_up", "19:30:00", "19:45:00", ["1 Coach", "1 Sailing Director"]),
             ],
           },
@@ -455,14 +459,8 @@ export const PartOfAnActivity: Story = {
   },
   play: async ({ canvas, canvasElement }) => {
     const practice = canvas.getByRole("group", { name: "Doublehanded Practice" });
-    await expect(practice).toHaveTextContent(
-      "2 powerboats, 5:00 PM–7:00 PM, starts 30 minutes in, ends 30 minutes early",
-    );
-    await expect(practice).toHaveTextContent("1 Coach, 4:30 PM–6:30 PM, ends 1 hour early");
-    await expect(practice).not.toHaveTextContent("2 Coaches, ");
-    // It shows when the activity opens, too.
-    await userEvent.hover(canvas.getByText("Shared").closest<HTMLElement>("div")!);
-    const card = await within(canvasElement.ownerDocument.body).findByRole("dialog", { name: /^Shared/ });
-    await expect(card).toHaveTextContent("5:00 PM–7:00 PM");
+    await userEvent.hover(within(practice).getByText("J-Pod").closest<HTMLElement>("div")!);
+    const card = await within(canvasElement.ownerDocument.body).findByRole("dialog", { name: /^J-Pod/ });
+    await expect(card).toHaveTextContent("On the water 5:00 PM–7:00 PM");
   },
 };

@@ -482,17 +482,13 @@ const activity = (
     block_id: block,
   });
 
-/**
- * What an activity is given: its staff at one level, if any, and its boats: the club's, and any sailors bring. The
- * club's boats are out for its whole time, or between `out`'s times.
- */
+/** What an activity is given: its staff at one level, if any, and its boats: the club's, and any sailors bring. */
 function given(
   c: Copy,
   name: string,
   activityId: string,
   staff: [level: string, count: number] | null,
   boats: [boat: { id: string; name: string }, count: number, owned?: number][],
-  out?: { start_time: string; end_time: string },
 ) {
   if (staff) {
     c.add("plan_activity_staff", `${name} staff`, {
@@ -509,8 +505,6 @@ function given(
       boat_class_id: boat.id,
       provider_id: c.op("CSC"),
       count,
-      start_time: out?.start_time ?? null,
-      end_time: out?.end_time ?? null,
     });
     if (owned) {
       c.add("plan_activity_boats", `${name} ${boat.name} owned`, {
@@ -658,9 +652,7 @@ function summer(plan: string, operations: string, instructors: number): Copy {
         );
         const ribs: [{ id: string; name: string }, number][] = [[boatClasses.rib, shared.ribs]];
         if (own.length > 1) {
-          // The morning's RIBs go out half an hour after it starts, and come in half an hour before it ends.
-          const out = shared.name === "Morning dock" ? { start_time: "09:30:00", end_time: "11:30:00" } : undefined;
-          given(c, `${name} shared`, activity(c, `${name} shared`, null, on, "09:00:00", end, b), null, ribs, out);
+          given(c, `${name} shared`, activity(c, `${name} shared`, null, on, "09:00:00", end, b), null, ribs);
         }
         const boats = shared.boats(week);
         own.forEach((camp, i) => {

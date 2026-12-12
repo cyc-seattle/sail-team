@@ -3,13 +3,14 @@ import {
   blockName,
   blocksOn,
   counted,
-  formatLength,
   lanes,
-  partWithin,
+  offWaterOf,
+  onWaterOf,
   runsOf,
   weekDays,
   scheduleOf,
   weeksOf,
+  type DayActivity,
   type ScheduleBlock,
 } from "../src/model/schedule.ts";
 
@@ -117,85 +118,65 @@ describe("scheduleOf", () => {
     ]);
     // A position paid by the hour is marked, not worded.
     expect(schedule[0]?.activities[0]?.hourly).toEqual(["1 Head Coach"]);
-    expect(schedule[0]?.activities[0]?.times).toBeUndefined();
-  });
-
-  it("gives the times of the staff and boats on an activity for less than all of it", () => {
-    const row = { id: "a", offering_id: "o", block_id: "x", date: "2027-03-02", kind: "practice" as const };
-    const at = { start_time: "16:30:00", end_time: "19:30:00" };
-    const [block] = scheduleOf([{ id: "x", date: "2027-03-02", name: null }], [{ ...row, ...at }], {
-      staff: [
-        // Leaves an hour early; an empty start is the activity's.
-        { activity_id: "a", staff_level: "Coach", position: null, count: 1, pay: null, end_time: "18:30:00" },
-        // Its own times, but the activity's, written without seconds.
-        { activity_id: "a", staff_level: "Instructor", position: null, count: 2, pay: null, start_time: "16:30" },
-      ],
-      boats: [
-        {
-          activity_id: "a",
-          boat_class: "RIB",
-          max_capacity: 0,
-          count: 2,
-          provider: null,
-          start_time: "17:00:00",
-          end_time: "19:00:00",
-        },
-        { activity_id: "a", boat_class: "FJ", max_capacity: 2, count: 6, provider: null },
-      ],
-      costs: [],
-    });
-    expect(block?.activities[0]?.times).toEqual({
-      "1 Coach": { start_time: "16:30:00", end_time: "18:30:00" },
-      "2 powerboats": { start_time: "17:00:00", end_time: "19:00:00" },
-    });
   });
 });
 
-describe("partWithin", () => {
+describe("onWaterOf", () => {
   const practice = { start_time: "16:30:00", end_time: "19:30:00" };
 
-  it("is the minutes a part misses at the start and the end, of the activity's", () => {
-    expect(partWithin(practice, { start_time: "17:00:00", end_time: "19:00:00" })).toEqual({
-      before: 30,
-      after: 30,
-      length: 180,
+  it("is when its boats are on the water, an empty time being the activity's start or end", () => {
+    expect(onWaterOf({ ...practice, on_water_start: "17:00:00", on_water_end: "19:00:00" })).toEqual({
+      start_time: "17:00:00",
+      end_time: "19:00:00",
     });
-    expect(partWithin(practice, { start_time: "16:30:00", end_time: "18:30:00" })).toEqual({
-      before: 0,
-      after: 60,
-      length: 180,
+    expect(onWaterOf({ ...practice, on_water_start: null, on_water_end: "18:30:00" })).toEqual({
+      start_time: "16:30:00",
+      end_time: "18:30:00",
     });
   });
 
-  it("counts times outside the activity as its start or end", () => {
-    expect(partWithin(practice, { start_time: "16:00:00", end_time: "20:00:00" })).toEqual({
-      before: 0,
-      after: 0,
-      length: 180,
-    });
-    // One that ends before it starts covers none of it.
-    expect(partWithin(practice, { start_time: "18:00:00", end_time: "17:00:00" })).toEqual({
-      before: 90,
-      after: 90,
-      length: 180,
-    });
-  });
-
-  it("works past midnight", () => {
-    const overnight = { start_time: "22:00:00", end_time: "02:00:00" };
-    expect(partWithin(overnight, { start_time: "23:00:00", end_time: "01:00:00" })).toEqual({
-      before: 60,
-      after: 60,
-      length: 240,
-    });
+  it("is none when its boats are out for all of it, or it has no times", () => {
+    expect(onWaterOf(practice)).toBeNull();
+    expect(onWaterOf({ start_time: null, end_time: null, on_water_start: "17:00:00" })).toBeNull();
   });
 });
 
-describe("formatLength", () => {
-  it("says minutes as people do", () => {
-    expect(formatLength(30)).toBe("30 minutes");
-    expect(formatLength(60)).toBe("1 hour");
-    expect(formatLength(121)).toBe("2 hours 1 minute");
+describe("offWaterOf", () => {
+  const day = (a: Partial<DayActivity>): DayActivity => ({
+    key: "a",
+    offering_id: "o",
+    kind: "practice",
+    start_time: "16:30:00",
+    end_time: "19:30:00",
+    parts: [],
+    from: 16.5 * 60,
+    to: 19.5 * 60,
+    continued: false,
+    ...a,
+  });
+
+  it("is the share of it before its boats go out and after they come in", () => {
+    expect(offWaterOf(day({ on_water_start: "17:00:00", on_water_end: "19:00:00" }))).toEqual({
+      before: 1 / 6,
+      after: 1 / 6,
+    });
+    expect(offWaterOf(day({ on_water_end: "18:30:00" }))).toEqual({ before: 0, after: 1 / 3 });
+    expect(offWaterOf(day({}))).toBeNull();
+  });
+
+  it("counts times outside it as its start or end", () => {
+    expect(offWaterOf(day({ on_water_start: "16:00:00", on_water_end: "20:00:00" }))).toEqual({ before: 0, after: 0 });
+  });
+
+  it("splits an overnight between its two days", () => {
+    const overnight = {
+      start_time: "22:00:00",
+      end_time: "02:00:00",
+      on_water_start: "23:00:00",
+      on_water_end: "01:00:00",
+    };
+    expect(offWaterOf(day({ ...overnight, from: 22 * 60, to: 24 * 60 }))).toEqual({ before: 0.5, after: 0 });
+    expect(offWaterOf(day({ ...overnight, from: 0, to: 2 * 60, continued: true }))).toEqual({ before: 0, after: 0.5 });
   });
 });
 

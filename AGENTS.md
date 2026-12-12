@@ -141,9 +141,9 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   term and program, an offering is named by its session. Elsewhere, such as on the Calendar, it's labelled by platform's
   `offeringNames`: "J-Pod · Spring", "Guppies · Week 3". The Calendar shows every program area, each area's row with its participants each week, and a first row with every
   program's; it and each area's
-  report keep their day in the address (`?day=<date>`). A staff or boat row's own times, which platform keeps on
-  `plan_activity_staff` and `plan_activity_boats` (empty is the activity's start or end, cyc-seattle/platform#538), show
-  under its line when they differ from its activity's, after a bar of the activity's time with theirs solid. A block's warnings, which platform names by the block's id
+  report keep their day in the address (`?day=<date>`). An offering's activity has its program's color down its left,
+  solid while its boats are on the water and pale off it, from the activity's on-water times (`onWaterOf` in
+  `src/model/schedule.ts`; empty is its start or end, cyc-seattle/platform#538), which its popover also shows. A block's warnings, which platform names by the block's id
   (cyc-seattle/platform#535), are marked after its name and open on hover. Those about the organization's boats, which
   every area's blocks share (`isFleet` in `src/model/warnings.ts`), name no block, so the Calendar marks them beside the
   day's date, with any other day warning on no block drawn; they're listed on the Overview, each linked to its day, and

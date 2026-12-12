@@ -10,12 +10,16 @@ export interface ScheduledActivity {
   kind: PlanActivity["kind"];
   start_time: string | null;
   end_time: string | null;
+  /**
+   * When its boats go out and come in, when that's less than all of it; an empty one is its start or end
+   * (cyc-seattle/platform#538).
+   */
+  on_water_start?: string | null;
+  on_water_end?: string | null;
   /** Its staff, then its boats: the club's own, then other providers', each as people say it, such as "3 Instructors". */
   parts: string[];
   /** Which of its parts are paid by the hour, such as a salaried position coaching at an hourly rate. */
   hourly?: string[];
-  /** The times of those of its parts on it for only some of its time, such as RIBs out for less than a practice. */
-  times?: Record<string, { start_time: string; end_time: string }>;
 }
 
 /**
@@ -32,22 +36,16 @@ export interface ScheduleBlock {
 type BlockRow = { id: string; date: string; name: string | null };
 type ActivityRow = Pick<PlanActivity, "id" | "offering_id" | "block_id" | "date" | "kind" | "start_time" | "end_time">;
 
-/** When a staff or boat row is on its activity; an empty time is the activity's start or end. */
-interface RowTimes {
-  start_time?: string | null;
-  end_time?: string | null;
-}
-
 /** What each activity is given, with the names of the levels, positions and boat classes it uses. */
 export interface BlockParts {
-  staff: ({
+  staff: {
     activity_id: string;
     staff_level: string | null;
     position: string | null;
     count: number;
     pay: string | null;
-  } & RowTimes)[];
-  boats: ({
+  }[];
+  boats: {
     activity_id: string;
     boat_class: string;
     /** Its class's sailor seats: 0 is a powerboat. */
@@ -55,7 +53,7 @@ export interface BlockParts {
     count: number;
     /** Who provides them, such as a regatta host, or none for the club's own boats. */
     provider: string | null;
-  } & RowTimes)[];
+  }[];
   /** Its other costs, such as food or a van: a quantity at one of the year's rates, or the whole amount entered. */
   costs: {
     activity_id: string;
@@ -110,23 +108,19 @@ export function scheduleOf(blocks: BlockRow[], activities: ActivityRow[], parts:
     (a.start_time ?? "").localeCompare(b.start_time ?? "") || (a.offering_id ?? "").localeCompare(b.offering_id ?? "");
   // A plan's powerboats are interchangeable, and not every one is of the class it names, such as RIB.
   const boatName = (b: BlockParts["boats"][number]) => (b.max_capacity === 0 ? "powerboat" : b.boat_class);
-  const staffName = (s: BlockParts["staff"][number]) =>
-    s.position ? counted(s.count, s.position) : counted(s.count, s.staff_level ?? "staff");
-  const boatsName = (b: BlockParts["boats"][number]) =>
-    b.provider === null ? counted(b.count, boatName(b)) : `${counted(b.count, boatName(b))} from ${b.provider}`;
   // Each kind sorted, so blocks with the same parts list them alike, whatever order Directus returns them in.
   const partsOf = (id: string) => [
     ...parts.staff
       .filter((s) => s.activity_id === id)
-      .map(staffName)
+      .map((s) => (s.position ? counted(s.count, s.position) : counted(s.count, s.staff_level ?? "staff")))
       .sort(),
     ...parts.boats
       .filter((b) => b.activity_id === id && b.provider === null)
-      .map(boatsName)
+      .map((b) => counted(b.count, boatName(b)))
       .sort(),
     ...parts.boats
       .filter((b) => b.activity_id === id && b.provider !== null && b.count > 0)
-      .map(boatsName)
+      .map((b) => `${counted(b.count, boatName(b))} from ${b.provider}`)
       .sort(),
     ...parts.costs
       .filter((c) => c.activity_id === id)
@@ -136,23 +130,6 @@ export function scheduleOf(blocks: BlockRow[], activities: ActivityRow[], parts:
       )
       .sort(),
   ];
-  // Only the rows whose times differ from their activity's, by part.
-  const timesOf = (a: ActivityRow): Pick<ScheduledActivity, "times"> => {
-    if (!a.start_time || !a.end_time) {
-      return {};
-    }
-    const times: NonNullable<ScheduledActivity["times"]> = {};
-    const own = (name: string, row: RowTimes) => {
-      const start_time = row.start_time ?? a.start_time!;
-      const end_time = row.end_time ?? a.end_time!;
-      if (minutesOf(start_time) !== minutesOf(a.start_time!) || minutesOf(end_time) !== minutesOf(a.end_time!)) {
-        times[name] = { start_time, end_time };
-      }
-    };
-    parts.staff.filter((s) => s.activity_id === a.id).forEach((s) => own(staffName(s), s));
-    parts.boats.filter((b) => b.activity_id === a.id && b.count > 0).forEach((b) => own(boatsName(b), b));
-    return Object.keys(times).length > 0 ? { times } : {};
-  };
   const scheduled = (a: ActivityRow): ScheduledActivity => ({
     key: a.id,
     offering_id: a.offering_id,
@@ -163,7 +140,6 @@ export function scheduleOf(blocks: BlockRow[], activities: ActivityRow[], parts:
     hourly: parts.staff
       .filter((s) => s.activity_id === a.id && s.position && s.pay === "hourly")
       .map((s) => counted(s.count, s.position!)),
-    ...timesOf(a),
   });
   const shared: ScheduleBlock[] = blocks.map((b) => {
     const own = activities
@@ -206,7 +182,7 @@ export interface DayBlock extends Omit<ScheduleBlock, "activities"> {
 }
 
 const minutesOf = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
-const overnight = (a: Pick<ScheduledActivity, "start_time" | "end_time">) =>
+const overnight = (a: ScheduledActivity) =>
   a.start_time !== null && a.end_time !== null && minutesOf(a.end_time) < minutesOf(a.start_time);
 
 /**
@@ -253,30 +229,34 @@ export function blocksOn(blocks: ScheduleBlock[], date: string): DayBlock[] {
 export const timeSpan = (start: string | null, end: string | null) =>
   start && end ? `${time(start)}–${time(end)}` : null;
 
-/**
- * How much of its activity a part with its own times misses, in minutes: at the start, at the end, and of the activity
- * in all. Past midnight too. Times outside the activity's count as its start or end, as the engine counts them.
- */
-export function partWithin(
-  activity: { start_time: string; end_time: string },
-  own: { start_time: string; end_time: string },
-): { before: number; after: number; length: number } {
-  const start = minutesOf(activity.start_time);
-  const end = minutesOf(activity.end_time) + (overnight(activity) ? 24 * 60 : 0);
-  // In an activity past midnight, a time before its start is the next morning.
-  const at = (t: string) =>
-    Math.min(Math.max(minutesOf(t) + (end > 24 * 60 && minutesOf(t) < start ? 24 * 60 : 0), start), end);
-  const from = at(own.start_time);
-  const to = Math.max(at(own.end_time), from);
-  return { before: from - start, after: end - to, length: end - start };
+/** When an activity's boats are on the water, or none when they're out for all of it. */
+export function onWaterOf(
+  a: Pick<ScheduledActivity, "start_time" | "end_time" | "on_water_start" | "on_water_end">,
+): { start_time: string; end_time: string } | null {
+  if (!a.start_time || !a.end_time || (!a.on_water_start && !a.on_water_end)) {
+    return null;
+  }
+  return { start_time: a.on_water_start ?? a.start_time, end_time: a.on_water_end ?? a.end_time };
 }
 
-/** Minutes as people say them: "30 minutes", "1 hour", "1 hour 15 minutes". */
-export function formatLength(minutes: number): string {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  const unit = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
-  return [h > 0 && unit(h, "hour"), (m > 0 || h === 0) && unit(m, "minute")].filter(Boolean).join(" ");
+/**
+ * How much of an activity's part of a day is off the water before its boats go out and after they come in, as shares
+ * of that part. None when they're out for all of it. Past midnight too.
+ */
+export function offWaterOf(a: DayActivity): { before: number; after: number } | null {
+  const on = onWaterOf(a);
+  if (!on) {
+    return null;
+  }
+  const day = 24 * 60;
+  const start = minutesOf(a.start_time!);
+  // Minutes from the start of the activity's first day: in one past midnight, a time before its start is the next morning.
+  const at = (t: string) => minutesOf(t) + (overnight(a) && minutesOf(t) < start ? day : 0);
+  const [from, to] = a.continued ? [a.from + day, a.to + day] : [a.from, a.to];
+  const clamp = (m: number) => Math.min(Math.max(m, from), to);
+  const out = clamp(at(on.start_time));
+  const back = Math.max(clamp(at(on.end_time)), out);
+  return { before: (out - from) / (to - from), after: (to - back) / (to - from) };
 }
 
 const shortDay = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });

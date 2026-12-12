@@ -244,8 +244,9 @@ export const doublehandedSchedule: ScheduleBlock[] = doublehandedOfferings.flatM
           start_time: "16:00:00",
           end_time: "19:00:00",
           parts: ["2 Coaches", "2 powerboats", "6 420s", "4 420s from Participants"],
-          // Out for the middle two hours of the practice.
-          times: { "2 powerboats": { start_time: "16:30:00", end_time: "18:30:00" } },
+          // On the water for the middle two hours of the practice.
+          on_water_start: "16:30:00",
+          on_water_end: "18:30:00",
         },
       ],
     });

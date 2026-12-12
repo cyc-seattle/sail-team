@@ -17,8 +17,8 @@ import {
   lanes,
   longDay,
   monthOf,
-  partWithin,
-  formatLength,
+  offWaterOf,
+  onWaterOf,
   runsOf,
   timeSpan,
   weekDays,
@@ -462,7 +462,8 @@ export function PlanCalendar({
 /**
  * One activity on the day: its program, then its session (or for one with no offering its kind, or Shared), its times
  * on a line of their own, its participants, and its staff and boats, one to a line. An offering's is a pale wash of its
- * program's color with a bar of it; setup, clean up and travel are hatched; Shared is grey. One too short to show more
+ * program's color with a bar of it down its left, solid while its boats are on the water and pale off it; setup, clean
+ * up and travel are hatched; Shared is grey. One too short to show more
  * than its name and times shows just those. Every one opens on hover to all of it, for what doesn't fit.
  */
 function ActivityBox({
@@ -491,6 +492,7 @@ function ActivityBox({
   const around = AROUND.has(a.kind);
   const name = program ?? (around ? kindLabel(a.kind) : "Shared");
   const times = timeSpan(a.start_time, a.end_time);
+  const onWater = onWaterOf(a);
   const length = a.to - a.from;
   const short = length < SHORT;
   const shared = program === null && !around;
@@ -500,7 +502,7 @@ function ActivityBox({
       ? "border border-dashed border-(--program)/60 bg-[repeating-linear-gradient(135deg,color-mix(in_oklab,var(--program)_14%,var(--background))_0_6px,color-mix(in_oklab,var(--program)_28%,var(--background))_6px_8px)] text-foreground"
       : shared
         ? "border border-(--program)/60 bg-[color-mix(in_oklab,var(--program)_18%,var(--background))] text-foreground"
-        : "border-l-4 border-(--program) bg-[color-mix(in_oklab,var(--program)_8%,var(--background))] text-foreground",
+        : "pl-2 bg-[color-mix(in_oklab,var(--program)_8%,var(--background))] text-foreground",
   );
   const label = (
     <>
@@ -518,7 +520,7 @@ function ActivityBox({
       <ul aria-label="Staff and boats" className={className}>
         {a.parts.map((part) => (
           <li key={part} className="truncate">
-            <Part part={part} activity={a} />
+            <Part part={part} hourly={a.hourly} />
           </li>
         ))}
       </ul>
@@ -537,6 +539,7 @@ function ActivityBox({
         )}
         style={style}
       >
+        {program !== null && !around && <WaterBar off={offWaterOf(a)} />}
         {short ? (
           <span className="flex min-w-0 items-center gap-1">
             <span className="truncate">
@@ -574,11 +577,24 @@ function ActivityBox({
         <p>{label}</p>
         {what && <p>{what}</p>}
         <p>{times}</p>
+        {onWater && <p>On the water {timeSpan(onWater.start_time, onWater.end_time)}</p>}
         {participants && <p>{participants}</p>}
         {a.parts.length > 0 ? parts("mt-1") : <p className="text-muted-foreground">No staff or boats</p>}
         {own.length > 0 && <WarningList warnings={own} className="mt-2 border-t pt-2" />}
       </PopoverContent>
     </Popover>
+  );
+}
+
+/** An offering's bar down the left of its activity: its program's color, pale before its boats go out and after they come in. */
+function WaterBar({ off }: { off: { before: number; after: number } | null }) {
+  return (
+    <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-(--program)/30">
+      <span
+        className="absolute inset-x-0 bg-(--program)"
+        style={{ top: `${(off?.before ?? 0) * 100}%`, bottom: `${(off?.after ?? 0) * 100}%` }}
+      />
+    </span>
   );
 }
 
@@ -666,71 +682,19 @@ function DaylightStrip({
   );
 }
 
-/**
- * One of an activity's staff or boats, with a clock when it's a position paid by the hour. One on the activity for less
- * than all of it has its own times under it, after a bar of the activity's time with its own part solid.
- */
-function Part({ part, activity: a }: { part: string; activity: DayActivity }) {
-  const own = a.times?.[part];
+/** One of an activity's staff or boats, with a clock when it's a position paid by the hour. */
+function Part({ part, hourly = [] }: { part: string; hourly?: string[] | undefined }) {
+  if (!hourly.includes(part)) {
+    return <>{part}</>;
+  }
   return (
     <>
-      {part}
-      {a.hourly?.includes(part) && (
-        <>
-          {" "}
-          <span title="Paid by the hour" className="inline-flex align-middle">
-            <Clock aria-hidden className="size-3" />
-            <span className="sr-only">, paid by the hour</span>
-          </span>
-        </>
-      )}
-      {own && a.start_time && a.end_time && (
-        <OwnTimes activity={{ start_time: a.start_time, end_time: a.end_time }} own={own} />
-      )}
+      {part}{" "}
+      <span title="Paid by the hour" className="inline-flex align-middle">
+        <Clock aria-hidden className="size-3" />
+        <span className="sr-only">, paid by the hour</span>
+      </span>
     </>
-  );
-}
-
-/** A part's own times, after a bar of its activity's time, dashed, with the part's own time solid inside it. */
-function OwnTimes({
-  activity,
-  own,
-}: {
-  activity: { start_time: string; end_time: string };
-  own: { start_time: string; end_time: string };
-}) {
-  const { before, after, length } = partWithin(activity, own);
-  const missed = [
-    before > 0 && `starts ${formatLength(before)} in`,
-    after > 0 && `ends ${formatLength(after)} early`,
-  ].filter(Boolean);
-  return (
-    <span className="block truncate pl-3">
-      <svg aria-hidden viewBox="0 0 24 6" className="mr-1 inline h-2 w-8 align-middle">
-        <rect
-          x="0.5"
-          y="0.5"
-          width="23"
-          height="5"
-          rx="1.5"
-          fill="none"
-          stroke="currentColor"
-          strokeOpacity="0.45"
-          strokeDasharray="1.5 1"
-        />
-        <rect
-          x={(before / length) * 24}
-          y="0"
-          width={((length - before - after) / length) * 24}
-          height="6"
-          rx="1.5"
-          fill="currentColor"
-        />
-      </svg>
-      <span className="sr-only">, </span>
-      {timeSpan(own.start_time, own.end_time)}
-      {missed.length > 0 && <span className="sr-only">, {missed.join(", ")}</span>}
-    </span>
   );
 }
 
