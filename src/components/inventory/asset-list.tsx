@@ -23,6 +23,7 @@ import {
   sortAssets,
   sortClasses,
   type Asset,
+  type AssetGrouping,
   type AssetInput,
   type BoatClass,
   type StorageArea,
@@ -87,8 +88,8 @@ function found(asset: Asset, classes: BoatClass[], q: string): boolean {
 type Pending = { kind: "edit" | "dispose" | "delete"; asset: Asset } | { kind: "add" };
 
 /**
- * Every boat, motor, and piece of equipment CSC owns, by kind, with each kind's value and the total. Filter by kind and
- * class, or find one by name or number. What CSC no longer has shows only when turned on. A Catalog Writer adds and
+ * Every boat, motor, and piece of equipment CSC owns, by class or by location, with each group's value and the total.
+ * Filter by kind and class, or find one by name or number. What CSC no longer has shows only when turned on. A Catalog Writer adds and
  * edits assets here, records when one went, and deletes one entered by mistake.
  */
 export function AssetList({
@@ -106,6 +107,7 @@ export function AssetList({
   day: string;
   actions: AssetActions;
 }) {
+  const [groupBy, setGroupBy] = useState<AssetGrouping>("class");
   const [kind, setKind] = useState(ALL);
   const [classId, setClassId] = useState(ALL);
   const [q, setQ] = useState("");
@@ -133,7 +135,7 @@ export function AssetList({
   return (
     <section aria-label="Assets" className="grid gap-4">
       <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
-        <InputGroup className="h-tap md:h-8 md:max-w-xs">
+        <InputGroup className="h-tap md:h-8 md:max-w-56">
           <InputGroupAddon>
             <SearchIcon />
           </InputGroupAddon>
@@ -157,6 +159,15 @@ export function AssetList({
           value={classId}
           onChange={setClassId}
         />
+        <Filter
+          label="Group by"
+          items={[
+            { value: "class", label: "Group by class" },
+            { value: "location", label: "Group by location" },
+          ]}
+          value={groupBy}
+          onChange={(v) => setGroupBy(v as AssetGrouping)}
+        />
         <LabeledSwitch label="Show disposed" checked={showDisposed} onChange={setShowDisposed} />
         {actions.canCreate && (
           <Button className="h-tap md:ml-auto md:h-8" onClick={() => setPending({ kind: "add" })}>
@@ -172,6 +183,7 @@ export function AssetList({
         areas={areas}
         day={day}
         showDisposed={showDisposed}
+        groupBy={groupBy}
         actions={actions}
         onPick={(kind, asset) => setPending({ kind, asset })}
         onHeldChange={setHeld}

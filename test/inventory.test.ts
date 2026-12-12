@@ -1,14 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
+  assetGroups,
   assetName,
   boatsInService,
   dollarsText,
   inService,
+  NO_LOCATION,
   parseDollars,
   sortAssets,
   storageByArea,
   type Asset,
   type BoatClass,
+  type StorageArea,
 } from "../src/model/inventory.ts";
 
 const opti: BoatClass = { id: "opti", name: "Opti", max_capacity: 1, footprint_sq_ft: 40, account_id: null };
@@ -57,6 +60,36 @@ describe("assetName", () => {
     expect(assetName(asset("a", { boat: boat("opti", "12") }), classes)).toBe("Opti 12");
     expect(assetName(asset("a", { kind: "motor", make: "Yamaha", model: "F25" }), classes)).toBe("Yamaha F25");
     expect(assetName(asset("a", { kind: "other" }), classes)).toBe("Unnamed");
+  });
+
+  it("leaves out a boat's model, which is often its class", () => {
+    expect(assetName(asset("a", { model: "Opti", boat: boat("opti") }), classes)).toBe("Opti");
+  });
+});
+
+describe("assetGroups", () => {
+  const dock: StorageArea = { id: "dock", name: "Docks", area_sq_ft: null, note: null };
+  const yard: StorageArea = { id: "yard", name: "Yard Arm", area_sq_ft: null, note: null };
+  const line = (kind: Asset["kind"], boat_class_id: string | null, location_id: string | null) => ({
+    kind,
+    boat_class_id,
+    location_id,
+  });
+
+  it("groups by class, by name, then what has no class by kind", () => {
+    const { groups, keyOf } = assetGroups("class", classes, [dock]);
+    expect(groups.map((g) => g.label)).toEqual(["Opti", "RIB", "Sailboats", "Powerboats", "Motors", "Other"]);
+    expect(keyOf(line("sailboat", "opti", null))).toBe("opti");
+    expect(keyOf(line("sailboat", "gone", null))).toBe("sailboat");
+    expect(keyOf(line("motor", null, "dock"))).toBe("motor");
+  });
+
+  it("groups by location, by name, then what has none or one this person can't read", () => {
+    const { groups, keyOf } = assetGroups("location", classes, [yard, dock]);
+    expect(groups.map((g) => g.label)).toEqual(["Docks", "Yard Arm", "No location"]);
+    expect(keyOf(line("motor", null, "yard"))).toBe("yard");
+    expect(keyOf(line("motor", null, null))).toBe(NO_LOCATION);
+    expect(keyOf(line("motor", null, "hidden"))).toBe(NO_LOCATION);
   });
 });
 

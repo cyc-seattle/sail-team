@@ -23,16 +23,36 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Every asset CSC has, by kind, each kind with its value, and the total. The scrapped Opti is left out. */
-export const ByKind: Story = {
+/**
+ * Every asset CSC has, by boat class, then what has no class by kind, each group with its value, and the total. The
+ * scrapped Opti is left out.
+ */
+export const ByClass: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getAllByRole("rowheader").map((th) => th.textContent)).toEqual([
-      "Sailboats 44",
-      "Powerboats 8",
+      "420 10",
+      "Keelboat 2",
+      "Opti 20",
+      "RIB 8",
+      "Sailqube 12",
       "Motors 3",
       "Other 2",
     ]);
     await expect(canvas.queryByText("Opti 412")).not.toBeInTheDocument();
+  },
+};
+
+/** Grouped by location instead: each storage area by name, then what has no location. */
+export const ByLocation: Story = {
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole("combobox", { name: "Group by" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Group by location" }));
+    await expect(canvas.getAllByRole("rowheader").map((th) => th.textContent)).toEqual([
+      "Docks 10",
+      "Dry Storage 42",
+      "Yard Arm 3",
+      "No location 2",
+    ]);
   },
 };
 
@@ -83,6 +103,25 @@ export const AddASailboat: Story = {
   },
 };
 
+/** A boat's model shows its class until it has one of its own, which is saved as typed. */
+export const ABoatsModel: Story = {
+  globals: { viewport: { value: "laptop" } },
+  play: async ({ canvas, args }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "More for Coach 3" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
+    const model = await screen.findByRole("textbox", { name: "Model" });
+    await expect(model).toHaveValue("");
+    await expect(model).toHaveAttribute("placeholder", "RIB");
+    await userEvent.type(model, "Pro 5.5");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull(), { timeout: 3000 });
+    await expect(args.actions.onUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Coach 3" }),
+      expect.objectContaining({ model: "Pro 5.5", boat: expect.objectContaining({ sail_number: null }) }),
+    );
+  },
+};
+
 /** A value that isn't dollars says so, and can't be saved. */
 export const BadValue: Story = {
   play: async ({ canvas }) => {
@@ -119,19 +158,25 @@ export const ReadOnly: Story = {
   },
 };
 
-/** A Catalog Writer changes a cell in place; it's held until Save, which saves the asset. */
+/** A Catalog Writer changes a cell in place; it's held until Save, which saves the asset with what the table hides. */
 export const EditInPlace: Story = {
   play: async ({ canvas, args }) => {
-    await userEvent.click(canvas.getByRole("gridcell", { name: "Ford" }));
-    const make = canvas.getByRole("textbox", { name: "Make of Club van" });
-    await userEvent.clear(make);
-    await userEvent.type(make, "Ford Motor{Enter}");
+    await userEvent.click(canvas.getByRole("gridcell", { name: "1FTBR1C82LKA1" }));
+    const serial = canvas.getByRole("textbox", { name: "Serial no. of Club van" });
+    await userEvent.clear(serial);
+    await userEvent.type(serial, "1FTBR1C82LKA2{Enter}");
     await expect(canvas.getByRole("status")).toHaveTextContent("1 unsaved change");
     await expect(args.actions.onUpdate).not.toHaveBeenCalled();
     await userEvent.click(canvas.getByRole("button", { name: "Save" }));
     await expect(args.actions.onUpdate).toHaveBeenCalledWith(
       expect.objectContaining({ name: "Club van" }),
-      expect.objectContaining({ make: "Ford Motor", registration_number: "CDX 4021", boat: null }),
+      expect.objectContaining({
+        identifier: "1FTBR1C82LKA2",
+        make: "Ford",
+        model: "Transit",
+        registration_number: "CDX 4021",
+        boat: null,
+      }),
     );
   },
 };
@@ -164,8 +209,8 @@ export const MoveTo: Story = {
 /** Changes to assets a filter hides are kept, and still counted. */
 export const KeptWhileFiltered: Story = {
   play: async ({ canvas }) => {
-    await userEvent.click(canvas.getByRole("gridcell", { name: "Ford" }));
-    await userEvent.type(canvas.getByRole("textbox", { name: "Make of Club van" }), " Motor{Enter}");
+    await userEvent.click(canvas.getByRole("gridcell", { name: "1FTBR1C82LKA1" }));
+    await userEvent.type(canvas.getByRole("textbox", { name: "Serial no. of Club van" }), "0{Enter}");
     await userEvent.type(canvas.getByRole("searchbox", { name: "Find by name or number" }), "1100457");
     await expect(canvas.queryByText("Club van")).not.toBeInTheDocument();
     await expect(canvas.getByRole("status")).toHaveTextContent("1 unsaved change");

@@ -27,7 +27,7 @@ const text = (value: string) => value.trim() || null;
 
 /**
  * A dialog that adds an asset, or changes one: what it is, its class and sail number when it's a boat, and its make,
- * numbers, value, and the day CSC got it. Closes on save; stays open, saying why, when Directus refuses.
+ * model, numbers, value, and the day CSC got it. A boat with no model of its own shows its class's. Closes on save; stays open, saying why, when Directus refuses.
  */
 export function AssetDialog({
   open,
@@ -100,8 +100,7 @@ function AssetForm({
         kind,
         name: text(name),
         make: text(make),
-        // A boat's model is its class.
-        model: boat ? null : text(model),
+        model: text(model),
         identifier: text(identifier),
         registration_number: text(registration),
         value_cents: cents,
@@ -167,11 +166,16 @@ function AssetForm({
         <FormField label="Make">
           {(id) => <Input id={id} value={make} onChange={(e) => setMake(e.target.value)} />}
         </FormField>
-        {!boat && (
-          <FormField label="Model">
-            {(id) => <Input id={id} value={model} onChange={(e) => setModel(e.target.value)} />}
-          </FormField>
-        )}
+        <FormField label="Model">
+          {(id) => (
+            <Input
+              id={id}
+              value={model}
+              placeholder={boat ? classes.find((c) => c.id === classId)?.name : undefined}
+              onChange={(e) => setModel(e.target.value)}
+            />
+          )}
+        </FormField>
         <FormField label="Serial number">
           {(id) => <Input id={id} value={identifier} onChange={(e) => setIdentifier(e.target.value)} />}
         </FormField>

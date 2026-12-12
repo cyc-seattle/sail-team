@@ -72,6 +72,7 @@ export const inService = (asset: Pick<Asset, "acquired_on" | "disposed_on">, day
   (asset.acquired_on === null || asset.acquired_on <= day) && (asset.disposed_on === null || asset.disposed_on > day);
 
 const byName = new Intl.Collator("en-US", { numeric: true, sensitivity: "base" });
+const areaOrder = (a: StorageArea, b: StorageArea) => byName.compare(a.name, b.name);
 
 /** An asset's name, or else what identifies it: "Opti 12", "Zodiac 1234", "Yamaha F25". */
 export function assetName(asset: Asset, classes: BoatClass[]): string {
@@ -79,7 +80,10 @@ export function assetName(asset: Asset, classes: BoatClass[]): string {
     return asset.name;
   }
   const className = classes.find((c) => c.id === asset.boat?.boat_class_id)?.name;
-  const parts = [className ?? asset.make, asset.boat?.sail_number ?? asset.model ?? asset.identifier];
+  // A boat's model is often its class's name, so "Opti" alone, never "Opti Opti".
+  const parts = className
+    ? [className, asset.boat?.sail_number ?? asset.identifier]
+    : [asset.make, asset.boat?.sail_number ?? asset.model ?? asset.identifier];
   return parts.filter(Boolean).join(" ") || "Unnamed";
 }
 
@@ -93,6 +97,38 @@ export function sortAssets(assets: Asset[], classes: BoatClass[]): Asset[] {
       byName.compare(classOf(a), classOf(b)) ||
       byName.compare(assetName(a, classes), assetName(b, classes)),
   );
+}
+
+/** What the assets table groups by: each boat class, or each storage area. */
+export type AssetGrouping = "class" | "location";
+
+/** The group of what has no location, or none this person can read. */
+export const NO_LOCATION = "none";
+
+/**
+ * The table's groups, in order, and the one an asset is under. By class: classes by name, then what has no class by
+ * kind. By location: areas by name, then what has no location.
+ */
+export function assetGroups(by: AssetGrouping, classes: BoatClass[], areas: StorageArea[]) {
+  const groups =
+    by === "class"
+      ? [
+          ...sortClasses(classes).map((c) => ({ key: c.id, label: c.name })),
+          ...assetKinds.map((k) => ({ key: k.kind as string, label: k.plural })),
+        ]
+      : [
+          ...[...areas].sort(areaOrder).map((a) => ({ key: a.id, label: a.name })),
+          { key: NO_LOCATION, label: "No location" },
+        ];
+  const keyOf = (a: { kind: AssetKind; boat_class_id: string | null; location_id: string | null }): string =>
+    by === "class"
+      ? classes.some((c) => c.id === a.boat_class_id)
+        ? a.boat_class_id!
+        : a.kind
+      : areas.some((x) => x.id === a.location_id)
+        ? a.location_id!
+        : NO_LOCATION;
+  return { groups, keyOf };
 }
 
 export const sortClasses = (classes: BoatClass[]) => [...classes].sort((a, b) => byName.compare(a.name, b.name));
@@ -142,8 +178,6 @@ export interface StorageGroup {
   /** Boat classes kept here with no area set, so they aren't in `used_sq_ft`. */
   unmeasured: string[];
 }
-
-const areaOrder = (a: StorageArea, b: StorageArea) => byName.compare(a.name, b.name);
 
 /**
  * What CSC keeps in each storage area on `day`, areas by name, then what has no location. Within an area,

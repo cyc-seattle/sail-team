@@ -173,8 +173,8 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   old address, `/plans/club/<set>`, sends people to its
   Financial Plan. The Form 990 tab's, `/plans/financial/<set>/form-990`, sends them to the Overview's Revenue and expenses.
 - `src/directus/inventory.ts` reads and writes Inventory: `assets`, each with its `boats` row when it's a sailboat or
-  powerboat, and `boat_classes`. `/inventory` lists every asset by kind, in a Data Table a Catalog Writer changes in place, and `/inventory/classes` each boat class with
-  how many boats CSC has today. `/inventory/storage` shows each storage area (`storage_areas`, by name) with what's kept there, by boat class and kind, and the ft² its boats take against the area's own; each asset names its area in `location_id` (Location). A Catalog Writer adds and edits them in the app; an asset that leaves is disposed of
+  powerboat, and `boat_classes`. `/inventory` lists every asset by boat class, or by storage area, in a Data Table a Catalog Writer changes in place, and `/inventory/classes` each boat class with
+  how many boats CSC has today. `/inventory/storage` shows each storage area (`storage_areas`, by name) with what's kept there, by boat class and kind, and the ft² its boats take against the area's own; each asset names its area in `location_id` (Location). A Catalog Writer adds and edits them in the app, a boat's model showing its class until it has one of its own; an asset that leaves is disposed of
   (`disposed_on`), and Bring back clears it. An asset and its boat details are written in one request, so they never
   disagree. Boat rates belong to each plan, on its Assumptions, not here. Anyone who reads `assets` sees Inventory.
 - `src/directus/catalog.ts` reads the catalog for `/catalog`, read only, for anyone who reads `accounts`: Programs
