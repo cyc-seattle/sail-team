@@ -169,7 +169,7 @@ export const PerParticipant: Story = {
   },
 };
 
-/** Per hour divides each row's money by its own hours on the water, which add up, and shows nothing else first. */
+/** Per hour divides each row's money by its own activity hours, which add up, and shows nothing else first. */
 export const PerHour: Story = {
   args: { per: "hour" },
   play: async ({ canvas }) => {

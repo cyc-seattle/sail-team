@@ -233,7 +233,7 @@ function dividedBy<T extends Steps>(row: T, by: number): T | null {
   };
 }
 
-/** Offerings' targets and capacity added up, per participant; or their hours on the water, per hour. */
+/** Offerings' targets and capacity added up, per participant; or their activity hours, per hour. */
 function EnrollmentCells({ offerings, per }: { offerings: ReportOffering[] | null; per: Per }) {
   if (per === "overall") return null;
   if (per === "hour") {
@@ -257,7 +257,7 @@ function EnrollmentCells({ offerings, per }: { offerings: ReportOffering[] | nul
 }
 
 /**
- * Every program from revenue to net, in all, for each participant after its target and capacity, or for each hour on the water after its hours. By name, each is under its area's subtotal, then, in all, other revenue, what's not charged to a
+ * Every program from revenue to net, in all, for each participant after its target and capacity, or for each hour of activity after its hours. By name, each is under its area's subtotal, then, in all, other revenue, what's not charged to a
  * program, and the net operating income. By any figure, the programs are one ranked list, each with its area's name, and
  * the only other row is every program's total: what an area spends outside its programs isn't a program, so it's only
  * under its area.
@@ -636,7 +636,7 @@ export interface OverviewReportProps {
   explained?: Map<string, Explained>;
   /** The salaried positions' keys: a warning about one links to Salaried staff on Assumptions. */
   positions?: string[];
-  /** Whether Programs shows its money in all, or for each participant or hour on the water. Kept by the report when not given. */
+  /** Whether Programs shows its money in all, or for each participant or hour of activity. Kept by the report when not given. */
   per?: Per;
   onPerChange?: (per: Per) => void;
 }
@@ -644,7 +644,7 @@ export interface OverviewReportProps {
 /**
  * A Financial Plan's year, for the board: its notes and warnings, then its Statement of activity, by account down to
  * the net change in cash, then each program's participants and its revenue to net, in all or for each participant or hour
- * on the water.
+ * of activity.
  */
 export function OverviewReport({
   setId,

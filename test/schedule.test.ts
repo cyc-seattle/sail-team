@@ -4,10 +4,13 @@ import {
   blocksOn,
   counted,
   lanes,
+  offWaterOf,
+  onWaterOf,
   runsOf,
   weekDays,
   scheduleOf,
   weeksOf,
+  type DayActivity,
   type ScheduleBlock,
 } from "../src/model/schedule.ts";
 
@@ -17,7 +20,6 @@ const activity = (key: string, offering: string, start: string, end = "12:00:00"
   kind: "practice" as const,
   start_time: start,
   end_time: end,
-  on_water_minutes: 120,
   parts,
 });
 const block = (date: string, parts: string[], ...activities: ReturnType<typeof activity>[]): ScheduleBlock => ({
@@ -62,10 +64,8 @@ describe("scheduleOf", () => {
       block_id,
       date: "2027-03-02",
       kind: "practice" as const,
-      uses_boats: true,
       start_time: start,
       end_time: "18:00:00",
-      on_water_minutes: null,
     });
     const schedule = scheduleOf(
       [{ id: "b", date: "2027-03-02", name: "Tuesday practice" }],
@@ -118,14 +118,75 @@ describe("scheduleOf", () => {
     ]);
     // A position paid by the hour is marked, not worded.
     expect(schedule[0]?.activities[0]?.hourly).toEqual(["1 Head Coach"]);
-    expect(schedule[0]?.activities[0]?.on_water_minutes).toBe(120);
+  });
+});
+
+describe("onWaterOf", () => {
+  const practice = { start_time: "16:30:00", end_time: "19:30:00" };
+
+  it("is when its boats are on the water, an empty time being the activity's start or end", () => {
+    expect(onWaterOf({ ...practice, on_water_start_time: "17:00:00", on_water_end_time: "19:00:00" })).toEqual({
+      start_time: "17:00:00",
+      end_time: "19:00:00",
+    });
+    expect(onWaterOf({ ...practice, on_water_start_time: null, on_water_end_time: "18:30:00" })).toEqual({
+      start_time: "16:30:00",
+      end_time: "18:30:00",
+    });
+  });
+
+  it("is none when its boats are out for all of it, or it has no times", () => {
+    expect(onWaterOf(practice)).toBeNull();
+    expect(onWaterOf({ start_time: null, end_time: null, on_water_start_time: "17:00:00" })).toBeNull();
+  });
+});
+
+describe("offWaterOf", () => {
+  const day = (a: Partial<DayActivity>): DayActivity => ({
+    key: "a",
+    offering_id: "o",
+    kind: "practice",
+    start_time: "16:30:00",
+    end_time: "19:30:00",
+    parts: [],
+    from: 16.5 * 60,
+    to: 19.5 * 60,
+    continued: false,
+    ...a,
+  });
+
+  it("is the share of it before its boats go out and after they come in", () => {
+    expect(offWaterOf(day({ on_water_start_time: "17:00:00", on_water_end_time: "19:00:00" }))).toEqual({
+      before: 1 / 6,
+      after: 1 / 6,
+    });
+    expect(offWaterOf(day({ on_water_end_time: "18:30:00" }))).toEqual({ before: 0, after: 1 / 3 });
+    expect(offWaterOf(day({}))).toBeNull();
+  });
+
+  it("counts times outside it as its start or end", () => {
+    expect(offWaterOf(day({ on_water_start_time: "16:00:00", on_water_end_time: "20:00:00" }))).toEqual({
+      before: 0,
+      after: 0,
+    });
+  });
+
+  it("splits an overnight between its two days", () => {
+    const overnight = {
+      start_time: "22:00:00",
+      end_time: "02:00:00",
+      on_water_start_time: "23:00:00",
+      on_water_end_time: "01:00:00",
+    };
+    expect(offWaterOf(day({ ...overnight, from: 22 * 60, to: 24 * 60 }))).toEqual({ before: 0.5, after: 0 });
+    expect(offWaterOf(day({ ...overnight, from: 0, to: 2 * 60, continued: true }))).toEqual({ before: 0, after: 0.5 });
   });
 });
 
 describe("scheduleOf's parts", () => {
   it("lists an activity's parts the same way whatever order they come in", () => {
     const row = { id: "a", offering_id: "o", date: "2027-07-05", kind: "practice" as const };
-    const at = { uses_boats: true, start_time: null, end_time: null, on_water_minutes: null };
+    const at = { start_time: null, end_time: null };
     const boats = [
       { activity_id: "a", boat_class: "Qube", max_capacity: 1, count: 1, provider: null },
       { activity_id: "a", boat_class: "Harpoon", max_capacity: 6, count: 2, provider: null },
@@ -141,7 +202,7 @@ describe("scheduleOf's parts", () => {
 
   it("lists other providers' boats after the club's own, with who provides them", () => {
     const row = { id: "a", offering_id: "o", date: "2027-07-05", kind: "practice" as const };
-    const at = { uses_boats: true, start_time: null, end_time: null, on_water_minutes: null };
+    const at = { start_time: null, end_time: null };
     const [block] = scheduleOf([{ id: "x", date: "2027-07-05", name: null }], [{ ...row, ...at, block_id: "x" }], {
       staff: [{ activity_id: "a", staff_level: "Coach", position: null, count: 2, pay: null }],
       boats: [

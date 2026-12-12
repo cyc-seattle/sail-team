@@ -181,7 +181,7 @@ export const PerParticipant: Story = {
   },
 };
 
-/** Per hour divides each row's money by its own hours on the water, shown first, and stops at all programs. */
+/** Per hour divides each row's money by its own activity hours, shown first, and stops at all programs. */
 export const PerHour: Story = {
   play: async ({ canvas }) => {
     const table = canvas.getByRole("table", { name: "Programs" });

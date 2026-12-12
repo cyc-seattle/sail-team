@@ -142,14 +142,15 @@ const at = (
   from: string,
   to: string,
   parts: string[],
+  onWater?: [start: string | null, end: string | null],
 ) => ({
   key,
   offering_id,
   kind,
   start_time: from,
   end_time: to,
-  on_water_minutes: kind === "practice" ? 120 : 0,
   parts,
+  ...(onWater && { on_water_start_time: onWater[0], on_water_end_time: onWater[1] }),
 });
 
 /**
@@ -415,5 +416,51 @@ export const TheOrganizationsBoats: Story = {
     const list = await within(canvasElement.ownerDocument.body).findByRole("dialog", { name: "1 warning" });
     await expect(list).toHaveTextContent("11 Sailqubes out at once. CSC has 8.");
     await expect(list).not.toHaveTextContent("needs 4 powerboats");
+  },
+};
+
+/**
+ * An offering's bar down its left is solid while its boats are on the water and pale off it: J-Pod out the middle two
+ * hours of its practice, K-Pod in an hour early, and L-Pod out for all of it. It says when when it opens.
+ */
+export const OnTheWater: Story = {
+  args: {
+    day: "2027-03-02",
+    areas: [
+      {
+        key: "doublehanded",
+        name: "Doublehanded",
+        offerings: doublehandedOfferings,
+        blocks: [
+          {
+            key: "dh",
+            date: "2027-03-02",
+            name: "Doublehanded Practice",
+            activities: [
+              at("dh-setup", null, "setup", "16:15:00", "16:30:00", ["1 Coach", "1 Sailing Director"]),
+              at(
+                "dh-j",
+                "J-Pod-Spring",
+                "practice",
+                "16:30:00",
+                "19:30:00",
+                ["1 Coach", "6 420s"],
+                ["17:00:00", "19:00:00"],
+              ),
+              at("dh-k", "K-Pod-Spring", "practice", "16:30:00", "19:30:00", ["1 Coach", "6 FJs"], [null, "18:30:00"]),
+              at("dh-l", "L-Pod-Spring", "practice", "16:30:00", "19:30:00", ["1 Coach", "4 FJs"]),
+              at("dh-boats", null, "practice", "16:30:00", "19:30:00", ["1 Sailing Director", "2 powerboats"]),
+              at("dh-clean", null, "clean_up", "19:30:00", "19:45:00", ["1 Coach", "1 Sailing Director"]),
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  play: async ({ canvas, canvasElement }) => {
+    const practice = canvas.getByRole("group", { name: "Doublehanded Practice" });
+    await userEvent.hover(within(practice).getByText("J-Pod").closest<HTMLElement>("div")!);
+    const card = await within(canvasElement.ownerDocument.body).findByRole("dialog", { name: /^J-Pod/ });
+    await expect(card).toHaveTextContent("On the water 5:00 PM–7:00 PM");
   },
 };

@@ -166,13 +166,11 @@ export interface ReportOffering {
   expense_explanation?: string | null;
   breakeven_explanation?: string | null;
   days: number;
-  /** Hours on the water for one sailor, across the whole offering. */
-  hours: number;
   /**
-   * Its hours on the water, from the results: its own activities' and those its blocks share, but for travel, setup and
-   * clean up. None in results from before platform stored them (cyc-seattle/platform#507).
+   * Its activities' hours, start to end, from the results: its own activities' and those its blocks share, but for
+   * travel, setup and clean up. None in results from before platform stored them (cyc-seattle/platform#538).
    */
-  on_water_hours?: number | null;
+  activity_hours?: number | null;
   /** The share of its revenue that goes to the cost of what it sells. */
   cogs_rate: number | null;
   note: string | null;
@@ -706,27 +704,27 @@ export function stepsOf(lines: Line[]): Steps {
   };
 }
 
-/** How a table's money is shown: in all, for each participant, or for each hour on the water. */
+/** How a table's money is shown: in all, for each participant, or for each hour of activity. */
 export type Per = "overall" | "participant" | "hour";
 
 /** Whether `value` is a way to show money other than in all, as the address keeps it. */
 export const isPer = (value: unknown): value is Exclude<Per, "overall"> => value === "participant" || value === "hour";
 
 /**
- * Offerings' hours on the water added up, from the results; null when one has none, as in results from before
- * platform stored them (cyc-seattle/platform#507).
+ * Offerings' activity hours added up, from the results; null when one has none, as in results from before platform
+ * stored them (cyc-seattle/platform#538).
  */
-export function hoursOf(offerings: Pick<ReportOffering, "on_water_hours">[]): number | null {
+export function hoursOf(offerings: Pick<ReportOffering, "activity_hours">[]): number | null {
   let total = 0;
   for (const o of offerings) {
-    if (o.on_water_hours == null) return null;
-    total += o.on_water_hours;
+    if (o.activity_hours == null) return null;
+    total += o.activity_hours;
   }
   return total;
 }
 
-/** What offerings' money is divided by: 1 in all, their target participants, or their hours on the water. */
-export function divisorOf(offerings: Pick<ReportOffering, "estimated" | "on_water_hours">[], per: Per): number {
+/** What offerings' money is divided by: 1 in all, their target participants, or their activity hours. */
+export function divisorOf(offerings: Pick<ReportOffering, "estimated" | "activity_hours">[], per: Per): number {
   if (per === "overall") return 1;
   if (per === "hour") return hoursOf(offerings) ?? 0;
   return offerings.reduce((total, o) => total + o.estimated, 0);
@@ -992,28 +990,9 @@ export function planWarnings(warnings: ResultWarning[], plans: Plan[]): PlanWarn
 /** The kinds that are the time around an activity, which make no day of an offering's. */
 export const AROUND: ReadonlySet<PlanActivity["kind"]> = new Set(["travel", "setup", "clean_up"]);
 
-/** An activity's minutes on the water, as the engine counts them: none for one without boats. */
-export function onWaterMinutes(
-  activity: Pick<PlanActivity, "uses_boats" | "start_time" | "end_time" | "on_water_minutes">,
-): number {
-  if (!activity.uses_boats) {
-    return 0;
-  }
-  if (activity.on_water_minutes !== null) {
-    return activity.on_water_minutes;
-  }
-  if (!activity.start_time || !activity.end_time) {
-    return 0;
-  }
-  const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
-  const span = minutes(activity.end_time) - minutes(activity.start_time);
-  // One that ends before it starts runs past midnight.
-  return span < 0 ? span + 24 * 60 : span;
-}
-
 /**
  * An offering as its program area's report shows it: its session, or its name when it has none, its sailors, its days,
- * which are the dates it has an activity other than travel, setup or clean up, and one sailor's hours on the water.
+ * which are the dates it has an activity other than travel, setup or clean up.
  */
 /**
  * When an offering runs, as staff name it: the offering's name without its program's, such as Week 3 from "Guppies
@@ -1037,7 +1016,7 @@ export function reportOffering(
     program_sort?: number | null;
     estimated: number;
   },
-  activities: Pick<PlanActivity, "date" | "kind" | "uses_boats" | "start_time" | "end_time" | "on_water_minutes">[],
+  activities: Pick<PlanActivity, "date" | "kind">[],
 ): ReportOffering {
   return {
     key: offering.id,
@@ -1057,7 +1036,6 @@ export function reportOffering(
     capacity: offering.capacity ?? offering.estimated,
     capacity_set: offering.capacity !== null,
     days: new Set(activities.filter((a) => !AROUND.has(a.kind)).map((a) => a.date)).size,
-    hours: activities.reduce((total, a) => total + onWaterMinutes(a), 0) / 60,
     cogs_rate: offering.cogs_rate,
     note: offering.note,
   };
@@ -1073,7 +1051,7 @@ export function withResults(
     Partial<
       Pick<
         PnlRow,
-        "mtdc_cents" | "revenue_explanation" | "expense_explanation" | "breakeven_explanation" | "on_water_hours"
+        "mtdc_cents" | "revenue_explanation" | "expense_explanation" | "breakeven_explanation" | "activity_hours"
       >
     >)[],
 ): ReportOffering[] {
@@ -1090,7 +1068,7 @@ export function withResults(
       revenue_explanation: row?.revenue_explanation ?? null,
       expense_explanation: row?.expense_explanation ?? null,
       breakeven_explanation: row?.breakeven_explanation ?? null,
-      on_water_hours: row?.on_water_hours ?? null,
+      activity_hours: row?.activity_hours ?? null,
     };
   });
 }

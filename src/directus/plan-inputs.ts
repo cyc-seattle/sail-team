@@ -449,10 +449,10 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id" | "fiscal_y
           "offering_id",
           "date",
           "kind",
-          "uses_boats",
           "start_time",
           "end_time",
-          "on_water_minutes",
+          "on_water_start_time",
+          "on_water_end_time",
         ]),
         rowsOf<
           Omit<PlanProgram, "staff_level_id"> & {

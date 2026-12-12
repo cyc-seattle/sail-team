@@ -134,7 +134,7 @@ async function readResults(setId: string, organizationId: string): Promise<Resul
       "program_mtdc_cents",
       "indirect_cost_rate",
     ]),
-    readAll<Omit<PnlRow, "plan" | "on_water_hours"> & { plan_id: string | null; on_water_hours: string | null }>(
+    readAll<Omit<PnlRow, "plan" | "activity_hours"> & { plan_id: string | null; activity_hours: string | null }>(
       "plan_result_pnl",
       bySet,
       [
@@ -156,7 +156,7 @@ async function readResults(setId: string, organizationId: string): Promise<Resul
         "revenue_explanation",
         "expense_explanation",
         "breakeven_explanation",
-        "on_water_hours",
+        "activity_hours",
       ],
     ),
     readAll<{
@@ -263,9 +263,9 @@ async function readResults(setId: string, organizationId: string): Promise<Resul
             indirect_cost_rate: indirect_cost_rate === null ? null : Number(indirect_cost_rate),
           },
     // Directus reads a decimal as a string.
-    pnl: pnl.map(({ plan_id, on_water_hours, ...row }) => ({
+    pnl: pnl.map(({ plan_id, activity_hours, ...row }) => ({
       ...row,
-      on_water_hours: on_water_hours === null ? null : Number(on_water_hours),
+      activity_hours: activity_hours === null ? null : Number(activity_hours),
       plan: plan_id,
     })),
     lines: lines.map((l) => ({

@@ -1,7 +1,6 @@
 // A program area's schedule: its blocks, and its weeks and days.
 import type { PlanActivity } from "@cyc-seattle/platform/planning";
 import { formatCents } from "./money.ts";
-import { onWaterMinutes } from "./reports.ts";
 
 /** One activity on a program area's schedule. */
 export interface ScheduledActivity {
@@ -11,7 +10,12 @@ export interface ScheduledActivity {
   kind: PlanActivity["kind"];
   start_time: string | null;
   end_time: string | null;
-  on_water_minutes: number;
+  /**
+   * When its boats go out and come in, when that's less than all of it; an empty one is its start or end
+   * (cyc-seattle/platform#538).
+   */
+  on_water_start_time?: string | null;
+  on_water_end_time?: string | null;
   /** Its staff, then its boats: the club's own, then other providers', each as people say it, such as "3 Instructors". */
   parts: string[];
   /** Which of its parts are paid by the hour, such as a salaried position coaching at an hourly rate. */
@@ -32,7 +36,15 @@ export interface ScheduleBlock {
 type BlockRow = { id: string; date: string; name: string | null };
 type ActivityRow = Pick<
   PlanActivity,
-  "id" | "offering_id" | "block_id" | "date" | "kind" | "uses_boats" | "start_time" | "end_time" | "on_water_minutes"
+  | "id"
+  | "offering_id"
+  | "block_id"
+  | "date"
+  | "kind"
+  | "start_time"
+  | "end_time"
+  | "on_water_start_time"
+  | "on_water_end_time"
 >;
 
 /** What each activity is given, with the names of the levels, positions and boat classes it uses. */
@@ -135,7 +147,8 @@ export function scheduleOf(blocks: BlockRow[], activities: ActivityRow[], parts:
     kind: a.kind,
     start_time: a.start_time,
     end_time: a.end_time,
-    on_water_minutes: onWaterMinutes(a),
+    on_water_start_time: a.on_water_start_time ?? null,
+    on_water_end_time: a.on_water_end_time ?? null,
     parts: partsOf(a.id),
     hourly: parts.staff
       .filter((s) => s.activity_id === a.id && s.position && s.pay === "hourly")
@@ -228,6 +241,36 @@ export function blocksOn(blocks: ScheduleBlock[], date: string): DayBlock[] {
 /** A span of time of day: "9:00 AM–12:00 PM", or none when either end is missing. */
 export const timeSpan = (start: string | null, end: string | null) =>
   start && end ? `${time(start)}–${time(end)}` : null;
+
+/** When an activity's boats are on the water, or none when they're out for all of it. */
+export function onWaterOf(
+  a: Pick<ScheduledActivity, "start_time" | "end_time" | "on_water_start_time" | "on_water_end_time">,
+): { start_time: string; end_time: string } | null {
+  if (!a.start_time || !a.end_time || (!a.on_water_start_time && !a.on_water_end_time)) {
+    return null;
+  }
+  return { start_time: a.on_water_start_time ?? a.start_time, end_time: a.on_water_end_time ?? a.end_time };
+}
+
+/**
+ * How much of an activity's part of a day is off the water before its boats go out and after they come in, as shares
+ * of that part. None when they're out for all of it. Past midnight too.
+ */
+export function offWaterOf(a: DayActivity): { before: number; after: number } | null {
+  const on = onWaterOf(a);
+  if (!on) {
+    return null;
+  }
+  const day = 24 * 60;
+  const start = minutesOf(a.start_time!);
+  // Minutes from the start of the activity's first day: in one past midnight, a time before its start is the next morning.
+  const at = (t: string) => minutesOf(t) + (overnight(a) && minutesOf(t) < start ? day : 0);
+  const [from, to] = a.continued ? [a.from + day, a.to + day] : [a.from, a.to];
+  const clamp = (m: number) => Math.min(Math.max(m, from), to);
+  const out = clamp(at(on.start_time));
+  const back = Math.max(clamp(at(on.end_time)), out);
+  return { before: (out - from) / (to - from), after: (to - back) / (to - from) };
+}
 
 const shortDay = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 /** A day without its year: "Jul 12". */

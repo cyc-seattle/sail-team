@@ -6,7 +6,6 @@ import {
   nextSort,
   lineAmounts,
   numberedOfferings,
-  onWaterMinutes,
   reportOffering,
   notesOf,
   yearOf,
@@ -78,7 +77,6 @@ const offering = (program: string, session: string, starts_on: string): ReportOf
   estimated: 0,
   capacity: 0,
   days: 0,
-  hours: 0,
   cogs_rate: null,
   note: null,
 });
@@ -484,23 +482,6 @@ describe("notesOf", () => {
   });
 });
 
-describe("onWaterMinutes", () => {
-  const practice = { kind: "practice" as const, uses_boats: true, on_water_minutes: null };
-
-  it("is the time set on the water, or the whole span, past midnight too", () => {
-    expect(onWaterMinutes({ ...practice, start_time: "09:00:00", end_time: "12:00:00", on_water_minutes: 120 })).toBe(
-      120,
-    );
-    expect(onWaterMinutes({ ...practice, start_time: "09:00:00", end_time: "12:30:00" })).toBe(210);
-    expect(onWaterMinutes({ ...practice, start_time: "23:00:00", end_time: "01:00:00" })).toBe(120);
-  });
-
-  it("is none for one without boats, or one with no times", () => {
-    expect(onWaterMinutes({ ...practice, uses_boats: false, start_time: "09:00:00", end_time: "12:00:00" })).toBe(0);
-    expect(onWaterMinutes({ ...practice, start_time: null, end_time: null })).toBe(0);
-  });
-});
-
 describe("reportOffering", () => {
   const offering = {
     id: "camp",
@@ -515,14 +496,7 @@ describe("reportOffering", () => {
     cogs_rate: null,
     note: null,
   };
-  const day = (date: string, kind: "practice" | "travel" | "setup" | "clean_up" = "practice") => ({
-    date,
-    kind,
-    uses_boats: kind === "practice",
-    start_time: "09:00:00",
-    end_time: "12:00:00",
-    on_water_minutes: null,
-  });
+  const day = (date: string, kind: "practice" | "travel" | "setup" | "clean_up" = "practice") => ({ date, kind });
 
   it("names its session by its own name without its program's, and keeps its term", () => {
     expect(
@@ -531,7 +505,7 @@ describe("reportOffering", () => {
     expect(reportOffering(offering, [])).toMatchObject({ session: "Camp, week 1", term_id: null, term: null });
   });
 
-  it("counts the dates it has an activity other than travel, setup or clean up, and one sailor's hours on the water", () => {
+  it("counts the dates it has an activity other than travel, setup or clean up", () => {
     expect(
       reportOffering(offering, [
         day("2027-07-05"),
@@ -541,7 +515,7 @@ describe("reportOffering", () => {
         day("2027-07-07", "setup"),
         day("2027-07-08", "clean_up"),
       ]),
-    ).toMatchObject({ days: 2, hours: 9 });
+    ).toMatchObject({ days: 2 });
   });
 
   it("names its session by its name when it has none, and takes its target enrollment as its capacity when it has none", () => {
@@ -904,8 +878,8 @@ describe("withBonusesExplained", () => {
 
 describe("divisorOf", () => {
   const offerings = [
-    { estimated: 8, on_water_hours: 22.5 },
-    { estimated: 2, on_water_hours: 7.5 },
+    { estimated: 8, activity_hours: 22.5 },
+    { estimated: 2, activity_hours: 7.5 },
   ];
 
   it("is 1 in all, the participants for each, or the hours on the water for each", () => {
@@ -917,6 +891,6 @@ describe("divisorOf", () => {
   });
 
   it("divides by no hours when an offering's results have none, as before platform stored them", () => {
-    expect(divisorOf([...offerings, { estimated: 4, on_water_hours: null }], "hour")).toBe(0);
+    expect(divisorOf([...offerings, { estimated: 4, activity_hours: null }], "hour")).toBe(0);
   });
 });
