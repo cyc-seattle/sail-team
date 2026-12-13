@@ -93,7 +93,7 @@ function Breakeven({ offering: o, warnings }: { offering: ReportOffering; warnin
   );
 }
 
-/** An offering's target or capacity, which its program area's Assumptions change. Its capacity is marked when its boats seat fewer. */
+/** An offering's target or capacity, which its program area's Inputs change. Its capacity is marked when its boats seat fewer. */
 function OfferingNumber({
   offering: o,
   field,

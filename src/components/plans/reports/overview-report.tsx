@@ -345,7 +345,7 @@ export interface OverviewReportProps {
   form990?: { year: YearTotals; areas: Form990Area[] } | null;
   /** Each program area's and program's P&L row, whose explanations their revenue opens to. */
   explained?: Map<string, Explained>;
-  /** The salaried positions' keys: a warning about one links to Salaried staff on Assumptions. */
+  /** The salaried positions' keys: a warning about one links to Salaried staff on Inputs. */
   positions?: string[];
   /** Whether Programs shows its money in all, or for each participant or hour of activity. Kept by the report when not given. */
   per?: Per;

@@ -52,10 +52,10 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   it. `src/components/data-table/` holds the Data Table, a table people change in place, on TanStack Table 9. The
   page holds its changes (`TableEdits`: `useDrafts`, or a plan's held changes) and saves them with the one Changes Bar
   at the foot of the window (`src/components/changes-bar.tsx`), the same on every page. It knows nothing of Inventory, the router, TanStack Query or Directus, so the
-  website can share it later. `src/components/date-picker.tsx` is the Date Picker, shadcn's Calendar in a Popover. `src/components/plans/` holds Planning's shared parts: Page Header, Money, Assumptions, Version Badge, the
+  website can share it later. `src/components/date-picker.tsx` is the Date Picker, shadcn's Calendar in a Popover. `src/components/plans/` holds Planning's shared parts: Page Header, Money, Inputs, Version Badge, the
   Financial Plan Actions, and the Plan Details Dialog. `src/components/plans/reports/` holds Planning itself: the
   Planning Page that lists every Financial Plan, and a Financial Plan's reports, each on a Report Page with its Report
-  Nav: Overview, Calendar (Plan Calendar), Assumptions (Rates Report, with Storage), then in the order of the
+  Nav: Overview, Calendar (Plan Calendar), Inputs (Rates Report, with Storage), then in the order of the
   Overview's Revenue and expenses: one Program Area Report for each program area, Non-program (Operations Report:
   other revenue, management and general, and the Operations Plan's own program services and program service revenue,
   by account, `nonProgramOf`), and Fundraising and capital (contributions and grants, fundraising expenses and Capital
@@ -131,10 +131,10 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   good and archives it (`archived_at`), for a Plan Admin, and deletes a draft, for a Plan Writer. The menus follow `/permissions/me`: `canAdminPlans` in `access.ts`. `/plans/financial/<set>` is its Overview, and
   `/plans/financial/<set>/<report>` its other reports: a Program Plan's program area id, the same in every Financial
   Plan, `non-program` (Non-program, the Operations Plan's), `fundraising` (Fundraising and capital), `calendar`, or
-  `rates` (Assumptions). The Overview's
-  Notes, closed at first, show the Financial Plan's note, then the Operations Plan's notes. Storage, on Assumptions, lists the lines on the Storage account, 7351 under 7350 Occupancy/Rent:
+  `rates` (Inputs). The Overview's
+  Notes, closed at first, show the Financial Plan's note, then the Operations Plan's notes. Storage, on Inputs, lists the lines on the Storage account, 7351 under 7350 Occupancy/Rent:
   what each program area pays, then what every product pays as indirect costs. A program area's Offerings is each offering's revenue to net, under its program and term,
-  and what's outside its programs; per participant, after its target, capacity and break even, which its Assumptions
+  and what's outside its programs; per participant, after its target, capacity and break even, which its Inputs
   change. Its rows don't open: each program's and offering's name links to the area's Revenue and
   expenses, set to that one. Revenue and expenses is each account under its parent, amount only, from revenue to net
   (`areaStatementOf`), for the whole area, a program or an offering, from a dropdown beside its heading kept in the
@@ -164,13 +164,13 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   Capital purchases, and are marked on Cash's Capital purchases row (`isCapital`). The count beside a plan's status on every
   report links there. Each report's header is where a
   Plan Writer renames it, changes its note, or duplicates it, and a Plan Admin freezes a draft or makes it active
-  from a date. A program area's Assumptions, open at first for whoever can change them, are the area's notes, staff time
+  from a date. A program area's Inputs, closed at first, above its warnings, are the area's notes, staff time
   and fixed costs, then Programs (each program's settings, with its notes), then each offering's fee, target, capacity
-  and note, by program (`area-assumptions.tsx`), each a Data Table. On a draft, a Plan Writer changes them in place
+  and note, by program (`area-inputs.tsx`), each a Data Table. On a draft, a Plan Writer changes them in place
   (`src/hooks/use-plan-edits.ts`, `src/directus/plan-edits.ts`): its notes and its programs' notes save as they're written, and the rest, each offering's note included, are held
   (`useHeldTable`) until the Changes Bar's Save, which writes each table's rows in one request and waits for platform's
   new numbers. A draft's
-  Assumptions groups the Operations Plan's inputs under Staff, Revenue, Resources, Other costs and Calendar, each a Data
+  Inputs groups the Operations Plan's under Staff, Revenue, Resources, Other costs and Calendar, each a Data
   Table, and a Plan Admin changes its numbers, staff levels and dates there, held until Save the same way, a salaried position's salary
   and hourly rate included; names stay as they are, except the rates', and a
   charge's kinds of product, a payroll tax's kind, and Storage, which is a result, don't change. A salary is set, never
@@ -185,7 +185,7 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   powerboat, and `boat_classes`. `/inventory` lists every asset by boat class, or by storage area, in a Data Table a Catalog Writer changes in place, and `/inventory/classes` each boat class with
   how many boats CSC has today. `/inventory/storage` shows each storage area (`storage_areas`, by name) with what's kept there, by boat class and kind, and the ft² its boats take against the area's own; each asset names its area in `location_id` (Location). A Catalog Writer adds and edits them in the app, a boat's model showing its class until it has one of its own; an asset that leaves is disposed of
   (`disposed_on`), and Bring back clears it. An asset and its boat details are written in one request, so they never
-  disagree. Boat rates belong to each plan, on its Assumptions, not here. Anyone who reads `assets` sees Inventory.
+  disagree. Boat rates belong to each plan, on its Inputs, not here. Anyone who reads `assets` sees Inventory.
 - `src/directus/catalog.ts` reads the catalog for `/catalog`, read only, for anyone who reads `accounts`: Programs
   (each product under its program area, with the revenue account it's booked to, and a program's color, its program
   group, whether that's a race team, and the race team's Google Group), Offerings (below), Accounts (the chart of accounts by type, and

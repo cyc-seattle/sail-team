@@ -15,10 +15,10 @@ import {
   type Bonus,
   type BookingTarget,
   type FixedCost,
-  type OperationsAssumptions,
+  type OperationsInputs,
   type Rate,
   type StaffTime,
-} from "@/model/assumptions";
+} from "@/model/inputs";
 import { heldKey, isNewRow, newRowId, REMOVED, type HeldValue } from "@/model/held-edits";
 import { formatDay } from "@/model/dates";
 import { formatCents, formatExactCents } from "@/model/money";
@@ -48,7 +48,7 @@ const empty = null;
 const inOrder = <T extends Parameters<typeof byAccount>[0][number] & { charged_to: string }>(rows: T[]) =>
   byChargedTo(rows).flatMap((g) => byAccount(g.rows));
 
-/** A titled table of the assumptions, with an h3 under a part of Assumptions or a program area's assumptions. */
+/** A titled table of the inputs, with an h3 under a part of Inputs or a program area's inputs. */
 export function TableSection({
   id,
   title,
@@ -263,13 +263,7 @@ interface LevelRow {
 }
 
 /** Each staff level's pay an hour; a volunteer's is 0. */
-function StaffLevelsTable({
-  levels,
-  warnings,
-}: {
-  levels: OperationsAssumptions["staffLevels"];
-  warnings: PlanWarning[];
-}) {
+function StaffLevelsTable({ levels, warnings }: { levels: OperationsInputs["staffLevels"]; warnings: PlanWarning[] }) {
   const editing = usePlanEditing();
   const rows = useMemo(
     (): LevelRow[] =>
@@ -321,7 +315,7 @@ interface PositionRow {
  * The salaried positions: what each is paid, which is set here and never worked out from hours. A Plan Writer changes
  * each one's pay in place.
  */
-function SalariedStaff({ a, warnings }: { a: OperationsAssumptions; warnings: PlanWarning[] }) {
+function SalariedStaff({ a, warnings }: { a: OperationsInputs; warnings: PlanWarning[] }) {
   const editing = usePlanEditing();
   const rows = useMemo(
     (): PositionRow[] =>
@@ -407,7 +401,7 @@ interface BookingRow {
  * Salaried hours' rows, saved and added, with their held changes: what it's charged to is one column, held as the
  * field of its kind, with the other kinds' cleared.
  */
-function useBookings(a: OperationsAssumptions): { rows: BookingRow[]; edits: TableEdits<BookingRow> | undefined } {
+function useBookings(a: OperationsInputs): { rows: BookingRow[]; edits: TableEdits<BookingRow> | undefined } {
   const editing = usePlanEditing();
   const held = editing?.edits ?? {};
   const saved = a.salariedHours.map((h): BookingRow => ({
@@ -488,7 +482,7 @@ function useBookings(a: OperationsAssumptions): { rows: BookingRow[]; edits: Tab
  * Its salary is split over these and the hours it coaches on salary. A position with none is charged to no program,
  * so where the person may, they add, change and remove them here, held until Save.
  */
-function SalariedHoursTable({ a, warnings }: { a: OperationsAssumptions; warnings: PlanWarning[] }) {
+function SalariedHoursTable({ a, warnings }: { a: OperationsInputs; warnings: PlanWarning[] }) {
   const editing = usePlanEditing();
   const can = editing?.can;
   const { rows, edits } = useBookings(a);
@@ -680,7 +674,7 @@ interface TaxRow {
 }
 
 /** Each payroll tax: a share of wages, or an amount for each hour worked, such as L&I. Its kind isn't changed here. */
-function PayrollTaxes({ taxes, warnings }: { taxes: OperationsAssumptions["payrollTaxes"]; warnings: PlanWarning[] }) {
+function PayrollTaxes({ taxes, warnings }: { taxes: OperationsInputs["payrollTaxes"]; warnings: PlanWarning[] }) {
   const editing = usePlanEditing();
   const rows = useMemo(
     (): TaxRow[] =>
@@ -753,7 +747,7 @@ interface ChargeRow {
 }
 
 /** Each charge on revenue: its rate, and the kinds of product it applies to, every kind when none is chosen. */
-function ChargesTable({ charges, warnings }: { charges: OperationsAssumptions["charges"]; warnings: PlanWarning[] }) {
+function ChargesTable({ charges, warnings }: { charges: OperationsInputs["charges"]; warnings: PlanWarning[] }) {
   const editing = usePlanEditing();
   const rows = useMemo(
     (): ChargeRow[] =>
@@ -815,7 +809,7 @@ interface BoatRateRow {
 }
 
 /** Each boat class's fuel and upkeep for an hour one of CSC's boats is on the water. Fuel may be none. */
-function BoatRatesTable({ rates, warnings }: { rates: OperationsAssumptions["boatRates"]; warnings: PlanWarning[] }) {
+function BoatRatesTable({ rates, warnings }: { rates: OperationsInputs["boatRates"]; warnings: PlanWarning[] }) {
   const editing = usePlanEditing();
   const rows = useMemo(
     (): BoatRateRow[] =>
@@ -888,7 +882,7 @@ interface ProviderRow {
  * Who provides boats, and what one of each provider's boats of a class costs a day, which a Plan Admin changes. A
  * class with no cost a day is free, and CSC's own boats cost their upkeep, under Boat rates (cyc-seattle/platform#532).
  */
-function BoatProvidersTable({ providers }: { providers: OperationsAssumptions["boatProviders"] }) {
+function BoatProvidersTable({ providers }: { providers: OperationsInputs["boatProviders"] }) {
   const editing = usePlanEditing();
   const rows = useMemo(
     (): ProviderRow[] =>
@@ -953,7 +947,7 @@ interface ClosedRow {
 }
 
 /** The days the club is closed, whose dates a Plan Admin changes. */
-function ClosedDaysTable({ days }: { days: OperationsAssumptions["closedDays"] }) {
+function ClosedDaysTable({ days }: { days: OperationsInputs["closedDays"] }) {
   const editing = usePlanEditing();
   const rows = useMemo((): ClosedRow[] => days.map((d) => ({ id: d.key, date: d.date, name: d.name })), [days]);
   const columns = useMemo(
@@ -1045,7 +1039,7 @@ function RatesTable({ rates, warnings }: { rates: Rate[]; warnings: PlanWarning[
 }
 
 /**
- * A part of the assumptions, such as Staff, with an h2 over its tables' h3s. It's left out when none of its tables
+ * A part of the inputs, such as Staff, with an h2 over its tables' h3s. It's left out when none of its tables
  * has rows.
  */
 function Part({ title, shown, children }: { title: string; shown: boolean; children: ReactNode }) {
@@ -1062,12 +1056,12 @@ function Part({ title, shown, children }: { title: string; shown: boolean; child
  * The Operations Plan's inputs for the year, which every plan's numbers come from, in parts: Staff, Revenue,
  * Resources, Other costs and Calendar, each a Data Table. A Plan Admin changes them in a draft, held until Save.
  */
-export function OperationsAssumptionsView({
-  assumptions: a,
+export function OperationsInputsView({
+  inputs: a,
   warnings = [],
   storage,
 }: {
-  assumptions: OperationsAssumptions;
+  inputs: OperationsInputs;
   /** Every warning in the Financial Plan; each shows on the row it names. */
   warnings?: PlanWarning[];
   /** What storage costs, read only, at the foot of Resources. */

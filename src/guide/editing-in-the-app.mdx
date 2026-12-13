@@ -17,7 +17,7 @@ have to reach the data directly. Don't assume anyone will use it otherwise.
 
 ## Editing in a table
 
-A list people keep up, such as Inventory's assets or a program area's assumptions, is a Data Table
+A list people keep up, such as Inventory's assets or a program area's inputs, is a Data Table
 (`src/components/data-table/`), changed in place like a spreadsheet. Every table people change edits this way, on every
 page. Read-only reports keep plain tables.
 
@@ -36,12 +36,12 @@ page. Read-only reports keep plain tables.
 - Rows are grouped, each group with its count and totals, and a group closes to that line. Headers sort.
 - Edit only what's simple in its cell: text, a choice, an amount, or a day (`DatePicker`). What changes which other
   fields apply, such as an asset's kind, and what's seldom changed, such as an asset's note, stays in the row's ⋯ menu.
-  A note changed as often as the rest of its row, such as an offering's on its program area's Assumptions, is a column.
+  A note changed as often as the rest of its row, such as an offering's on its program area's Inputs, is a column.
 - Someone who can't edit gets the same table, read only, with no ticks.
 
 ## Changing a plan on its report
 
-A draft program area's report is where a Plan Writer changes its assumptions, and a draft's Assumptions where a Plan
+A draft program area's report is where a Plan Writer changes its inputs, and a draft's Inputs where a Plan
 Admin changes the Operations Plan's: its numbers, staff levels and dates, under Staff, Revenue, Resources, Other costs
 and Calendar (`usePlanEdits` in `src/hooks/use-plan-edits.ts`). Its numbers are platform's, calculated from what's saved, so what changes them waits.
 
@@ -49,7 +49,7 @@ and Calendar (`usePlanEdits` in `src/hooks/use-plan-edits.ts`). Its numbers are 
   puts it back, and a blank note is dropped. Add note, above the list, opens a new one at the top. A note holds 280 characters at most. Delete saves at once, with Undo.
 - Every table of inputs is a Data Table, its changes held among the report's others (`useHeldTable`): a program area's
   staff time and fixed costs, its programs' settings, and its offerings' fee, target, capacity and note; and every
-  table on Assumptions. The Offerings report shows target and capacity, and has no fee.
+  table on Inputs. The Offerings report shows target and capacity, and has no fee.
 - A share is typed as a percent, and a rate by the hour may keep fractions of a cent, as L&I's does. Choosing several,
   such as the kinds of product a charge applies to, holds them when the list closes; Escape leaves them as they were.
 - The Changes Bar counts a report's changes, with Discard and Save.

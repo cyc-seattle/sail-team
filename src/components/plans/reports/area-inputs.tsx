@@ -2,12 +2,12 @@ import { useMemo, type ReactNode } from "react";
 import { numberCheck } from "@/components/data-table/checks";
 import { DataTable, type DataColumn } from "@/components/data-table/data-table";
 import { InlineMarkdown } from "@/components/inline-markdown";
-import type { FixedCost, StaffTime } from "@/model/assumptions";
+import type { FixedCost, StaffTime } from "@/model/inputs";
 import { formatDay } from "@/model/dates";
 import { NOTE_LENGTH } from "@/model/notes";
 import type { PlanWarning, ProgramSettings, ReportOffering } from "@/model/reports";
 import { about, placeOf, programWarnings } from "@/model/warnings";
-import { BudgetGrid, StaffTimeGrid } from "../assumptions";
+import { BudgetGrid, StaffTimeGrid } from "../inputs";
 import { useHeldTable } from "../held-table";
 import { Money } from "../money";
 import { SectionPair } from "./report-page";
@@ -18,7 +18,7 @@ import { EditableNotes } from "./editable-notes";
 import { NotesList } from "./notes-list";
 
 const none = <span className="text-muted-foreground">—</span>;
-/** A titled part of the assumptions, such as Programs. Not a landmark: the report's own sections have the same names. */
+/** A titled part of the inputs, such as Programs. Not a landmark: the report's own sections have the same names. */
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="grid content-start gap-2">
@@ -251,11 +251,11 @@ function OfferingsGrid({
 }
 
 /**
- * A program area's assumptions, closed at first unless the person can change them: the area's notes, staff time and
+ * A program area's inputs, closed at first: the area's notes, staff time and
  * fixed costs, then its programs' settings and each one's note, then its offerings. The area's notes save as they're written; the
  * rest is held until Save. The planning agent reads the notes; the engine checks only the rest.
  */
-export function AreaAssumptions({
+export function AreaInputs({
   area,
   notes,
   programs,
@@ -278,10 +278,10 @@ export function AreaAssumptions({
   const costs = fixedCosts.filter((l) => !l.revenue);
   const revenue = fixedCosts.filter((l) => l.revenue);
   return (
-    <CollapsibleSection title="Assumptions" defaultOpen={!!editing}>
+    <CollapsibleSection title="Inputs">
       <div className="grid gap-8">
-        <section aria-labelledby="area-assumptions" className="grid gap-6">
-          <h3 id="area-assumptions" className="text-sm font-medium">
+        <section aria-labelledby="area-inputs" className="grid gap-6">
+          <h3 id="area-inputs" className="text-sm font-medium">
             {area}
           </h3>
           {editing?.saveAreaNotes ? (

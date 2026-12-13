@@ -1,5 +1,5 @@
 // Made-up numbers for the Planning report wireframes. Never real figures.
-import type { Bonus, FixedCost, OperationsAssumptions, StaffTime } from "@/model/assumptions";
+import type { Bonus, FixedCost, OperationsInputs, StaffTime } from "@/model/inputs";
 import { formatCents } from "@/model/money";
 import type { ScheduleBlock, ScheduledActivity } from "@/model/schedule";
 import type { IndirectTotals, ListedPlan, PlanLine, ResultBonus } from "@/model/financial-plans";
@@ -60,7 +60,7 @@ export const overviewRows: OverviewRow[] = [
 export const reports = [
   { key: "overview", name: "Overview" },
   { key: "calendar", name: "Calendar" },
-  { key: "rates", name: "Assumptions" },
+  { key: "rates", name: "Inputs" },
   ...overviewRows
     .filter((r) => r.offerings > 0)
     .sort((a, b) => a.name.localeCompare(b.name))
@@ -738,7 +738,7 @@ const fixedCost = (
   ...more,
 });
 
-/** Summer's own fixed costs and staff time, on its report's assumptions. */
+/** Summer's own fixed costs and staff time, on its report's inputs. */
 export const summerFixedCosts: FixedCost[] = [
   fixedCost("tents", "Tent rental", "5410 Rentals", 180_000, "Summer", { in_mtdc: false }),
   fixedCost("shirts", "Camp shirts", "5420 Supplies", 95_000, "Opti Camp", { note: "One per sailor." }),
@@ -756,7 +756,7 @@ export const summerStaffTime: StaffTime[] = [
 ];
 
 /** The Operations Plan's rates for the year, with each bonus on the salaried position it pays. */
-export const reportAssumptions: OperationsAssumptions = {
+export const reportInputs: OperationsInputs = {
   rates: [
     { key: "lodging", name: "Lodging, a night", amount_cents: 15_000, unit: "nights", listed: true },
     { key: "mileage", name: "Mileage, a mile", amount_cents: 70, unit: "miles", listed: true },
@@ -1450,7 +1450,7 @@ const rowWarning = (
   date: string | null = null,
 ): PlanWarning => ({ key, code, category: "data", severity: "warning", subject, area, date, message });
 
-/** Warnings about one row each, which show on that row: on Assumptions, Operations, and a program area's tables. */
+/** Warnings about one row each, which show on that row: on Inputs, Operations, and a program area's tables. */
 export const rowWarnings: PlanWarning[] = [
   rowWarning(
     "r0",

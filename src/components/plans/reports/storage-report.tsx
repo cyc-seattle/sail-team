@@ -2,7 +2,7 @@ import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, Table
 import type { StorageCost } from "@/model/reports";
 import { Money } from "../money";
 import { SubtotalRow } from "../report-table";
-import { TableSection } from "../assumptions";
+import { TableSection } from "../inputs";
 
 const pinned = "sticky left-0 z-10 bg-background";
 

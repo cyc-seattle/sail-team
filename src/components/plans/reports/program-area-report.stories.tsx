@@ -84,7 +84,7 @@ const show = async (as: string) => {
 
 /**
  * In all, just the money and its shares; per participant, each offering's target, capacity and break even first, and no
- * fee, which is in Assumptions. Break even says what it means on hover.
+ * fee, which is in Inputs. Break even says what it means on hover.
  */
 export const Columns: Story = {
   play: async ({ canvas }) => {
@@ -99,10 +99,10 @@ export const Columns: Story = {
   },
 };
 
-/** The program area's assumptions open from the top of the page, with each program's note in Programs. */
-export const AssumptionsOpen: Story = {
+/** The program area's inputs open from the top of the page, with each program's note in Programs. */
+export const InputsOpen: Story = {
   play: async ({ canvas }) => {
-    await userEvent.click(canvas.getByText("Assumptions", { selector: "h2" }));
+    await userEvent.click(canvas.getByText("Inputs", { selector: "h2" }));
     await expect(canvas.getByRole("list", { name: "Doublehanded notes" })).toBeVisible();
     const jpod = within(canvas.getByRole("table", { name: "Programs" })).getByRole("row", { name: /J-Pod/ });
     await expect(jpod).toHaveTextContent("Travel regattas take two coaches.");
@@ -300,7 +300,7 @@ const change = async (cell: HTMLElement, box: string, value: string) => {
 };
 
 /**
- * A Plan Writer's view of a draft: Assumptions are open, and its programs' settings, staff time, fixed costs and
+ * A Plan Writer's view of a draft: Inputs, once opened, has its programs' settings, staff time, fixed costs and
  * offerings change in place, tinted, until Save.
  */
 export const Editing: Story = {
@@ -310,6 +310,7 @@ export const Editing: Story = {
     programs: summerPrograms.map((p) => ({ ...p, id: p.name, staff_level_id: "instructor" })),
   },
   play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByText("Inputs", { selector: "h2" }));
     const programs = canvas.getByRole("grid", { name: "Programs" });
     const guppies = within(programs).getByRole("row", { name: /Guppies/ });
     await change(within(guppies).getAllByRole("gridcell")[2]!, "Sailors per coach of Guppies", "8");
@@ -328,6 +329,7 @@ export const Editing: Story = {
 export const WrongValue: Story = {
   ...Editing,
   play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByText("Inputs", { selector: "h2" }));
     const offerings = canvas.getByRole("grid", { name: "Summer offerings" });
     const week1 = within(offerings).getAllByRole("row", { name: /Week 1/ })[0]!;
     await change(within(week1).getAllByRole("gridcell")[5]!, "Target of Guppies Week 1", "6.5");

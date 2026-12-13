@@ -50,7 +50,7 @@ export function ratesOf(rows: Record<string, unknown>[]): Rate[] {
 }
 
 /** The rates the Operations Plan sets for the year, which every plan's numbers come from. */
-export interface OperationsAssumptions {
+export interface OperationsInputs {
   /** The year's standard prices, which an activity's cost can be at. */
   rates: Rate[];
   /** Each payroll tax, in the plan's order: a share of wages, or an amount for each hour worked, such as L&I. */

@@ -24,7 +24,7 @@ export function WarningsSection({
   onDay?: ((date: string) => void) | undefined;
   /** A link to a day on another report's calendar, given the date and its text. */
   dayLink?: ((date: string, text: string) => ReactNode) | undefined;
-  /** A link to where a warning is fixed, such as the position it's about on Assumptions, or null. */
+  /** A link to where a warning is fixed, such as the position it's about on Inputs, or null. */
   linkOf?: ((warning: PlanWarning) => ReactNode) | undefined;
 }) {
   const groups = groupsOf(warnings);

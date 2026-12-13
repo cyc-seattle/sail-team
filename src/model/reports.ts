@@ -661,7 +661,7 @@ export function reportsOf(plans: Plan[]): { key: string; name: string }[] {
   return [
     { key: "overview", name: "Overview" },
     { key: "calendar", name: "Calendar" },
-    { key: "rates", name: "Assumptions" },
+    { key: "rates", name: "Inputs" },
     // Then in the order of the Overview's Revenue and expenses lines.
     ...areas,
     { key: "non-program", name: OPERATIONS },

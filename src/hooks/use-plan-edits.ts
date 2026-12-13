@@ -94,13 +94,13 @@ export function usePlanEdits(
   };
 
   const editing = useMemo((): PlanEditing | null => {
-    // Assumptions are the Operations Plan's, whose rates a Plan Admin changes there.
-    const assumptions = report === "rates";
-    if (!draft || (!area && !assumptions)) return null;
+    // Inputs are the Operations Plan's, whose rates a Plan Admin changes there.
+    const inputsPage = report === "rates";
+    if (!draft || (!area && !inputsPage)) return null;
     const can = (table: string, fields: string[]) => !!area && canUpdateFields(permissions, table, fields);
     // Only a Plan Admin changes the Operations Plan; a Plan Writer may update the same tables in a Program Plan.
     const ops = (table: string, fields: string[]) =>
-      assumptions && canAdminPlans(permissions) && canUpdateFields(permissions, table, fields);
+      inputsPage && canAdminPlans(permissions) && canUpdateFields(permissions, table, fields);
     const editing: PlanEditing = {
       edits,
       hold: (ref, was, value, error) =>
@@ -119,11 +119,11 @@ export function usePlanEdits(
         offerings: can("plan_offerings", ["capacity", "target_enrollment", "price_cents"]),
         rates: ops("plan_rates", ["name", "amount_cents", "unit"]),
         bonuses:
-          assumptions && canUpdateFields(permissions, "plan_bonus_owner_products", ["bonus_rate", "shared_cost_rate"]),
+          inputsPage && canUpdateFields(permissions, "plan_bonus_owner_products", ["bonus_rate", "shared_cost_rate"]),
         levelRates: ops("plan_staff_levels", ["hourly_rate_cents"]),
         // Like a position's pay, by permission alone (cyc-seattle/platform#512).
         salariedHours:
-          assumptions &&
+          inputsPage &&
           canUpdateFields(permissions, "plan_salaried_bookings", [
             "position_id",
             "product_id",
@@ -131,15 +131,15 @@ export function usePlanEdits(
             "pool_id",
             "hours",
           ]),
-        addSalariedHours: assumptions && canWrite(permissions, "plan_salaried_bookings", "create"),
-        removeSalariedHours: assumptions && canWrite(permissions, "plan_salaried_bookings", "delete"),
+        addSalariedHours: inputsPage && canWrite(permissions, "plan_salaried_bookings", "create"),
+        removeSalariedHours: inputsPage && canWrite(permissions, "plan_salaried_bookings", "delete"),
         payrollTaxes: ops("plan_payroll_taxes", ["wage_share", "hourly_cents"]),
         charges: ops("plan_revenue_charges", ["rate", "product_kinds"]),
         boatRates: ops("plan_boat_rates", ["fuel_per_hour_cents", "maintenance_per_boat_hour_cents"]),
         providerRates: ops("plan_boat_provider_rates", ["per_day_cents"]),
         closedDays: ops("plan_closed_dates", ["date"]),
         positions:
-          assumptions &&
+          inputsPage &&
           canUpdateFields(permissions, "plan_salaried_positions", [
             "annual_salary_cents",
             "hourly_coaching_rate_cents",
@@ -174,7 +174,7 @@ export function usePlanEdits(
           );
         }
         if (added.length > 0) {
-          // A row added on Assumptions is the Operations Plan's.
+          // A row added on Inputs is the Operations Plan's.
           await addRows(
             table,
             added.map((row) => ({

@@ -18,7 +18,7 @@ import {
   nonProgram,
   mtdcCosts,
   indirectTotals,
-  reportAssumptions,
+  reportInputs,
   reports,
   form990Areas,
   storageCosts,
@@ -110,11 +110,11 @@ export const Summer: Story = {
   },
 };
 
-/** A program area's assumptions open from the top of its report. */
-export const SummerAssumptionsOpen: Story = {
+/** A program area's inputs open from the top of its report. */
+export const SummerInputsOpen: Story = {
   args: { ...Summer.args },
   play: async ({ canvas }) => {
-    await userEvent.click(canvas.getByText("Assumptions", { selector: "h2" }));
+    await userEvent.click(canvas.getByText("Inputs", { selector: "h2" }));
     const programs = within(canvas.getByRole("table", { name: "Programs" }));
     await expect(programs.getByRole("row", { name: /Guppies/ })).toHaveTextContent("add a Junior Instructor");
     await expect(canvas.getByRole("table", { name: "Fixed costs" })).toHaveTextContent("Tent rental");
@@ -151,11 +151,11 @@ export const OtherRevenue: Story = {
   },
 };
 
-export const Assumptions: Story = {
+export const Inputs: Story = {
   args: {
     current: "rates",
     warnings: everyWarning,
-    children: <RatesReport assumptions={reportAssumptions} storage={storageCosts} warnings={everyWarning} />,
+    children: <RatesReport inputs={reportInputs} storage={storageCosts} warnings={everyWarning} />,
   },
 };
 

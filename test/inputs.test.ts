@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appliesTo, formatShare, plannedEnrollment } from "../src/model/assumptions.ts";
+import { appliesTo, formatShare, plannedEnrollment } from "../src/model/inputs.ts";
 
 describe("plannedEnrollment", () => {
   it("is the target, or none", () => {

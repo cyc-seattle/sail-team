@@ -1,13 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { withPlanEditing } from "../../../.storybook/with-plan-editing";
-import { OperationsAssumptionsView } from "./assumptions";
-import { reportAssumptions } from "./reports/fixtures";
+import { OperationsInputsView } from "./inputs";
+import { reportInputs } from "./reports/fixtures";
 
 const meta = {
-  component: OperationsAssumptionsView,
-  args: { assumptions: reportAssumptions },
-} satisfies Meta<typeof OperationsAssumptionsView>;
+  component: OperationsInputsView,
+  args: { inputs: reportInputs },
+} satisfies Meta<typeof OperationsInputsView>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 

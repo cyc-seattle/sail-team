@@ -23,10 +23,10 @@ import {
   type Bonus,
   type FixedCost,
   type BookingTarget,
-  type OperationsAssumptions,
+  type OperationsInputs,
   type SalariedHours,
   type StaffTime,
-} from "@/model/assumptions";
+} from "@/model/inputs";
 import { type FinancialPlanSummary, type Plan } from "@/model/financial-plans";
 import { engineRows } from "@/model/plan-data";
 import { reportKey, reportName, reportOffering, type ProgramSettings, type ReportOffering } from "@/model/reports";
@@ -85,7 +85,7 @@ type BonusRow = Pick<PlanBonusOwner, "id" | "role_name" | "position_id"> & {
 };
 
 /** The plan's staff levels with their rates, by role, then grade, as planning lists them. */
-function staffLevelsInOrder(rows: StaffLevelRow[]): OperationsAssumptions["staffLevels"] {
+function staffLevelsInOrder(rows: StaffLevelRow[]): OperationsInputs["staffLevels"] {
   const levels = rows.map((r) => ({ ...r.staff_level_id, role_id: r.staff_level_id.role_id.id, row: r }));
   const roles = rows.map((r) => r.staff_level_id.role_id);
   return sortStaffLevels(levels, roles).map(({ id, name, row }) => ({
@@ -97,11 +97,11 @@ function staffLevelsInOrder(rows: StaffLevelRow[]): OperationsAssumptions["staff
 }
 
 /** The Operations Plan's rates for the year, with every plan's bonuses. */
-async function operationsAssumptions(
+async function operationsInputs(
   operations: string,
   planIds: string[],
   year: number,
-): Promise<Omit<OperationsAssumptions, "fixedCosts" | "staffTime" | "bookingTargets">> {
+): Promise<Omit<OperationsInputs, "fixedCosts" | "staffTime" | "bookingTargets">> {
   const [
     rates,
     payrollTaxes,
@@ -369,7 +369,7 @@ export interface PlanInputs {
   products: { key: string; product: string; product_id?: string }[];
   /** Each program area's programs' settings, by its report's key. */
   programs: Record<string, ProgramSettings[]>;
-  operations: OperationsAssumptions | null;
+  operations: OperationsInputs | null;
   /** Each program area's blocks by date, by its report's key. */
   schedule: Record<string, ScheduleBlock[]>;
   /** Each program area's own fixed costs and staff time, by its report's key. */
@@ -470,7 +470,7 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id" | "fiscal_y
           "sailboats_per_powerboat",
           "note",
         ]),
-        ops ? operationsAssumptions(ops.id, planIds, set.fiscal_year) : null,
+        ops ? operationsInputs(ops.id, planIds, set.fiscal_year) : null,
         rowsOf<BudgetRow>("plan_budget_lines", planIds, [
           "plan_id",
           "id",
