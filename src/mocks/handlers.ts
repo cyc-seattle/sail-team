@@ -7,7 +7,7 @@ import { crewTables, photo } from "./crew";
 import { homeTables } from "./home";
 import { inventoryTables } from "./inventory";
 import { planSyncTables } from "./plan-sync";
-import { addPlanRows, applyPlanRows, engine, removePlanRows, tables } from "./plans";
+import { addFinancialPlan, addPlanRows, applyPlanRows, engine, removePlanRows, tables } from "./plans";
 import { logins, rosterTables } from "./roster";
 
 export interface MockSession {
@@ -316,31 +316,24 @@ export function handlers(directusUrl: string, session: MockSession = { me: plann
     }),
     // A new Financial Plan, with its parent's plans and their rows copied in, as platform's hook copies them.
     http.post(`${directusUrl}/items/financial_plans`, async ({ request }) => {
-      const body = (await request.json()) as Row;
-      const parent = tables["financial_plans"]!.find((s) => s["id"] === body["parent_id"]);
-      const row: Row = {
-        frozen_at: null,
-        frozen_by: null,
-        effective_from: null,
-        archived_at: null,
-        ...body,
-        status: "draft",
-        parent_id: parent ? { id: parent["id"], name: parent["name"] } : null,
-      };
-      tables["financial_plans"]!.push(row);
-      const plans = tables["plans"]!;
-      for (const plan of plans.filter((p) => (p["financial_plan_id"] as Row)["id"] === parent?.["id"])) {
-        const copy = { ...plan, id: crypto.randomUUID(), financial_plan_id: row };
-        plans.push(copy);
-        for (const [table, rows] of Object.entries(tables)) {
-          if (table.startsWith("plan_") && !table.startsWith("plan_result")) {
-            for (const r of rows.filter((r) => r["plan_id"] === plan["id"])) {
-              rows.push({ ...r, id: crypto.randomUUID(), plan_id: copy.id });
-            }
-          }
-        }
-      }
+      const row = addFinancialPlan({ ...((await request.json()) as Row), status: "draft" });
       return HttpResponse.json({ data: row });
+    }),
+    // A checkpoint of a draft, as platform saves one.
+    http.post(`${directusUrl}/frozen-plans/drafts/:id/checkpoints`, async ({ params, request }) => {
+      const draft = tables["financial_plans"]!.find((s) => s["id"] === params["id"]);
+      if (draft?.["status"] !== "draft") {
+        return forbidden();
+      }
+      const { note } = (await request.json()) as { note: string };
+      const row = addFinancialPlan({
+        id: crypto.randomUUID(),
+        name: draft["name"],
+        note,
+        status: "checkpoint",
+        parent_id: draft["id"],
+      });
+      return HttpResponse.json({ id: row["id"] });
     }),
   ];
 }

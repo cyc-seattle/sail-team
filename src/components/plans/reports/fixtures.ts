@@ -1259,6 +1259,7 @@ const planSummary = (
   frozen_by: null,
   parent: null,
   archived: false,
+  checkpoints: 0,
   note: null,
   platform: null,
   warnings: 0,

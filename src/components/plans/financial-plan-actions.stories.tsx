@@ -16,6 +16,8 @@ const budget: FinancialPlanSummary = {
   frozen_by: null,
   parent: null,
   archived_at: null,
+  user_created: null,
+  date_created: "2027-02-01T18:00:00Z",
 };
 const twoCoaches: FinancialPlanSummary = {
   ...budget,
@@ -27,6 +29,14 @@ const twoCoaches: FinancialPlanSummary = {
   frozen_at: null,
   parent: { id: "budget", name: "Budget" },
 };
+const checkpoint: FinancialPlanSummary = {
+  ...twoCoaches,
+  id: "checkpoint",
+  note: "Before Summer staffing changes",
+  status: "checkpoint",
+  parent: { id: "two", name: "Two coaches" },
+  date_created: "2027-04-01T21:45:00Z",
+};
 
 const meta = {
   component: FinancialPlanActions,
@@ -37,6 +47,7 @@ const meta = {
     canAdmin: true,
     onEdit: fn(async () => {}),
     onStart: fn(async () => {}),
+    onCheckpoint: fn(async () => {}),
     onFreeze: fn(async () => {}),
     onActivate: fn(async () => {}),
   },
@@ -125,5 +136,41 @@ export const ReadOnly: Story = {
   args: { set: budget, canEdit: false, canCreate: false, canAdmin: false },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).queryAllByRole("button")).toHaveLength(0);
+  },
+};
+
+/** Anyone who can edit a draft saves a checkpoint of it, with a note saying what it's before. */
+export const SaveCheckpoint: Story = {
+  args: { canAdmin: false },
+  play: async ({ args, canvas, canvasElement, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Save checkpoint" }));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole("dialog"));
+    await expect(dialog.getByRole("button", { name: "Save checkpoint" })).toBeDisabled();
+    await userEvent.type(dialog.getByLabelText("Note"), "Before Summer staffing changes");
+    await userEvent.click(dialog.getByRole("button", { name: "Save checkpoint" }));
+    await waitFor(() => expect(args.onCheckpoint).toHaveBeenCalledWith("Before Summer staffing changes"));
+  },
+};
+
+/** A checkpoint never changes: its one button starts a new draft from it, named for its draft and the day. */
+export const Checkpoint: Story = {
+  args: { set: checkpoint },
+  play: async ({ args, canvas, canvasElement, userEvent }) => {
+    await expect(canvas.getAllByRole("button")).toHaveLength(1);
+    await userEvent.click(canvas.getByRole("button", { name: "Start a draft from this" }));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole("dialog"));
+    await expect(dialog.getByLabelText("Name")).toHaveValue("Two coaches from April 1, 2027 checkpoint");
+    await userEvent.click(dialog.getByRole("button", { name: "Start draft" }));
+    await waitFor(() =>
+      expect(args.onStart).toHaveBeenCalledWith({ name: "Two coaches from April 1, 2027 checkpoint", note: null }),
+    );
+  },
+};
+
+/** A frozen plan has no checkpoints: its numbers never change. */
+export const NoCheckpointOfFrozen: Story = {
+  args: { set: budget },
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByRole("button", { name: "Save checkpoint" })).toBeNull();
   },
 };

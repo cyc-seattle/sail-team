@@ -5,6 +5,7 @@ import {
   platformRelease,
   today,
   type CapitalResult,
+  type Checkpoint,
   type FinancialPlanSummary,
   type InForce,
   type ListedPlan,
@@ -31,6 +32,8 @@ const setFields = [
   "frozen_at",
   "frozen_by",
   "archived_at",
+  "user_created",
+  "date_created",
   "parent_id.id",
   "parent_id.name",
 ];
@@ -48,7 +51,10 @@ const totalFields = [
   "net_change_in_cash_cents",
 ];
 
-/** Every Financial Plan, with its totals and warning count once platform has calculated them, for Planning. */
+/**
+ * Every Financial Plan but checkpoints, which only their draft lists, with its totals and warning count once platform
+ * has calculated them, for Planning.
+ */
 export const financialPlansQuery = queryOptions({
   queryKey: ["financial-plans"],
   queryFn: async (): Promise<ListedPlan[]> => {
@@ -63,26 +69,32 @@ export const financialPlansQuery = queryOptions({
     ]);
     const savers = await userNames(sets.map((set) => set.frozen_by));
     const forces = inForce(sets, today());
-    return sets.map(summary).map((set): ListedPlan => {
-      const total = totals.find((t) => t.financial_plan_id === set.id);
-      return {
-        id: set.id,
-        name: set.name,
-        year: set.fiscal_year,
-        status: set.status,
-        in_force: forces.get(set.id) ?? null,
-        frozen_at: set.frozen_at,
-        frozen_by: (set.frozen_by && savers.get(set.frozen_by)) ?? null,
-        parent: set.parent,
-        archived: set.archived_at !== null,
-        note: set.note,
-        platform: platformRelease(total?.platform_version ?? null),
-        warnings: warnings.filter((w) => w.financial_plan_id === set.id).length,
-        revenue_cents: total ? total.revenue_cents : null,
-        expense_cents: total ? total.expenses_cents : null,
-        cash_cents: total ? total.net_change_in_cash_cents : null,
-      };
-    });
+    const checkpoints = sets.filter((set) => set.status === "checkpoint");
+    return sets
+      .filter((set) => set.status !== "checkpoint")
+      .map(summary)
+      .map((set): ListedPlan => {
+        const total = totals.find((t) => t.financial_plan_id === set.id);
+        return {
+          id: set.id,
+          name: set.name,
+          year: set.fiscal_year,
+          // Checkpoints are left out above.
+          status: set.status as ListedPlan["status"],
+          in_force: forces.get(set.id) ?? null,
+          frozen_at: set.frozen_at,
+          frozen_by: (set.frozen_by && savers.get(set.frozen_by)) ?? null,
+          parent: set.parent,
+          archived: set.archived_at !== null,
+          checkpoints: checkpoints.filter((c) => c.parent_id?.id === set.id).length,
+          note: set.note,
+          platform: platformRelease(total?.platform_version ?? null),
+          warnings: warnings.filter((w) => w.financial_plan_id === set.id).length,
+          revenue_cents: total ? total.revenue_cents : null,
+          expense_cents: total ? total.expenses_cents : null,
+          cash_cents: total ? total.net_change_in_cash_cents : null,
+        };
+      });
   },
   // Until every plan's numbers are in, so a draft that's just been frozen or started shows them when they are.
   refetchInterval: (query) =>
@@ -332,6 +344,8 @@ export interface FinancialPlan {
   set: FinancialPlanSummary;
   /** When it's in force, among its year's Financial Plans, or null when it's never been made active. */
   inForce: InForce | null;
+  /** When the plan it started from is in force, such as a checkpoint's draft. */
+  parentInForce: InForce | null;
   plans: Plan[];
   /** Null until platform has calculated them. */
   results: Results | null;
@@ -359,7 +373,14 @@ export const financialPlanQuery = (setId: string) =>
           ["id", "organization_id", "fiscal_year", "effective_from"],
         ),
       ]);
-      return { set, inForce: inForce(year, today()).get(set.id) ?? null, plans, results };
+      const forces = inForce(year, today());
+      return {
+        set,
+        inForce: forces.get(set.id) ?? null,
+        parentInForce: (set.parent && forces.get(set.parent.id)) ?? null,
+        plans,
+        results,
+      };
     },
   });
 
@@ -432,6 +453,72 @@ export async function startFinancialPlan(
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
   return id;
+}
+
+/** A draft's checkpoints, newest first, with their totals. */
+export const checkpointsQuery = (draftId: string) =>
+  queryOptions({
+    queryKey: ["financial-plans", draftId, "checkpoints"],
+    queryFn: async (): Promise<Checkpoint[]> => {
+      const rows = await readAll<Pick<FinancialPlanSummary, "id" | "note" | "user_created" | "date_created">>(
+        "financial_plans",
+        { _and: [{ parent_id: { _eq: draftId } }, { status: { _eq: "checkpoint" } }] },
+        ["id", "note", "user_created", "date_created"],
+      );
+      if (rows.length === 0) {
+        return [];
+      }
+      const [totals, savers] = await Promise.all([
+        readAll<Totals & { financial_plan_id: string }>(
+          "plan_results",
+          { financial_plan_id: { _in: rows.map((r) => r.id) } },
+          ["financial_plan_id", ...totalFields],
+        ),
+        userNames(rows.map((r) => r.user_created)),
+      ]);
+      return rows
+        .map((row): Checkpoint => {
+          const total = totals.find((t) => t.financial_plan_id === row.id);
+          return {
+            id: row.id,
+            note: row.note,
+            saved_at: row.date_created,
+            saved_by: (row.user_created && savers.get(row.user_created)) ?? null,
+            revenue_cents: total ? total.revenue_cents : null,
+            expense_cents: total ? total.expenses_cents : null,
+            cash_cents: total ? total.net_change_in_cash_cents : null,
+          };
+        })
+        .sort((a, b) => (b.saved_at ?? "").localeCompare(a.saved_at ?? ""));
+    },
+  });
+
+/**
+ * Saves a checkpoint of a draft: platform copies it, with `note`, and works out the copy's numbers once, before it
+ * answers.
+ */
+export async function saveCheckpoint(draftId: string, note: string): Promise<void> {
+  await appDirectus().client.request(
+    customEndpoint({
+      path: `/frozen-plans/drafts/${encodeURIComponent(draftId)}/checkpoints`,
+      method: "POST",
+      body: JSON.stringify({ note }),
+    }),
+  );
+}
+
+/**
+ * Makes `to` active from the day `from` is, in its place. Platform refuses two plans for a year active from one day,
+ * so `from`'s date is cleared first.
+ */
+export async function moveActiveDate(from: string, to: string, date: string): Promise<void> {
+  await updateFinancialPlan(from, { effective_from: null });
+  try {
+    await updateFinancialPlan(to, { effective_from: date });
+  } catch (error) {
+    await updateFinancialPlan(from, { effective_from: date });
+    throw error;
+  }
 }
 
 const tryAgain = "That didn't work. Try again.";

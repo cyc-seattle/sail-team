@@ -13,6 +13,15 @@ const OFFERING = "Beginner camp, week 1";
 const campDays = (club: Club) =>
   ["05", "06", "07", "08", "09", "12", "13", "14", "15", "16"].map((d) => `${club.year}-07-${d}`);
 
+/** Today as the app writes a date, in Seattle: March 3, 2027. */
+const todayWritten = () =>
+  new Intl.DateTimeFormat("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "America/Los_Angeles",
+  }).format(new Date());
+
 /** The Financial Plans a scenario made, by name. */
 const named = new Map<string, string>();
 
@@ -626,7 +635,9 @@ When("I open {string} and duplicate it as {string}", async ({ page }, parent: st
 });
 
 Then("I'm on the draft {string}", async ({ page }, name: string) => {
-  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  // A draft started from a checkpoint is named for the day it was saved.
+  const title = name.replace("today's", todayWritten());
+  await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("Draft", { exact: true })).toBeVisible();
 });
 
@@ -899,4 +910,75 @@ Then("I see no way to change its notes or settings", async ({ page }) => {
   await expect(section.getByRole("grid")).toHaveCount(0);
   await perParticipant(page);
   await expect(page.getByRole("table", { name: "Offerings", exact: true }).getByRole("textbox")).toHaveCount(0);
+});
+
+// Checkpoints of a draft.
+/** The draft's Checkpoints, at the foot of its Overview. */
+const checkpoints = (page: Page) => page.getByRole("region", { name: "Checkpoints" });
+
+When("I save a checkpoint noted {string}", async ({ page }, note: string) => {
+  await page.getByRole("button", { name: "Save checkpoint" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Note").fill(note);
+  await dialog.getByRole("button", { name: "Save checkpoint" }).click();
+  await expect(dialog).toBeHidden({ timeout: 30_000 });
+  const link = checkpoints(page).getByRole("link").first();
+  await expect(link).toBeVisible({ timeout: 30_000 });
+  named.set("the checkpoint", (await link.getAttribute("href"))!.split("/").pop()!);
+});
+
+Then("the draft lists a checkpoint from today noted {string}", async ({ page }, note: string) => {
+  const row = checkpoints(page).getByRole("row").filter({ hasText: note });
+  await expect(row.getByRole("link", { name: todayWritten() })).toBeVisible();
+});
+
+Then("Planning doesn't list the checkpoint", async ({ page }) => {
+  await openPlanning(page);
+  await expect(planLink(page, "the checkpoint")).toHaveCount(0);
+});
+
+When("I open that checkpoint", async ({ page }) => {
+  await page.goto(`${await app()}/plans/financial/${named.get("the checkpoint")}`);
+  await expect(page.getByText("Checkpoint", { exact: true })).toBeVisible({ timeout: 30_000 });
+});
+
+Then("it's marked a checkpoint, with no way to change it", async ({ page }) => {
+  await expect(page.getByRole("button", { name: "Start a draft from this" })).toBeVisible();
+  for (const name of ["Edit", "Duplicate", "Save checkpoint", "Freeze", "Make active"]) {
+    await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
+  }
+});
+
+/** Starts a draft from the open checkpoint, with the name it suggests. */
+async function startFromCheckpoint(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Start a draft from this" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Name")).toHaveValue(/ from .* checkpoint$/);
+  await dialog.getByRole("button", { name: "Start draft" }).click();
+}
+
+When("I start a draft from it", async ({ page }) => {
+  await startFromCheckpoint(page);
+  await expect(page.getByRole("dialog")).toBeHidden({ timeout: 30_000 });
+});
+
+When("I start a draft from it, active in place of {string}", async ({ page }, name: string) => {
+  await startFromCheckpoint(page);
+  const move = page.getByRole("dialog", { name: new RegExp(`active in place of ${name}\\?$`) });
+  await move.getByRole("button", { name: "Move active date" }).click({ timeout: 30_000 });
+  await expect(move).toBeHidden({ timeout: 30_000 });
+});
+
+When("I try to delete {string}", async ({ page }, name: string) => {
+  await planRow(page, name)
+    .getByRole("button", { name: `More for ${name}` })
+    .click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+});
+
+Then("I'm told it can't be deleted, since it has checkpoints", async ({ page }) => {
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("can't be deleted");
+  await expect(dialog).toContainText("It has checkpoints.");
+  await expect(dialog.getByRole("button", { name: "Delete" })).toHaveCount(0);
 });

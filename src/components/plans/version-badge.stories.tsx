@@ -13,6 +13,7 @@ export const States: Story = {
       <PlanStatus state="draft" inForce={{ when: "now", from: "2026-07-01", to: "2026-08-31" }} />
       <PlanStatus state="draft" inForce={{ when: "later", from: "2026-09-01", to: null }} />
       <PlanStatus state="frozen" inForce={{ when: "past", from: "2026-03-01", to: "2026-06-30" }} />
+      <PlanStatus state="checkpoint" inForce={null} saved={{ at: "2027-04-01T21:45:00Z", by: "Morgan Keel" }} />
     </div>
   ),
 };

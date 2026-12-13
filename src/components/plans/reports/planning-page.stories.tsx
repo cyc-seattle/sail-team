@@ -204,6 +204,37 @@ export const DeletingTheAgentsDraft: Story = {
   },
 };
 
+const withCheckpoints = planningPlans.map((p) => (p.id === "agent" ? { ...p, checkpoints: 2 } : p));
+
+/** A draft with checkpoints can't be deleted, since they'd go with it, so a Plan Admin is offered to archive it. */
+export const DeletingADraftWithCheckpoints: Story = {
+  args: { plans: withCheckpoints },
+  play: async ({ args, canvas }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "More for 2027 allocations, Nov 9" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await waitFor(() => expect(dialog.getByText("2027 allocations, Nov 9 can't be deleted")).toBeVisible());
+    await expect(dialog.queryByRole("button", { name: "Delete" })).toBeNull();
+    await userEvent.click(dialog.getByRole("button", { name: "Archive" }));
+    await waitFor(() =>
+      expect(args.actions.onArchive).toHaveBeenCalledWith(expect.objectContaining({ id: "agent" }), true),
+    );
+    await expect(args.actions.onDelete).not.toHaveBeenCalled();
+  },
+};
+
+/** A Plan Writer learns why a draft with checkpoints can't be deleted, and who can archive it. */
+export const PlanWriterDeletingADraftWithCheckpoints: Story = {
+  args: { plans: withCheckpoints, actions: allowed({ canAdmin: false }) },
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "More for 2027 allocations, Nov 9" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await waitFor(() => expect(dialog.getByText(/A Plan Admin can archive it/)).toBeVisible());
+    await expect(dialog.queryByRole("button", { name: "Archive" })).toBeNull();
+  },
+};
+
 /** Archiving a frozen plan hides it from the list. It can be undone, so it doesn't ask. */
 export const ArchivingAFrozenPlan: Story = {
   play: async ({ args, canvas }) => {
