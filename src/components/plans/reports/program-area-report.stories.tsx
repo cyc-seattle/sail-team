@@ -311,7 +311,7 @@ export const Editing: Story = {
     const programs = canvas.getByRole("grid", { name: "Programs" });
     const guppies = within(programs).getByRole("row", { name: /Guppies/ });
     await change(within(guppies).getAllByRole("gridcell")[2]!, "Sailors per coach of Guppies", "8");
-    const offerings = canvas.getByRole("grid", { name: "Offering assumptions" });
+    const offerings = canvas.getByRole("grid", { name: "Summer offerings" });
     const week1 = within(offerings).getAllByRole("row", { name: /Week 1/ })[0]!;
     await change(within(week1).getByRole("gridcell", { name: "$395" }), "Fee of Guppies Week 1", "425");
     await expect(canvas.getByRole("region", { name: "Changes" })).toHaveTextContent("2 unsaved changes");
@@ -326,9 +326,9 @@ export const Editing: Story = {
 export const WrongValue: Story = {
   ...Editing,
   play: async ({ canvas }) => {
-    const offerings = canvas.getByRole("grid", { name: "Offering assumptions" });
+    const offerings = canvas.getByRole("grid", { name: "Summer offerings" });
     const week1 = within(offerings).getAllByRole("row", { name: /Week 1/ })[0]!;
-    await change(within(week1).getAllByRole("gridcell")[4]!, "Target of Guppies Week 1", "6.5");
+    await change(within(week1).getAllByRole("gridcell")[5]!, "Target of Guppies Week 1", "6.5");
     await expect(within(week1).getByText("Enter a whole number")).toBeVisible();
     await expect(canvas.getByRole("button", { name: "Save" })).toBeDisabled();
   },

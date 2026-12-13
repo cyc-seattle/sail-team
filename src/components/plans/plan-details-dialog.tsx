@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NOTE_LENGTH } from "@/model/notes";
 
 export interface PlanDetails {
   name: string;
@@ -19,7 +20,6 @@ export interface PlanDetails {
 }
 
 /** The longest note platform keeps. */
-const NOTE_LENGTH = 280;
 
 export interface PlanDetailsDialogProps {
   /** What the button that opens it says. */

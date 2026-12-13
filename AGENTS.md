@@ -166,7 +166,7 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   from a date. A program area's Assumptions, open at first for whoever can change them, are the area's notes, staff time
   and fixed costs, then Programs (each program's settings, with its notes), then each offering's fee, target, capacity
   and note, by program (`area-assumptions.tsx`), each a Data Table. On a draft, a Plan Writer changes them in place
-  (`src/hooks/use-plan-edits.ts`, `src/directus/plan-edits.ts`): notes save as they're written, and the rest are held
+  (`src/hooks/use-plan-edits.ts`, `src/directus/plan-edits.ts`): its notes and its programs' notes save as they're written, and the rest, each offering's note included, are held
   (`useHeldTable`) until the Changes Bar's Save, which writes each table's rows in one request and waits for platform's
   new numbers. A draft's
   Assumptions groups the Operations Plan's inputs under Staff, Revenue, Resources, Other costs and Calendar, and a Plan

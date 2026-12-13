@@ -45,7 +45,7 @@ export function TextEditor({
 }: EditorProps<string | null> & { maxLength?: number | undefined }) {
   const [v, setV] = useState(value ?? "");
   const get = () => v.trim() || null;
-  return (
+  const input = (
     <Input
       autoFocus
       aria-label={label}
@@ -56,6 +56,15 @@ export function TextEditor({
       onBlur={() => p.commit(get(), null)}
       className="h-8 min-w-32 bg-card"
     />
+  );
+  if (maxLength === undefined) {
+    return input;
+  }
+  return (
+    <span className="grid gap-0.5">
+      {input}
+      <span className="text-xs font-normal text-muted-foreground">{maxLength - v.length} characters left</span>
+    </span>
   );
 }
 

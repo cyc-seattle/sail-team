@@ -788,9 +788,9 @@ async function assumptions(page: Page) {
 /** The camp's program's notes in the assumptions, named for its product. */
 const program = async (page: Page) => (await assumptions(page)).getByRole("region", { name: /Beginner camp/ });
 
-/** A table in the assumptions, by its name, whether it can be changed or not. */
+/** A table in the assumptions, by its name or the end of it, whether it can be changed or not. */
 const assumptionsTable = async (page: Page, name: string) =>
-  (await assumptions(page)).locator(`table[aria-label="${name}"]`);
+  (await assumptions(page)).locator(`table[aria-label$="${name}"]`);
 
 /** The camp's program's settings, in Programs: its staff level, then its sailors per coach. */
 const STAFF_LEVEL = 1;
@@ -798,13 +798,10 @@ const SAILORS = 2;
 const programRow = async (page: Page) =>
   (await assumptionsTable(page, "Programs")).locator("tbody tr", { hasText: "Beginner camp" });
 
-/** The camp's offering's fee, in the assumptions' offerings. */
-const FEE = 3;
+/** The camp's offering's fee, in the assumptions' offerings, after its session, start, end and term. */
+const FEE = 4;
 const offeringCell = async (page: Page, column: number) =>
-  (await assumptionsTable(page, "Offering assumptions"))
-    .locator("tbody tr", { hasText: OFFERING })
-    .locator("td")
-    .nth(column);
+  (await assumptionsTable(page, " offerings")).locator("tbody tr", { hasText: OFFERING }).locator("td").nth(column);
 
 /** Changes a cell of an editable table: click it, type, then Enter. */
 async function change(page: Page, cell: Locator, value: string) {

@@ -3,12 +3,15 @@ import { BooleanCheck } from "@/components/boolean-check";
 import { numberCheck } from "@/components/data-table/checks";
 import { DataTable, type DataColumn } from "@/components/data-table/data-table";
 import { InlineMarkdown } from "@/components/inline-markdown";
-import type { FixedCost, StaffTime } from "@/model/assumptions";
+import { byAccount, byChargedTo, type FixedCost, type StaffTime } from "@/model/assumptions";
+import { formatDay } from "@/model/dates";
+import { NOTE_LENGTH } from "@/model/notes";
 import type { PlanWarning, ProgramSettings, ReportOffering } from "@/model/reports";
 import { about, placeOf, programWarnings } from "@/model/warnings";
 import { useHeldTable } from "../held-table";
 import { Money } from "../money";
 import { NoteInfo } from "../note-info";
+import { SectionPair } from "./report-page";
 import { usePlanEditing } from "../plan-editing";
 import { WarningMark } from "../warning-mark";
 import { CollapsibleSection } from "./collapsible-section";
@@ -16,8 +19,9 @@ import { EditableNotes } from "./editable-notes";
 import { NotesList } from "./notes-list";
 
 const none = <span className="text-muted-foreground">—</span>;
-const shortDay = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-const day = (date: string) => shortDay.format(new Date(`${date}T00:00:00Z`));
+/** By what they're charged to, then in the order of the chart of accounts, so each group comes in order. */
+const inOrder = <T extends Parameters<typeof byAccount>[0][number] & { charged_to: string }>(rows: T[]) =>
+  byChargedTo(rows).flatMap((g) => byAccount(g.rows));
 
 /** A titled part of the assumptions, such as Programs. Not a landmark: the report's own sections have the same names. */
 function Part({ title, children }: { title: string; children: ReactNode }) {
@@ -135,10 +139,12 @@ const byProgram = (a: ReportOffering, b: ReportOffering) =>
 
 /** Each offering's fee, target, capacity and note, by program, which a Plan Writer changes in place. */
 function OfferingsGrid({
+  area,
   offerings,
   warnings,
   year,
 }: {
+  area: string;
   offerings: ReportOffering[];
   warnings: PlanWarning[];
   year?: number | undefined;
@@ -176,12 +182,18 @@ function OfferingsGrid({
           </span>
         ),
       },
+      // An offering from before planned sessions may have no dates.
       {
         id: "starts_on",
-        header: "Dates",
+        header: "Start",
         className: "tabular-nums",
-        // An offering from before planned sessions may have no dates.
-        render: (o) => (o.starts_on && o.ends_on ? `${day(o.starts_on)} – ${day(o.ends_on)}` : none),
+        render: (o) => (o.starts_on ? formatDay(o.starts_on) : none),
+      },
+      {
+        id: "ends_on",
+        header: "End",
+        className: "tabular-nums",
+        render: (o) => (o.ends_on ? formatDay(o.ends_on) : none),
       },
       { id: "term", header: "Term" },
       {
@@ -213,7 +225,7 @@ function OfferingsGrid({
         header: "Note",
         className: "min-w-48 whitespace-normal",
         render: (o) => o.note && <InlineMarkdown text={o.note} />,
-        editor: () => ({ type: "text", maxLength: 280 }),
+        editor: () => ({ type: "text", maxLength: NOTE_LENGTH }),
       },
     ],
     [warnings],
@@ -222,7 +234,7 @@ function OfferingsGrid({
   return (
     <DataTable
       // Not "Offerings", which names the report's own table on the same page.
-      label="Offering assumptions"
+      label={`${area} offerings`}
       rows={rows}
       columns={columns}
       groupBy={(o) => o.program}
@@ -254,7 +266,7 @@ function StaffTimeGrid({ lines, warnings }: { lines: StaffTime[]; warnings: Plan
   );
   const rows = useMemo(
     (): StaffRow[] =>
-      lines.map((l) => ({
+      inOrder(lines).map((l) => ({
         id: l.key,
         account: l.account.number,
         name: l.name,
@@ -344,7 +356,7 @@ function BudgetGrid({
   const editing = usePlanEditing();
   const rows = useMemo(
     (): CostRow[] =>
-      lines.map((c) => ({
+      inOrder(lines).map((c) => ({
         id: c.key,
         account: c.account.number,
         name: c.name,
@@ -371,6 +383,7 @@ function BudgetGrid({
         render: (c) => (c.amount_cents === null ? none : <Money cents={c.amount_cents} whole />),
         editor: () => ({ type: "money" }),
         validate: (v) => (v === null ? "Enter an amount" : null),
+        total: (rows) => <Money cents={rows.reduce((n, c) => n + (c.amount_cents ?? 0), 0)} whole />,
       },
       ...(cost
         ? [
@@ -385,7 +398,6 @@ function BudgetGrid({
     [cost, warnings],
   );
   const edits = useHeldTable("plan_budget_lines", rows, columns, !!editing?.can.fixedCosts);
-  if (lines.length === 0) return null;
   return (
     <Part title={title}>
       <DataTable
@@ -441,17 +453,15 @@ export function AreaAssumptions({
           ) : (
             <NotesList notes={notes} label={`${area} notes`} />
           )}
-          {(staffTime.length > 0 || fixedCosts.length > 0) && (
-            <div className="grid items-start gap-x-8 gap-y-6 lg:grid-cols-2 *:min-w-0">
-              {staffTime.length > 0 && (
-                <Part title="Staff time outside programs">
-                  <StaffTimeGrid lines={staffTime} warnings={warnings} />
-                </Part>
-              )}
-              <BudgetGrid title="Fixed costs" lines={costs} cost warnings={warnings} />
-              <BudgetGrid title="Revenue" lines={revenue} cost={false} warnings={warnings} />
-            </div>
+          {staffTime.length > 0 && (
+            <Part title="Staff time outside programs">
+              <StaffTimeGrid lines={staffTime} warnings={warnings} />
+            </Part>
           )}
+          <SectionPair>
+            {costs.length > 0 && <BudgetGrid title="Fixed costs" lines={costs} cost warnings={warnings} />}
+            {revenue.length > 0 && <BudgetGrid title="Revenue" lines={revenue} cost={false} warnings={warnings} />}
+          </SectionPair>
         </section>
         <Part title="Programs">
           <ProgramsTable programs={programs} warnings={warnings} />
@@ -474,7 +484,7 @@ export function AreaAssumptions({
         </Part>
         {offerings.length > 0 && (
           <Part title="Offerings">
-            <OfferingsGrid offerings={offerings} warnings={warnings} year={year} />
+            <OfferingsGrid area={area} offerings={offerings} warnings={warnings} year={year} />
           </Part>
         )}
       </div>

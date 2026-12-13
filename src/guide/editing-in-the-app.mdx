@@ -18,8 +18,9 @@ have to reach the data directly. Don't assume anyone will use it otherwise.
 ## Editing in a table
 
 A list people keep up, such as Inventory's assets or a program area's assumptions, is a Data Table
-(`src/components/data-table/`), changed in place like a spreadsheet. Every table people change edits this way, on every
-page. Read-only reports keep plain tables.
+(`src/components/data-table/`), changed in place like a spreadsheet. Every table people change edits this way, but for a
+draft's Assumptions page, which still holds its values in fields (below) until it moves to Data Tables. Read-only reports
+keep plain tables.
 
 - Click a cell, or press Enter or F2 on it, to change it. Arrow keys move between cells, Tab and Shift+Tab move along,
   Enter keeps the change and moves down, and Escape puts the cell back.
@@ -35,7 +36,8 @@ page. Read-only reports keep plain tables.
 - Changes are kept while a filter or a search hides their rows, and still counted in the bar.
 - Rows are grouped, each group with its count and totals, and a group closes to that line. Headers sort.
 - Edit only what's simple in its cell: text, a choice, an amount, or a day (`DatePicker`). What changes which other
-  fields apply, such as an asset's kind, and what's seldom changed, such as a note, stays in the row's ⋯ menu.
+  fields apply, such as an asset's kind, and what's seldom changed, such as an asset's note, stays in the row's ⋯ menu.
+  A note changed as often as the rest of its row, such as an offering's on its program area's Assumptions, is a column.
 - Someone who can't edit gets the same table, read only, with no ticks.
 
 ## Changing a plan on its report

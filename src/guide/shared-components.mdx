@@ -90,7 +90,9 @@ does will look a little different from every other page, and drift further each 
       </td>
     </tr>
     <tr>
-      <td>A section that starts closed</td>
+      <td>
+        A section that starts closed, or open for someone who's there to change it (<code>defaultOpen</code>)
+      </td>
       <td>
         <code>CollapsibleSection</code> (<code>plans/reports/</code>)
       </td>
@@ -152,7 +154,14 @@ does will look a little different from every other page, and drift further each 
     <tr>
       <td>A list people change in place, like a spreadsheet</td>
       <td>
-        <code>DataTable</code> (<code>data-table/</code>)
+        <code>DataTable</code> (<code>data-table/</code>), with <code>useDrafts</code>, or <code>useHeldTable</code> (
+        <code>plans/</code>) for a plan's rows
+      </td>
+    </tr>
+    <tr>
+      <td>Changes held in a page's tables, with Discard and Save</td>
+      <td>
+        <code>ChangesBar</code> (<code>changes-bar.tsx</code>)
       </td>
     </tr>
     <tr>
