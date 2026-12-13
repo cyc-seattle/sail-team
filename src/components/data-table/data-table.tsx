@@ -81,6 +81,8 @@ export function DataTable<T extends { id: string }>({
   columns,
   groupBy,
   groupLabel,
+  groupHead,
+  groupEnd,
   rowLabel,
   edits,
   rowActions,
@@ -96,6 +98,10 @@ export function DataTable<T extends { id: string }>({
   /** What rows are grouped by. Groups come in the order they first appear in `rows`. Without it, rows aren't grouped. */
   groupBy?: ((row: T) => string) | undefined;
   groupLabel?: ((group: string) => string) | undefined;
+  /** How a group's heading shows, such as with its account number, when that's more than its label. Nothing in it is a control. */
+  groupHead?: ((group: string) => ReactNode) | undefined;
+  /** What follows a group's heading, outside the button that opens and closes it, such as its warnings. */
+  groupEnd?: ((group: string) => ReactNode) | undefined;
   /** A row's name, for screen readers and for saying which row couldn't be saved. */
   rowLabel: (row: T) => string;
   /** The changes held over `rows`, when the person can change them. */
@@ -364,8 +370,10 @@ export function DataTable<T extends { id: string }>({
                         ) : (
                           <ChevronRightIcon className="size-4" aria-hidden />
                         )}
-                        {name} <span className="font-normal text-muted-foreground tabular-nums">{g.rows.length}</span>
+                        {groupHead?.(g.key) ?? name}{" "}
+                        <span className="font-normal text-muted-foreground tabular-nums">{g.rows.length}</span>
                       </button>
+                      {groupEnd?.(g.key)}
                     </TableHead>
                     {totals ? totalCells(g.rows.map((r) => r.original)) : null}
                   </TableRow>

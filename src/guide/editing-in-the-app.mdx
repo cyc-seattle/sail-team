@@ -18,9 +18,8 @@ have to reach the data directly. Don't assume anyone will use it otherwise.
 ## Editing in a table
 
 A list people keep up, such as Inventory's assets or a program area's assumptions, is a Data Table
-(`src/components/data-table/`), changed in place like a spreadsheet. Every table people change edits this way, but for a
-draft's Assumptions page, which still holds its values in fields (below) until it moves to Data Tables. Read-only reports
-keep plain tables.
+(`src/components/data-table/`), changed in place like a spreadsheet. Every table people change edits this way, on every
+page. Read-only reports keep plain tables.
 
 - Click a cell, or press Enter or F2 on it, to change it. Arrow keys move between cells, Tab and Shift+Tab move along,
   Enter keeps the change and moves down, and Escape puts the cell back.
@@ -48,14 +47,14 @@ and Calendar (`usePlanEdits` in `src/hooks/use-plan-edits.ts`). Its numbers are 
 
 - Notes save as they're written (`EditableNotes`): click a note to change it, Enter or clicking away saves it, Escape
   puts it back, and a blank note is dropped. Add note, above the list, opens a new one at the top. A note holds 280 characters at most. Delete saves at once, with Undo.
-- A program area's assumptions are Data Tables: its staff time and fixed costs, its programs' settings, and its
-  offerings' fee, target, capacity and note, each held among the report's changes (`useHeldTable`). The Offerings
-  report shows target and capacity, and has no fee.
-- On Assumptions, a value that changes the numbers is held in place (`HeldNumber`, `HeldSelect`, `HeldDate`): tinted
-  like a Data Table's changed cell, with what it was on hover, and outlined in red with the reason when it's wrong.
+- Every table of inputs is a Data Table, its changes held among the report's others (`useHeldTable`): a program area's
+  staff time and fixed costs, its programs' settings, and its offerings' fee, target, capacity and note; and every
+  table on Assumptions. The Offerings report shows target and capacity, and has no fee.
+- A share is typed as a percent, and a rate by the hour may keep fractions of a cent, as L&I's does. Choosing several,
+  such as the kinds of product a charge applies to, holds them when the list closes; Escape leaves them as they were.
 - The Changes Bar counts a report's changes, with Discard and Save.
 - A list whose rows a person adds and removes, such as Salaried hours, does it in place too, held like any other change:
-  Add, under the table, opens a new row whose fields say what each still needs, and Remove, at a row's end, strikes it
+  Add, under the table, opens a new row whose cells say what each still needs, and Remove, at a row's end, strikes it
   through until Save, with Keep to undo it. A new row and a removed one each count as one change.
 - Save writes them, one request of each kind per table, then says it's recalculating until platform's new numbers
   arrive. A refused change stays held with why; the rest stay saved. Leaving the report with changes not saved asks
