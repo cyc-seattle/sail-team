@@ -138,9 +138,10 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   change. Its rows don't open: each program's and offering's name links to the area's Revenue and
   expenses, set to that one. Revenue and expenses is each account under its parent, amount only, from revenue to net
   (`areaStatementOf`), for the whole area, a program or an offering, from a dropdown beside its heading kept in the
-  address (`?for=`). Every amount opens on hover to how platform calculated it: an account's lines added up by name,
-  then each one's steps, and a cost split over offerings once, at its whole amount, where all its shares are there
-  (`explainLines` in `src/model/explain.ts`). Indirect costs open with the MTDC share they're by, which their P&L
+  address (`?for=`). An amount opens on hover to how platform calculated it: a line's steps, and a cost split over
+  offerings once, at its whole amount, where all its shares are there (`explainLines` in `src/model/explain.ts`). An
+  account with sublines leaves it to them, and a fixed cost (`isFixed`, by its line's key) and lines merged across
+  offerings open to nothing, these until platform stores what they're calculated from (cyc-seattle/platform#554). Indirect costs open with the MTDC share they're by, which their P&L
   row states once (cyc-seattle/platform#552); each indirect line says only "× MTDC share". An offering's bonus share
   in older results adds one step, its term's bonus at its rate of the term's bonus base (`withBonusesExplained`).
   Where a program has a bonus (`plan_result_bonus_programs`), Offerings and Revenue and expenses switch together

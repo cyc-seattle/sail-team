@@ -8,7 +8,15 @@ export interface ExplainedLine {
   /** Platform's steps, the result first, one a line. None in results from before platform explained them. */
   explanation?: string | null | undefined;
   cost_center_id?: string | null | undefined;
+  /** The engine's key for the line, which says what kind it is, such as `budget:<id>` for a fixed cost. */
+  key?: string | undefined;
 }
+
+/**
+ * A line a planner entered as an amount: a fixed cost, a capital purchase, or a pool's share of a fixed cost. Its
+ * amount is what was entered, so there's nothing to explain.
+ */
+export const isFixed = (line: Pick<ExplainedLine, "key">) => /^(?:budget|capital|pool:.*:budget):/.test(line.key ?? "");
 
 /**
  * A share of a program or area cost starts with its own step, by the offering's own MTDC or evenly, then the whole
@@ -34,8 +42,13 @@ export function sumStep(total: number, parts: { cents: number; label: string }[]
   return `${formatCents(total)} = ${text}`;
 }
 
-/** The steps of lines with one name: its own, a cost's whole when they're its every share, or how many it adds up. */
+/**
+ * The steps of lines with one name: its own, or a cost's whole when they're its every share. None for a fixed cost, or
+ * for lines on several offerings that aren't one cost's shares, until platform stores what they're calculated from
+ * (cyc-seattle/platform#554).
+ */
 function groupSteps(name: string, lines: ExplainedLine[], cents: number): string[] | null {
+  if (lines.every(isFixed)) return null;
   const steps = lines.map((l) => l.explanation?.split("\n") ?? null);
   if (steps.some((s) => s === null)) return null;
   if (lines.length === 1) return steps[0]!;
@@ -43,7 +56,7 @@ function groupSteps(name: string, lines: ExplainedLine[], cents: number): string
   const [rest] = rests;
   if (rests.size === 1 && rest && resultOf(rest) === cents) return rest.split("\n");
   const centers = new Set(lines.map((l) => l.cost_center_id ?? ""));
-  if (centers.size > 1) return [`${formatCents(cents)} ${name}, on ${centers.size} offerings`];
+  if (centers.size > 1) return null;
   return [
     sumStep(
       cents,
@@ -56,7 +69,8 @@ function groupSteps(name: string, lines: ExplainedLine[], cents: number): string
 /**
  * How lines' amount is calculated, the result first, one step a line: the one line's own steps, or their sum by name
  * and then each name's. A cost split over offerings shows once, at its whole amount, where every share of it is here.
- * Null when a line has no explanation, as in results from before platform explained them.
+ * Null for a fixed cost, for lines merged across offerings, and when a line has no explanation, as in results from
+ * before platform explained them.
  */
 export function explainLines(lines: ExplainedLine[]): string | null {
   const own = lines.filter((l) => l.amount_cents !== 0);

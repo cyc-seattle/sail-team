@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { explainLines } from "../src/model/explain.ts";
+import { explainLines, isFixed } from "../src/model/explain.ts";
 
 const share = (offering: string, cents: number) => ({
   name: "Storage",
@@ -34,13 +34,30 @@ describe("an amount made of several lines, explained", () => {
     expect(explainLines([share("a", 10_000)])?.split("\n")[0]).toMatch(/^\$100\.00 = \$300\.00 Storage × /);
   });
 
-  it("says how many offerings a name adds up, when they aren't one cost's shares", () => {
+  it("is none for a fixed cost, a capital purchase, or a pool's share of a fixed cost", () => {
+    expect(
+      explainLines([
+        { ...share("a", 10_000), key: "budget:1" },
+        { ...share("b", 20_000), key: "budget:1" },
+      ]),
+    ).toBeNull();
+    expect(explainLines([{ ...share("a", 10_000), key: "budget:1" }])).toBeNull();
+    expect(
+      explainLines([
+        { name: "Trailer", amount_cents: 100, explanation: "$1.00, entered as a capital purchase", key: "capital:1" },
+      ]),
+    ).toBeNull();
+    expect(isFixed({ key: "pool:2:budget:1" })).toBe(true);
+    expect(isFixed({ key: "pool:2:labor:1" })).toBe(false);
+  });
+
+  it("is none for lines on several offerings that aren't one cost's shares, until cyc-seattle/platform#554", () => {
     expect(
       explainLines([
         { name: "Coach wages", amount_cents: 100, cost_center_id: "a", explanation: "$1.00 = 1 hour × $1.00" },
         { name: "Coach wages", amount_cents: 200, cost_center_id: "b", explanation: "$2.00 = 2 hours × $1.00" },
       ]),
-    ).toBe("$3.00 Coach wages, on 2 offerings");
+    ).toBeNull();
   });
 
   it("is none when a line has no explanation, as in results from before platform explained them", () => {
