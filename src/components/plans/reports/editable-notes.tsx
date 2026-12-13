@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { withNote } from "@/model/held-edits";
+import { NOTE_LENGTH } from "@/model/notes";
 import { notesOf } from "@/model/reports";
 
 type Status =
@@ -154,7 +155,6 @@ export function EditableNotes({
 }
 
 /** The most a note holds, as every note in the app. */
-const NOTE_LENGTH = 280;
 
 /** One note being written. Gives back its text, or null to put it back. */
 function NoteEditor({ text, label, onDone }: { text: string; label: string; onDone: (text: string | null) => void }) {

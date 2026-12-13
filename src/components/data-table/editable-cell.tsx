@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from "react";
 import { TableCell } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import { DateEditor, MoneyEditor, SelectEditor, TextEditor, type Editor, type Move } from "./editors";
+import { DateEditor, MoneyEditor, NumberEditor, SelectEditor, TextEditor, type Editor, type Move } from "./editors";
 
 /**
  * A body cell that shows its value, or its editor while it's being changed. The table moves focus and handles keys; a
@@ -49,7 +49,9 @@ export function EditableCell({
   if (editing && editor) {
     const p = { label, commit: onCommit, cancel: onCancel };
     if (editor.type === "text") {
-      body = <TextEditor value={value as string | null} {...p} />;
+      body = <TextEditor value={value as string | null} maxLength={editor.maxLength} {...p} />;
+    } else if (editor.type === "number") {
+      body = <NumberEditor value={value as number | string | null} {...p} />;
     } else if (editor.type === "money") {
       body = <MoneyEditor value={value as number | null} {...p} />;
     } else if (editor.type === "date") {

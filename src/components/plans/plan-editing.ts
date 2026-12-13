@@ -2,7 +2,7 @@ import { createContext, useContext } from "react";
 import type { FieldRef, HeldEdits, HeldTable, HeldValue } from "@/model/held-edits";
 
 /**
- * What a report may change, a Program Plan's or Assumptions, and the changes held until Apply. Without it, the report
+ * What a report may change, a Program Plan's or Assumptions, and the changes held until Save. Without it, the report
  * is read only.
  */
 export interface PlanEditing {

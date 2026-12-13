@@ -86,7 +86,7 @@ function Problem({ id, held }: { id: string; held: Held | undefined }) {
 }
 
 /**
- * A number held until Apply when it's changed: typed, then kept on Enter or leaving the field. Escape puts back what
+ * A number held until Save when it's changed: typed, then kept on Enter or leaving the field. Escape puts back what
  * was there.
  */
 export function HeldNumber({
@@ -161,7 +161,7 @@ export function HeldNumber({
 }
 
 /**
- * Text held until Apply when it's changed, such as a rate's unit: typed, then kept on Enter or leaving the field.
+ * Text held until Save when it's changed, such as a rate's unit: typed, then kept on Enter or leaving the field.
  * Escape puts back what was there. It can't be left blank.
  */
 export function HeldText({ refTo, was, label }: { refTo: FieldRef; was: string; label: string }) {
@@ -206,7 +206,7 @@ export function HeldText({ refTo, was, label }: { refTo: FieldRef; was: string; 
   );
 }
 
-/** A set of choices held until Apply, such as the kinds of product a charge applies to. None chosen is stored as none. */
+/** A set of choices held until Save, such as the kinds of product a charge applies to. None chosen is stored as none. */
 export function HeldChoices({
   refTo,
   was,
@@ -254,7 +254,7 @@ export function HeldChoices({
 }
 
 /**
- * A choice held until Apply that may change more than one field, such as what salaried hours are charged to, from
+ * A choice held until Save that may change more than one field, such as what salaried hours are charged to, from
  * options in groups. It's tinted when any of `held` is, with what it was on hover, and says what's wrong under it.
  */
 export function HeldPicker({
@@ -313,7 +313,7 @@ export function HeldPicker({
 
 const NONE = "__none";
 
-/** A choice held until Apply, such as a program's staff level. */
+/** A choice held until Save, such as a program's staff level. */
 export function HeldSelect({
   refTo,
   was,
@@ -355,7 +355,7 @@ export function HeldSelect({
   );
 }
 
-/** A day held until Apply, such as a closed day's date, chosen from a calendar. It can't be cleared. */
+/** A day held until Save, such as a closed day's date, chosen from a calendar. It can't be cleared. */
 export function HeldDate({ refTo, was, label }: { refTo: FieldRef; was: string; label: string }) {
   const editing = usePlanEditing()!;
   const held = editing.edits[heldKey(refTo)];

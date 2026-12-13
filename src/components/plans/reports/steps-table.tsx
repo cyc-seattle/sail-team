@@ -19,8 +19,6 @@ import {
 } from "@/model/reports";
 import { placeOf } from "@/model/warnings";
 import { cn } from "@/lib/utils";
-import { HeldNumber } from "../held-field";
-import { usePlanEditing } from "../plan-editing";
 import { Figure } from "../figure";
 import { Money } from "../money";
 import { NoteInfo } from "../note-info";
@@ -48,7 +46,7 @@ export interface StepsRow {
   offerings: ReportOffering[] | null;
   /** How platform calculated its revenue, which it opens to in all. */
   how?: string | null | undefined;
-  /** The offering it is, whose fee, target, capacity and break even it shows. */
+  /** The offering it is, whose target, capacity and break even it shows. */
   offering?: ReportOffering | undefined;
   /** What a program area spends outside its programs, such as its director's time, over all its offerings: never ranked. */
   charged?: boolean;
@@ -62,13 +60,6 @@ export interface StepsFooterRow extends StepsRow {
   /** Shown only by name, not in a ranked list. */
   grouped?: boolean;
 }
-
-/** An offering's own value, as the plan sets it. */
-const offeringFields = {
-  capacity: { name: "capacity", kind: "count" },
-  target_enrollment: { name: "target", kind: "count" },
-  price_cents: { name: "fee", kind: "dollars" },
-} as const;
 
 /** The engine's warnings about one offering's break even or capacity, from the given codes. */
 const offeringWarnings = (warnings: PlanWarning[], o: ReportOffering, codes: string[]) =>
@@ -102,65 +93,28 @@ function Breakeven({ offering: o, warnings }: { offering: ReportOffering; warnin
   );
 }
 
-/**
- * An offering's capacity, target or fee: changed in place, held until Apply, when the report can change it. A capacity
- * left blank takes the target. Its capacity is marked when its boats seat fewer.
- */
+/** An offering's target or capacity, which its program area's Assumptions change. Its capacity is marked when its boats seat fewer. */
 function OfferingNumber({
   offering: o,
   field,
   warnings,
 }: {
   offering: ReportOffering;
-  field: keyof typeof offeringFields;
+  field: "target" | "capacity";
   warnings: PlanWarning[];
 }) {
-  const editing = usePlanEditing();
   const marks = field === "capacity" ? offeringWarnings(warnings, o, ["capacity_below_max"]) : [];
-  if (!editing?.can.offerings) {
-    return (
-      <Marked warnings={marks}>
-        {field === "price_cents" ? (
-          <Money cents={o.fee_cents} whole />
-        ) : (
-          count(field === "capacity" ? o.capacity : o.estimated)
-        )}
-      </Marked>
-    );
-  }
-  const { name, kind } = offeringFields[field];
-  const was =
-    field === "capacity"
-      ? o.capacity_set
-        ? o.capacity
-        : null
-      : field === "target_enrollment"
-        ? o.estimated
-        : o.fee_cents;
-  return (
-    <TableCell className="py-1 text-right">
-      <span className="inline-flex items-center gap-1">
-        <WarningMark warnings={marks} />
-        <HeldNumber
-          refTo={{ table: "plan_offerings", id: o.key, field }}
-          was={was}
-          kind={kind}
-          optional={field === "capacity"}
-          label={`${o.program} ${o.session} ${name}`}
-        />
-      </span>
-    </TableCell>
-  );
+  return <Marked warnings={marks}>{count(field === "capacity" ? o.capacity : o.estimated)}</Marked>;
 }
 
 /**
- * The columns before the money: per participant, its target and capacity, with an offering's fee and break even when
- * the table lists offerings; per hour, its hours.
+ * The columns before the money: per participant, its target and capacity, with an offering's break even when the table
+ * lists offerings; per hour, its hours.
  */
 const inputHeads = (per: Per, offerings: boolean): string[] =>
   per === "participant"
     ? offerings
-      ? ["Fee", "Target", "Capacity", "Break even"]
+      ? ["Target", "Capacity", "Break even"]
       : ["Target", "Capacity"]
     : per === "hour"
       ? ["Hours"]
@@ -172,7 +126,7 @@ const help: Record<string, string> = {
     "The time of its activities, start to end, and of those its activity blocks share, but for travel, setup and clean up. Time ashore counts",
 };
 
-/** A row's columns before the money: an offering's own, or its offerings' added up, with no fee or break even. */
+/** A row's columns before the money: an offering's own, or its offerings' added up, with no break even. */
 function InputCells({
   row,
   per,
@@ -192,8 +146,7 @@ function InputCells({
       <Num>{hoursText(o.activity_hours ?? null)}</Num>
     ) : (
       <>
-        <OfferingNumber offering={o} field="price_cents" warnings={warnings} />
-        <OfferingNumber offering={o} field="target_enrollment" warnings={warnings} />
+        <OfferingNumber offering={o} field="target" warnings={warnings} />
         <OfferingNumber offering={o} field="capacity" warnings={warnings} />
         <Breakeven offering={o} warnings={warnings} />
       </>
@@ -205,7 +158,6 @@ function InputCells({
   if (per === "hour") return <Num>{hoursText(hoursOf(all))}</Num>;
   return (
     <>
-      {listsOfferings && <Num />}
       <Num>{count(all.reduce((t, o) => t + o.estimated, 0))}</Num>
       <Num>{count(all.reduce((t, o) => t + o.capacity, 0))}</Num>
       {listsOfferings && <Num />}
@@ -366,7 +318,7 @@ export interface StepsTableProps {
   /** What each row's revenue and costs are a share of, in all. */
   share: Steps;
   per: Per;
-  /** Whether its rows are offerings, with their fee and break even per participant. */
+  /** Whether its rows are offerings, with their break even per participant. */
   offerings?: boolean;
   /** Warnings about an offering's numbers, marked beside them. */
   warnings?: PlanWarning[];

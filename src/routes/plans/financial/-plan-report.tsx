@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { ApplyBar } from "@/components/plans/apply-bar";
+import { ChangesBar } from "@/components/changes-bar";
 import { FinancialPlanActions } from "@/components/plans/financial-plan-actions";
 import { PlanEditingProvider } from "@/components/plans/plan-editing";
 import { OlderNumbers } from "@/components/plans/older-numbers";
@@ -108,7 +108,7 @@ function Found({ data, stuck, report }: { data: FinancialPlan; stuck: boolean; r
           <Report plan={data} inputs={inputs} report={report} />
         </PlanEditingProvider>
       )}
-      <ApplyBar {...bar} />
+      <ChangesBar {...bar} />
     </ReportPage>
   );
 }

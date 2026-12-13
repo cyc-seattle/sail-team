@@ -33,7 +33,7 @@ export interface OfferingsTableProps {
 
 /**
  * Offerings by term, then program, each from revenue to net, in all, for each participant, or for each hour of
- * activity, in a Steps Table. Per participant, each offering's fee, target, capacity and break even come first; per
+ * activity, in a Steps Table. Per participant, each offering's target, capacity and break even come first; per
  * hour, its hours. Each program's and offering's name links to its revenue and expenses.
  */
 export function OfferingsTable({ offerings, lines, explained, warnings, year, per, linkTo }: OfferingsTableProps) {

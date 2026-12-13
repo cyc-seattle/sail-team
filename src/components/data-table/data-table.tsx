@@ -9,15 +9,13 @@ import {
   useTable,
 } from "@tanstack/react-table";
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, ChevronDownIcon, ChevronRightIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import type { RowChange } from "./drafts";
 import { EditableCell } from "./editable-cell";
 import type { Editor, Move } from "./editors";
-import { useDrafts } from "./use-drafts";
 
 export type { RowChange } from "./drafts";
 export type { Editor } from "./editors";
@@ -43,6 +41,18 @@ export interface DataColumn<T> {
   className?: string;
 }
 
+/**
+ * The changes held over a table's rows, which the page keeps and saves, so every table on it shares one Changes Bar:
+ * `useDrafts`, or a plan's held changes.
+ */
+export interface TableEdits<T> {
+  /** Every row, with its held changes. */
+  rows: T[];
+  set: (id: string, field: keyof T, value: unknown) => void;
+  isHeld: (id: string, field: string) => boolean;
+  errorFor: (id: string, field: string) => string | undefined;
+}
+
 const features = tableFeatures({
   rowSortingFeature,
   rowSelectionFeature,
@@ -58,11 +68,11 @@ const ACTIONS = "__actions";
 /**
  * A table people edit in place, like a spreadsheet. Rows are grouped, each group with its count and totals, and opens
  * and closes; headers sort. Click a cell, or press Enter or F2 on it, to change it; arrows, Tab and Shift+Tab move
- * between cells, Enter holds the change and moves down, and Escape cancels. Changes are held, tinted, until Save in
- * the bar at the foot, or Discard. A wrong value is outlined with the reason, and Save waits until it's fixed. Tick
- * rows to act on several at once (`bulkActions`). Without `editable`, it's read only, with no ticks.
+ * between cells, Enter holds the change and moves down, and Escape cancels. Changes are held in `edits`, tinted, until
+ * the page's Changes Bar saves or discards them. A wrong value is outlined with the reason. Tick rows to act on several
+ * at once (`bulkActions`). Without `edits`, it's read only, with no ticks.
  *
- * It knows nothing of where rows come from: `onSaveRow` saves one row's changes, and throws to keep them.
+ * It knows nothing of where rows come from, or how they're saved.
  */
 export function DataTable<T extends { id: string }>({
   label,
@@ -72,26 +82,24 @@ export function DataTable<T extends { id: string }>({
   groupBy,
   groupLabel,
   rowLabel,
-  editable,
+  edits,
   rowActions,
   bulkActions,
   rowClassName,
   empty,
-  reasonOf = (error) => (error instanceof Error ? error.message : "That didn't work. Try again."),
-  onSaveRow,
-  onHeldChange,
 }: {
   label: string;
   /** Every row, as saved. Changes to rows `show` hides are kept, and saved with the rest. */
   rows: T[];
   show?: (row: T) => boolean;
   columns: DataColumn<T>[];
-  /** What rows are grouped by. Groups come in the order they first appear in `rows`. */
-  groupBy: (row: T) => string;
-  groupLabel: (group: string) => string;
+  /** What rows are grouped by. Groups come in the order they first appear in `rows`. Without it, rows aren't grouped. */
+  groupBy?: ((row: T) => string) | undefined;
+  groupLabel?: ((group: string) => string) | undefined;
   /** A row's name, for screen readers and for saying which row couldn't be saved. */
   rowLabel: (row: T) => string;
-  editable: boolean;
+  /** The changes held over `rows`, when the person can change them. */
+  edits?: TableEdits<T> | undefined;
   /** The ⋯ menu at the end of a row. */
   rowActions?: (row: T) => ReactNode;
   /** Buttons for the ticked rows. `set` holds a change to a row, as editing its cell does. */
@@ -99,18 +107,9 @@ export function DataTable<T extends { id: string }>({
   rowClassName?: (row: T) => string | undefined;
   /** Shown in place of the rows when none are shown. */
   empty: ReactNode;
-  /** Why a save was refused, in words a person reads. */
-  reasonOf?: (error: unknown) => string;
-  /** Saves one row's held changes. Throws to keep them. */
-  onSaveRow: (change: RowChange<T>) => Promise<void>;
-  /** How many changes are held, so the page can warn before it's left. */
-  onHeldChange?: (count: number) => void;
 }) {
-  const validate = useCallback(
-    (field: keyof T, value: unknown) => columns.find((c) => c.id === field)?.validate?.(value) ?? null,
-    [columns],
-  );
-  const drafts = useDrafts(saved, validate);
+  const editable = !!edits;
+  const ticks = editable && !!bulkActions;
   const [active, setActive] = useState<Cell | null>(null);
   const [editing, setEditingState] = useState<Cell | null>(null);
   // Read when focus moves a frame later, after state may have changed.
@@ -120,21 +119,17 @@ export function DataTable<T extends { id: string }>({
     setEditingState(c);
   };
   const [closed, setClosed] = useState<Set<string>>(new Set());
-  const [saving, setSaving] = useState<{ kind: "idle" | "saving" } | { kind: "failed"; reason: string }>({
-    kind: "idle",
-  });
   const gridRef = useRef<HTMLTableElement>(null);
-
-  useEffect(() => onHeldChange?.(drafts.count), [drafts.count, onHeldChange]);
 
   // Filtered by what's saved, so a row doesn't vanish while it's being changed.
   const shownIds = useMemo(() => new Set(saved.filter(show).map((r) => r.id)), [saved, show]);
-  const data = useMemo(() => drafts.rows.filter((r) => shownIds.has(r.id)), [drafts.rows, shownIds]);
+  const held = edits?.rows ?? saved;
+  const data = useMemo(() => held.filter((r) => shownIds.has(r.id)), [held, shownIds]);
 
   const tableColumns = useMemo(() => {
     const col = createColumnHelper<typeof features, T>();
     return col.columns([
-      ...(editable ? [col.display({ id: SELECT, enableSorting: false })] : []),
+      ...(ticks ? [col.display({ id: SELECT, enableSorting: false })] : []),
       ...columns.map((c) =>
         col.accessor((r) => c.sortValue?.(r) ?? (r[c.id] as string | number | null) ?? (c.numeric ? 0 : ""), {
           id: c.id,
@@ -144,7 +139,7 @@ export function DataTable<T extends { id: string }>({
       ),
       col.display({ id: ACTIONS, enableSorting: false }),
     ]);
-  }, [columns, editable]);
+  }, [columns, ticks]);
 
   const table = useTable({
     features,
@@ -152,14 +147,15 @@ export function DataTable<T extends { id: string }>({
     data,
     getRowId: (r) => r.id,
     initialState: { sorting: [] },
-    enableRowSelection: editable,
+    enableRowSelection: ticks,
   });
 
   const leaves = table.getRowModel().rows;
   const groups = useMemo(() => {
-    const order = [...new Set(saved.map(groupBy))];
+    const keyOf = groupBy ?? (() => "");
+    const order = [...new Set(saved.map(keyOf))];
     return order
-      .map((key) => ({ key, rows: leaves.filter((r) => groupBy(r.original) === key) }))
+      .map((key) => ({ key, rows: leaves.filter((r) => keyOf(r.original) === key) }))
       .filter((g) => g.rows.length > 0);
   }, [saved, groupBy, leaves]);
   const navigable = groups.flatMap((g) => (closed.has(g.key) ? [] : g.rows));
@@ -236,30 +232,17 @@ export function DataTable<T extends { id: string }>({
   };
 
   const selected = table.getSelectedRowModel().rows.map((r) => r.id);
-  const save = async () => {
-    setSaving({ kind: "saving" });
-    for (const change of drafts.changes()) {
-      try {
-        await onSaveRow(change);
-        drafts.drop(change.saved.id);
-      } catch (error) {
-        setSaving({ kind: "failed", reason: `${rowLabel(change.next)}: ${reasonOf(error)}` });
-        return;
-      }
-    }
-    setSaving({ kind: "idle" });
-  };
 
   const totals = columns.some((c) => c.total);
   // Where the group's name and the footer's Total end, and totals begin.
   const firstTotal = totals ? columns.findIndex((c) => c.total) : columns.length;
-  const spanned = (editable ? 1 : 0) + firstTotal;
+  const spanned = (ticks ? 1 : 0) + firstTotal;
   const pinnedClass = (id: string) => {
     if (id === SELECT) {
       return "sticky left-0 z-10 w-10 min-w-10 bg-background in-data-[state=selected]:bg-muted";
     }
     return columns.find((c) => c.id === id)?.pinned
-      ? cn("sticky z-10 bg-background in-data-[state=selected]:bg-muted", editable ? "left-10" : "left-0")
+      ? cn("sticky z-10 bg-background in-data-[state=selected]:bg-muted", ticks ? "left-10" : "left-0")
       : "";
   };
   const totalCells = (rows: T[]) => (
@@ -275,11 +258,11 @@ export function DataTable<T extends { id: string }>({
 
   return (
     <div className="grid min-w-0 gap-2">
-      {editable && selected.length > 0 && bulkActions && (
+      {ticks && selected.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-sm" role="toolbar" aria-label="Ticked rows">
           <span className="font-medium">{selected.length} ticked</span>
           <div className="ml-auto flex flex-wrap gap-2">
-            {bulkActions(selected, drafts.set)}
+            {bulkActions!(selected, edits!.set)}
             <Button variant="ghost" size="sm" onClick={() => table.resetRowSelection()}>
               Untick all
             </Button>
@@ -339,52 +322,54 @@ export function DataTable<T extends { id: string }>({
           </TableHeader>
           {groups.map((g) => {
             const open = !closed.has(g.key);
-            const name = groupLabel(g.key);
+            const name = groupLabel?.(g.key) ?? g.key;
             const ticked = g.rows.filter((r) => r.getIsSelected()).length;
             return (
               <TableBody key={g.key}>
-                <TableRow highlight={false} className="*:bg-muted">
-                  {editable && (
-                    <TableCell className={pinnedClass(SELECT)}>
-                      <Checkbox
-                        aria-label={`Tick all ${name}`}
-                        checked={ticked === g.rows.length}
-                        indeterminate={ticked > 0 && ticked < g.rows.length}
-                        onCheckedChange={(v) => g.rows.forEach((r) => r.toggleSelected(!!v))}
-                      />
-                    </TableCell>
-                  )}
-                  <TableHead
-                    scope="rowgroup"
-                    colSpan={firstTotal + (totals ? 0 : 1)}
-                    className={pinnedClass(columns[0]!.id)}
-                  >
-                    <button
-                      type="button"
-                      className="inline-flex items-center gap-1.5 rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                      onClick={() =>
-                        setClosed((prev) => {
-                          const next = new Set(prev);
-                          if (open) {
-                            next.add(g.key);
-                          } else {
-                            next.delete(g.key);
-                          }
-                          return next;
-                        })
-                      }
-                      aria-expanded={open}
+                {groupBy && (
+                  <TableRow highlight={false} className="*:bg-muted">
+                    {ticks && (
+                      <TableCell className={pinnedClass(SELECT)}>
+                        <Checkbox
+                          aria-label={`Tick all ${name}`}
+                          checked={ticked === g.rows.length}
+                          indeterminate={ticked > 0 && ticked < g.rows.length}
+                          onCheckedChange={(v) => g.rows.forEach((r) => r.toggleSelected(!!v))}
+                        />
+                      </TableCell>
+                    )}
+                    <TableHead
+                      scope="rowgroup"
+                      colSpan={firstTotal + (totals ? 0 : 1)}
+                      className={pinnedClass(columns[0]!.id)}
                     >
-                      {open ? (
-                        <ChevronDownIcon className="size-4" aria-hidden />
-                      ) : (
-                        <ChevronRightIcon className="size-4" aria-hidden />
-                      )}
-                      {name} <span className="font-normal text-muted-foreground tabular-nums">{g.rows.length}</span>
-                    </button>
-                  </TableHead>
-                  {totals ? totalCells(g.rows.map((r) => r.original)) : null}
-                </TableRow>
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1.5 rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                        onClick={() =>
+                          setClosed((prev) => {
+                            const next = new Set(prev);
+                            if (open) {
+                              next.add(g.key);
+                            } else {
+                              next.delete(g.key);
+                            }
+                            return next;
+                          })
+                        }
+                        aria-expanded={open}
+                      >
+                        {open ? (
+                          <ChevronDownIcon className="size-4" aria-hidden />
+                        ) : (
+                          <ChevronRightIcon className="size-4" aria-hidden />
+                        )}
+                        {name} <span className="font-normal text-muted-foreground tabular-nums">{g.rows.length}</span>
+                      </button>
+                    </TableHead>
+                    {totals ? totalCells(g.rows.map((r) => r.original)) : null}
+                  </TableRow>
+                )}
                 {open &&
                   g.rows.map((row) => {
                     const name = rowLabel(row.original);
@@ -395,7 +380,7 @@ export function DataTable<T extends { id: string }>({
                         data-state={row.getIsSelected() ? "selected" : undefined}
                         className={rowClassName?.(row.original)}
                       >
-                        {editable && (
+                        {ticks && (
                           <TableCell className={pinnedClass(SELECT)}>
                             <Checkbox
                               aria-label={`Tick ${name}`}
@@ -418,8 +403,8 @@ export function DataTable<T extends { id: string }>({
                               active={active?.rowId === row.id && active.colId === c.id}
                               tabStop={tabStop?.rowId === row.id && tabStop.colId === c.id}
                               editing={editing?.rowId === row.id && editing.colId === c.id}
-                              held={drafts.isHeld(row.id, c.id)}
-                              error={drafts.errorFor(row.id, c.id)}
+                              held={!!edits?.isHeld(row.id, c.id)}
+                              error={edits?.errorFor(row.id, c.id)}
                               className={cn(pinnedClass(c.id), c.numeric && "text-right tabular-nums", c.className)}
                               onActivate={(edit) => {
                                 setActive(here);
@@ -428,7 +413,7 @@ export function DataTable<T extends { id: string }>({
                                 }
                               }}
                               onCommit={(v, move) => {
-                                drafts.set(row.id, c.id, v);
+                                edits!.set(row.id, c.id, v);
                                 setEditing(null);
                                 step(here, move);
                               }}
@@ -459,38 +444,6 @@ export function DataTable<T extends { id: string }>({
             </TableFooter>
           )}
         </Table>
-      )}
-      {editable && drafts.count > 0 && (
-        <div className="sticky bottom-0 z-20 flex flex-wrap items-center gap-x-3 gap-y-2 border-t bg-background py-3">
-          <span role="status" className="font-medium">
-            {drafts.count} unsaved {drafts.count === 1 ? "change" : "changes"}
-          </span>
-          {drafts.errorCount > 0 && (
-            <span className="text-sm text-destructive">
-              Fix the outlined {drafts.errorCount === 1 ? "cell" : "cells"} to save.
-            </span>
-          )}
-          {saving.kind === "failed" && (
-            <span role="alert" className="text-sm text-destructive">
-              {saving.reason}
-            </span>
-          )}
-          <div className="ml-auto flex gap-2">
-            <Button
-              variant="outline"
-              onClick={() => {
-                drafts.discard();
-                setSaving({ kind: "idle" });
-              }}
-              disabled={saving.kind === "saving"}
-            >
-              Discard
-            </Button>
-            <Button onClick={save} disabled={drafts.errorCount > 0 || saving.kind === "saving"}>
-              {saving.kind === "saving" ? "Working…" : "Save"}
-            </Button>
-          </div>
-        </div>
       )}
     </div>
   );

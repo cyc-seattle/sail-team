@@ -204,3 +204,17 @@ export function appliesTo(kinds: string[] | null): string {
   const names = kinds.map((k) => productKinds[k] ?? k);
   return names.length <= 2 ? names.join(" and ") : `${names.slice(0, -1).join(", ")}, and ${names.at(-1)}`;
 }
+
+/** Accounts in the order of the chart of accounts, then by name. */
+export const byAccount = <T extends { account: Account; name: string }>(rows: T[]) =>
+  [...rows].sort(
+    (a, b) =>
+      (a.account.number ?? "￿").localeCompare(b.account.number ?? "￿", undefined, { numeric: true }) ||
+      a.name.localeCompare(b.name),
+  );
+
+/** Rows grouped under what they're charged to, such as Management and general, in alphabetical order. */
+export const byChargedTo = <T extends { charged_to: string }>(rows: T[]) =>
+  [...new Set(rows.map((r) => r.charged_to))]
+    .sort((a, b) => a.localeCompare(b))
+    .map((title) => ({ title, rows: rows.filter((r) => r.charged_to === title) }));

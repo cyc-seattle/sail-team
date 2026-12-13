@@ -8,7 +8,6 @@ import {
   appliesTo,
   formatShare,
   productKinds,
-  type Account,
   type Bonus,
   type BonusProgram,
   type FixedCost,
@@ -17,6 +16,8 @@ import {
   type Rate,
   type StaffTime,
   targetFields,
+  byAccount,
+  byChargedTo,
 } from "@/model/assumptions";
 import { heldKey, isNewRow, newRowId, REMOVED, type HeldValue } from "@/model/held-edits";
 import { formatDay } from "@/model/dates";
@@ -38,20 +39,6 @@ const count = (value: number | null) => (value === null ? none : value.toLocaleS
 /** Whether a cost counts in MTDC, which its account sets. */
 const inMtdc = (counts: boolean) => <BooleanCheck checked={counts} label="In MTDC" />;
 const mtdc = "MTDC";
-
-/** Accounts in the order of the chart of accounts, then by name. */
-const byAccount = <T extends { account: Account; name: string }>(rows: T[]) =>
-  [...rows].sort(
-    (a, b) =>
-      (a.account.number ?? "￿").localeCompare(b.account.number ?? "￿", undefined, { numeric: true }) ||
-      a.name.localeCompare(b.name),
-  );
-
-/** Rows grouped under what they're charged to, such as Management and general, in alphabetical order. */
-const byChargedTo = <T extends { charged_to: string }>(rows: T[]) =>
-  [...new Set(rows.map((r) => r.charged_to))]
-    .sort((a, b) => a.localeCompare(b))
-    .map((title) => ({ title, rows: rows.filter((r) => r.charged_to === title) }));
 
 function Num({ children, className }: { children: ReactNode; className?: string }) {
   return <TableCell className={cn("text-right tabular-nums", className)}>{children}</TableCell>;
@@ -243,7 +230,7 @@ function Part({ title, shown, children }: { title: string; shown: boolean; child
 
 /**
  * The Operations Plan's inputs for the year, which every plan's numbers come from, in parts: Staff, Revenue,
- * Resources, Other costs and Calendar. A Plan Admin changes them in a draft, held until Apply.
+ * Resources, Other costs and Calendar. A Plan Admin changes them in a draft, held until Save.
  */
 export function OperationsAssumptionsView({
   assumptions: a,
@@ -354,7 +341,7 @@ const kindNames: Record<BookingTarget["kind"], string> = {
   pool: "Pools",
 };
 
-/** Holds a new row of salaried hours, with what it still needs, so Apply waits until it's chosen. */
+/** Holds a new row of salaried hours, with what it still needs, so Save waits until it's chosen. */
 function addBooking(editing: PlanEditing) {
   const id = newRowId();
   const ref = (field: string) => ({ table: BOOKINGS, id, field });
@@ -364,7 +351,7 @@ function addBooking(editing: PlanEditing) {
 }
 
 /**
- * One row of salaried hours: its position, what it's charged to, and its hours. Each is held until Apply where the
+ * One row of salaried hours: its position, what it's charged to, and its hours. Each is held until Save where the
  * person may change it, and a row is removed, or a new one dropped, from its last column.
  */
 function BookingRow({
@@ -490,7 +477,7 @@ function BookingRow({
 /**
  * The hours of each salaried position charged to a program, a program area, or a pool such as Management and general.
  * Its salary is split over these and the hours it coaches on salary. A position with none is charged to no program,
- * so where the person may, they add, change and remove them here, held until Apply.
+ * so where the person may, they add, change and remove them here, held until Save.
  */
 function SalariedHoursTable({ a, warnings }: { a: OperationsAssumptions; warnings: PlanWarning[] }) {
   const editing = usePlanEditing();
@@ -780,35 +767,6 @@ function ClosedDaysTable({ days, editable }: { days: OperationsAssumptions["clos
         ))}
       </RateTable>
     </TableSection>
-  );
-}
-
-/**
- * A plan's budget lines: its fixed costs, then any revenue, each under what it's charged to, such as Management and
- * general. Whether a cost counts in MTDC is set on its account, so it's shown, not changed, here.
- */
-export function BudgetLines({
-  costsTitle,
-  lines,
-  level,
-  warnings = [],
-}: {
-  costsTitle: string;
-  lines: FixedCost[];
-  level: 2 | 3;
-  warnings?: PlanWarning[];
-}) {
-  return (
-    <>
-      <BudgetTable title={costsTitle} lines={lines.filter((l) => !l.revenue)} cost level={level} warnings={warnings} />
-      <BudgetTable
-        title="Revenue"
-        lines={lines.filter((l) => l.revenue)}
-        cost={false}
-        level={level}
-        warnings={warnings}
-      />
-    </>
   );
 }
 

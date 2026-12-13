@@ -1,6 +1,9 @@
 import { ChevronDownIcon, MoreHorizontalIcon } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
-import { DataTable, type DataColumn, type RowChange } from "@/components/data-table/data-table";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ChangesBar, type ChangesStatus } from "@/components/changes-bar";
+import { validateBy } from "@/components/data-table/checks";
+import { DataTable, type DataColumn } from "@/components/data-table/data-table";
+import { useDrafts } from "@/components/data-table/use-drafts";
 import { Money } from "@/components/plans/money";
 import { NoteInfo } from "@/components/plans/note-info";
 import { Button } from "@/components/ui/button";
@@ -83,7 +86,8 @@ const gone = (asset: Asset, day: string) => !inService(asset, day) && asset.disp
 const sumValue = (lines: AssetLine[]) => <Money cents={lines.reduce((n, l) => n + (l.value_cents ?? 0), 0)} whole />;
 
 /**
- * The assets, by class or by location, as a table a Catalog Writer changes in place, saved only with Save. Ticked rows move to another
+ * The assets, by class or by location, as a table a Catalog Writer changes in place, saved only with the Changes Bar's
+ * Save, each changed asset in a request of its own, with its boat details. Ticked rows move to another
  * storage area at once. The ⋯ menu edits the rest in a dialog, disposes of an asset, or deletes one.
  */
 export function AssetTable({
@@ -201,49 +205,74 @@ export function AssetTable({
     ];
   }, [classes, areas, nameOf, showDisposed]);
 
-  const saveRow = async ({ saved, next }: RowChange<AssetLine>) => {
-    const asset = byId.get(saved.id)!;
-    await actions.onUpdate(asset, inputOf(asset, next));
+  const drafts = useDrafts(
+    lines,
+    useMemo(() => validateBy(columns), [columns]),
+  );
+  const [status, setStatus] = useState<ChangesStatus>({ kind: "idle" });
+  useEffect(() => onHeldChange(drafts.count), [drafts.count, onHeldChange]);
+  const save = async () => {
+    setStatus({ kind: "saving" });
+    for (const { saved, next } of drafts.changes()) {
+      const asset = byId.get(saved.id)!;
+      try {
+        await actions.onUpdate(asset, inputOf(asset, next));
+        drafts.drop(saved.id);
+      } catch (error) {
+        setStatus({ kind: "failed", reason: `${nameOf(next)}: ${refusalOf(error)}` });
+        return;
+      }
+    }
+    setStatus({ kind: "idle" });
   };
 
   return (
-    <DataTable
-      label="Assets"
-      rows={lines}
-      show={showLine}
-      columns={columns}
-      groupBy={keyOf}
-      groupLabel={labelOf}
-      rowLabel={nameOf}
-      editable={actions.canUpdate}
-      rowClassName={(l) => (gone(byId.get(l.id)!, day) ? "text-muted-foreground" : undefined)}
-      rowActions={(l) => (
-        <AssetMenu asset={byId.get(l.id)!} name={nameOf(l)} day={day} actions={actions} onPick={onPick} />
-      )}
-      bulkActions={(ids, set) => (
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
-            Move to…
-            <ChevronDownIcon aria-hidden />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start">
-            <DropdownMenuGroup>
-              {areas.map((a) => (
-                <DropdownMenuItem key={a.id} onClick={() => ids.forEach((id) => set(id, "location_id", a.id))}>
-                  {a.name}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
-      empty={
-        <p className="text-sm text-muted-foreground">{assets.length === 0 ? "No assets yet." : "No assets match."}</p>
-      }
-      reasonOf={refusalOf}
-      onSaveRow={saveRow}
-      onHeldChange={onHeldChange}
-    />
+    <>
+      <DataTable
+        label="Assets"
+        rows={lines}
+        show={showLine}
+        columns={columns}
+        groupBy={keyOf}
+        groupLabel={labelOf}
+        rowLabel={nameOf}
+        edits={actions.canUpdate ? drafts : undefined}
+        rowClassName={(l) => (gone(byId.get(l.id)!, day) ? "text-muted-foreground" : undefined)}
+        rowActions={(l) => (
+          <AssetMenu asset={byId.get(l.id)!} name={nameOf(l)} day={day} actions={actions} onPick={onPick} />
+        )}
+        bulkActions={(ids, set) => (
+          <DropdownMenu>
+            <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
+              Move to…
+              <ChevronDownIcon aria-hidden />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              <DropdownMenuGroup>
+                {areas.map((a) => (
+                  <DropdownMenuItem key={a.id} onClick={() => ids.forEach((id) => set(id, "location_id", a.id))}>
+                    {a.name}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+        empty={
+          <p className="text-sm text-muted-foreground">{assets.length === 0 ? "No assets yet." : "No assets match."}</p>
+        }
+      />
+      <ChangesBar
+        count={drafts.count}
+        errors={drafts.errorCount}
+        status={status}
+        onSave={() => void save()}
+        onDiscard={() => {
+          drafts.discard();
+          setStatus({ kind: "idle" });
+        }}
+      />
+    </>
   );
 }
 

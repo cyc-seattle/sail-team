@@ -1,6 +1,6 @@
 import type { Decorator } from "@storybook/react-vite";
 import { useState } from "react";
-import { ApplyBar, type ApplyStatus } from "../src/components/plans/apply-bar";
+import { ChangesBar, type ChangesStatus } from "../src/components/changes-bar";
 import { PlanEditingProvider, type PlanEditing } from "../src/components/plans/plan-editing";
 import { countHeld, heldErrors, hold, withoutRows, type HeldEdits } from "../src/model/held-edits";
 
@@ -14,12 +14,12 @@ export const storyStaffLevels = [
 
 /**
  * Renders a story as a Plan Writer sees a draft's report, `can` changing what they may change, with the bar at its foot.
- * Apply holds nothing and saves nothing; notes are kept only in the story.
+ * Save holds nothing and saves nothing; notes are kept only in the story.
  */
 export function withPlanEditing(can: Partial<PlanEditing["can"]> = {}): Decorator {
   return (Story) => {
     const [edits, setEdits] = useState<HeldEdits>({});
-    const [status, setStatus] = useState<ApplyStatus>({ kind: "idle" });
+    const [status, setStatus] = useState<ChangesStatus>({ kind: "idle" });
     const editing: PlanEditing = {
       edits,
       hold: (ref, was, value, error) => setEdits((prev) => hold(prev, ref, was, value, error)),
@@ -50,11 +50,11 @@ export function withPlanEditing(can: Partial<PlanEditing["can"]> = {}): Decorato
     return (
       <PlanEditingProvider value={editing}>
         <Story />
-        <ApplyBar
+        <ChangesBar
           count={countHeld(edits)}
           errors={heldErrors(edits)}
           status={status}
-          onApply={() => {
+          onSave={() => {
             setEdits({});
             setStatus({ kind: "recalculating" });
           }}

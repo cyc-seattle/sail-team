@@ -1,9 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { ChangesBar, type ChangesStatus } from "@/components/changes-bar";
 import { Money } from "@/components/plans/money";
 import { Button } from "@/components/ui/button";
 import { formatDay } from "@/model/dates";
-import { DataTable, type DataColumn } from "./data-table";
+import { validateBy } from "./checks";
+import { DataTable, type DataColumn, type RowChange } from "./data-table";
+import { useDrafts } from "./use-drafts";
 
 /** A made-up sail locker. */
 interface Sail {
@@ -54,25 +58,66 @@ const columns: DataColumn<Sail>[] = [
   },
 ];
 
+/**
+ * A page with one Data Table, holding its changes for the Changes Bar, whose Save saves each changed row with
+ * `onSaveRow`, as Inventory does.
+ */
+function SailLocker({
+  rows,
+  editable,
+  onSaveRow,
+}: {
+  rows: Sail[];
+  editable: boolean;
+  onSaveRow: (change: RowChange<Sail>) => Promise<void>;
+}) {
+  const drafts = useDrafts(rows, validateBy(columns));
+  const [status, setStatus] = useState<ChangesStatus>({ kind: "idle" });
+  const save = async () => {
+    setStatus({ kind: "saving" });
+    for (const change of drafts.changes()) {
+      try {
+        await onSaveRow(change);
+        drafts.drop(change.saved.id);
+      } catch (error) {
+        setStatus({ kind: "failed", reason: `${change.next.name}: ${(error as Error).message}` });
+        return;
+      }
+    }
+    setStatus({ kind: "idle" });
+  };
+  return (
+    <div className="grid gap-4">
+      <DataTable
+        label="Sails"
+        rows={rows}
+        columns={columns}
+        groupBy={(s) => s.boat}
+        groupLabel={(boat) => `${boat} sails`}
+        rowLabel={(s) => s.name}
+        edits={editable ? drafts : undefined}
+        empty={<p className="text-sm text-muted-foreground">No sails yet.</p>}
+        bulkActions={(ids, set) => (
+          <Button variant="outline" size="sm" onClick={() => ids.forEach((id) => set(id, "loft", "ullman"))}>
+            Send to Ullman
+          </Button>
+        )}
+      />
+      <ChangesBar
+        count={drafts.count}
+        errors={drafts.errorCount}
+        status={status}
+        onSave={() => void save()}
+        onDiscard={() => drafts.discard()}
+      />
+    </div>
+  );
+}
+
 const meta = {
-  component: DataTable<Sail>,
-  args: {
-    label: "Sails",
-    rows: sails,
-    columns,
-    groupBy: (s) => s.boat,
-    groupLabel: (boat) => `${boat} sails`,
-    rowLabel: (s) => s.name,
-    editable: true,
-    empty: <p className="text-sm text-muted-foreground">No sails yet.</p>,
-    onSaveRow: fn(async () => {}),
-    bulkActions: (ids, set) => (
-      <Button variant="outline" size="sm" onClick={() => ids.forEach((id) => set(id, "loft", "ullman"))}>
-        Send to Ullman
-      </Button>
-    ),
-  },
-} satisfies Meta<typeof DataTable<Sail>>;
+  component: SailLocker,
+  args: { rows: sails, editable: true, onSaveRow: fn(async () => {}) },
+} satisfies Meta<typeof SailLocker>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
@@ -89,7 +134,7 @@ export const ReadOnly: Story = {
   },
 };
 
-/** A change is held, tinted, until Save, which saves each changed row. */
+/** A change is held, tinted, until the Changes Bar's Save, which saves each changed row. */
 export const Editing: Story = {
   play: async ({ canvas, args }) => {
     await userEvent.click(canvas.getByRole("gridcell", { name: "Laser main 2" }));
@@ -105,7 +150,7 @@ export const Editing: Story = {
   },
 };
 
-/** Held, not yet saved: the bar at the foot, and the changed cell tinted. */
+/** Held, not yet saved: the Changes Bar at the foot, and the changed cell tinted. */
 export const Unsaved: Story = {
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByRole("gridcell", { name: "$380" }));
@@ -168,7 +213,7 @@ export const PickADay: Story = {
   },
 };
 
-/** Ticked rows get the bulk actions, whose changes are held like any other. */
+/** Ticked rows get the bulk actions, whose changes are held like any other. A table with none has no ticks. */
 export const Ticking: Story = {
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByRole("checkbox", { name: "Tick all Laser sails" }));

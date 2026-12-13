@@ -83,15 +83,15 @@ const show = async (as: string) => {
 };
 
 /**
- * In all, just the money and its shares; per participant, each offering's fee, target, capacity and break even first. Break even
- * says what it means on hover.
+ * In all, just the money and its shares; per participant, each offering's target, capacity and break even first, and no
+ * fee, which is in Assumptions. Break even says what it means on hover.
  */
 export const Columns: Story = {
   play: async ({ canvas }) => {
     const table = canvas.getByRole("table", { name: "Offerings" });
     await expect(headsOf(table)).toEqual(["Offering", ...overall]);
     await show("Per participant");
-    await expect(headsOf(table)).toEqual(["Offering", "Fee", "Target", "Capacity", "Break even", ...money]);
+    await expect(headsOf(table)).toEqual(["Offering", "Target", "Capacity", "Break even", ...money]);
     await userEvent.hover(within(table).getByRole("button", { name: "What Break even means" }));
     const help = await within(document.body).findByText("The fewest enrollments at which its net is zero or more");
     // The popover fades in.
@@ -199,18 +199,17 @@ export const OfferingsByNet: Story = {
   },
 };
 
-/** Per participant divides each row's money by its own target; target and capacity add up, fee and break even don't. */
+/** Per participant divides each row's money by its own target; target and capacity add up, break even doesn't. */
 export const PerParticipant: Story = {
   args: { per: "participant" },
   play: async ({ canvas }) => {
     const rows = rowsOf(canvas.getByRole("table", { name: "Offerings" }));
-    await expect(rows[0]?.slice(0, 5)).toEqual(["Spring", "", "34", "48", ""]);
+    await expect(rows[0]?.slice(0, 4)).toEqual(["Spring", "34", "48", ""]);
     // $93,000 over a target of 86.
-    await expect(rows.at(-1)?.slice(0, 6)).toEqual(["Total", "", "86", "128", "", "$1,081"]);
+    await expect(rows.at(-1)?.slice(0, 5)).toEqual(["Total", "86", "128", "", "$1,081"]);
     // What's outside its programs, over every offering's target, $7,000 over 86, with no target of its own.
-    await expect(rows.find((r) => r[0] === "Outside its programs")?.slice(0, 7)).toEqual([
+    await expect(rows.find((r) => r[0] === "Outside its programs")?.slice(0, 6)).toEqual([
       "Outside its programs",
-      "",
       "",
       "",
       "",
@@ -290,7 +289,18 @@ export const WholeYear: Story = {
   },
 };
 
-/** A Plan Writer's view of a draft: settings, fixed costs, staff time and offerings change in place until Apply. */
+/** Changes a cell of an editable table: click it, type, then Enter. */
+const change = async (cell: HTMLElement, box: string, value: string) => {
+  await userEvent.click(cell);
+  const input = screen.getByRole("textbox", { name: box });
+  await userEvent.clear(input);
+  await userEvent.type(input, `${value}{Enter}`);
+};
+
+/**
+ * A Plan Writer's view of a draft: Assumptions are open, and its programs' settings, staff time, fixed costs and
+ * offerings change in place, tinted, until Save.
+ */
 export const Editing: Story = {
   decorators: [withPlanEditing()],
   args: {
@@ -298,16 +308,28 @@ export const Editing: Story = {
     programs: summerPrograms.map((p) => ({ ...p, id: p.name, staff_level_id: "instructor" })),
   },
   play: async ({ canvas }) => {
-    await userEvent.click(canvas.getByText("Assumptions", { selector: "h2" }));
-    const sailors = canvas.getByRole("textbox", { name: "Guppies sailors per coach" });
-    await userEvent.clear(sailors);
-    await userEvent.type(sailors, "8{Enter}");
-    const sailboats = canvas.getByRole("textbox", { name: "Guppies sailboats per powerboat" });
-    await userEvent.clear(sailboats);
-    await userEvent.type(sailboats, "4{Enter}");
-    await expect(canvas.getByRole("region", { name: "Changes" })).toHaveTextContent("2 changes to apply.");
+    const programs = canvas.getByRole("grid", { name: "Programs" });
+    const guppies = within(programs).getByRole("row", { name: /Guppies/ });
+    await change(within(guppies).getAllByRole("gridcell")[2]!, "Sailors per coach of Guppies", "8");
+    const offerings = canvas.getByRole("grid", { name: "Summer offerings" });
+    const week1 = within(offerings).getAllByRole("row", { name: /Week 1/ })[0]!;
+    await change(within(week1).getByRole("gridcell", { name: "$395" }), "Fee of Guppies Week 1", "425");
+    await expect(canvas.getByRole("region", { name: "Changes" })).toHaveTextContent("2 unsaved changes");
+    await expect(within(week1).getByRole("gridcell", { name: "$425" })).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Discard" }));
-    await expect(sailors).toHaveValue("10");
-    await expect(sailboats).toHaveValue("3");
+    await expect(within(week1).getByRole("gridcell", { name: "$395" })).toBeVisible();
+    await expect(within(guppies).getAllByRole("gridcell")[2]).toHaveTextContent("10");
+  },
+};
+
+/** A wrong value is outlined with what's wrong, and keeps Save waiting. */
+export const WrongValue: Story = {
+  ...Editing,
+  play: async ({ canvas }) => {
+    const offerings = canvas.getByRole("grid", { name: "Summer offerings" });
+    const week1 = within(offerings).getAllByRole("row", { name: /Week 1/ })[0]!;
+    await change(within(week1).getAllByRole("gridcell")[5]!, "Target of Guppies Week 1", "6.5");
+    await expect(within(week1).getByText("Enter a whole number")).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Save" })).toBeDisabled();
   },
 };
