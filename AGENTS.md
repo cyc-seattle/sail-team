@@ -136,19 +136,25 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   what each program area pays, then what every product pays as indirect costs. A program area's Offerings is each offering's revenue to net, under its program and term,
   and what's outside its programs; per participant, after its target, capacity and break even, which its Inputs
   change. Its rows don't open: each program's and offering's name links to the area's Revenue and
-  expenses, set to that one. Revenue and expenses is each account under its parent, amount only, from revenue to net
-  (`areaStatementOf`), for the whole area, a program or an offering, from a dropdown beside its heading kept in the
+  expenses, set to that one. Revenue and expenses is each account under its parent, from revenue to net, in two
+  columns: Excluded, the direct costs on an account outside MTDC (`included_in_mtdc`), and MTDC, everything else
+  (`netStatementOf`), for the whole area, a program or an offering, from a dropdown beside its heading kept in the
   address (`?for=`). An amount opens on hover to how platform calculated it: a line's steps, and a cost split over
   offerings once, at its whole amount, where all its shares are there (`explainLines` in `src/model/explain.ts`). An
   account with sublines leaves it to them, and a fixed cost (`isFixed`, by its line's key) and lines merged across
-  offerings open to nothing, these until platform stores what they're calculated from (cyc-seattle/platform#554). Indirect costs open with the MTDC share they're by, which their P&L
-  row states once (cyc-seattle/platform#552); each indirect line says only "× MTDC share". An offering's bonus share
+  offerings open to nothing, these until platform stores what they're calculated from (cyc-seattle/platform#554). Indirect costs' heading gives the MTDC share they're by, which their P&L
+  row states once (cyc-seattle/platform#552), and opens to it; each indirect line says only "× MTDC share". An offering's bonus share
   in older results adds one step, its term's bonus at its rate of the term's bonus base (`withBonusesExplained`).
   Where a program has a bonus (`plan_result_bonus_programs`), Offerings and Revenue and expenses switch together
-  between Net and Bonus base (`?view=bonus`, `src/model/bonus-base.ts`): Revenue and expenses shows each account's
-  Excluded and Included amounts as platform's `plan_result_bonus_lines` count them, Shared costs in place of indirect
-  costs, each indirect account with its part, then the bonus base, its rate and the bonus; Offerings shows each
-  program's base and part of the bonus, and each offering's share (cyc-seattle/sail-team#215). A program area's report groups offerings by term: one of the
+  between Net and Bonus (`?view=bonus`, `src/model/bonus-base.ts`), from a dropdown at each one's right, in the same
+  rows and columns, so switching moves amounts and nothing else. Revenue and expenses shows each account's Excluded
+  and Included amounts as platform's `plan_result_bonus_lines` count them, Shared costs in place of indirect costs,
+  their heading giving the shared cost rate, each indirect account with its part, then the bonus base. Offerings
+  shows each offering's base from its own lines (`bonusStepsOf`), which add up to its program's and term's, with
+  Shared costs and Bonus base in place of Indirect costs and Net; a program with no bonus shows none, and per
+  participant or hour, a total divides by only the offerings with one. Every bonus base opens to its bonus
+  (`bonusHowOf`). Both sections' headings and controls, and their tables' column headings, stay in view as they
+  scroll by (`sticky` on `ReportSection`, `stickyHead` on `Table`). A program area's report groups offerings by term: one of the
   Operations Plan's `plan_terms`, which an offering names by `term_id` (cyc-seattle/platform#457). A term's name
   leaves out the year; the one with no name covers the whole year, and the reports head it with the year. Under its
   term and program, an offering is named by its session. Elsewhere, such as on the Calendar, it's labelled by platform's

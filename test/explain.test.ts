@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { explainLines, isFixed } from "../src/model/explain.ts";
+import { explainLines, isFixed, mtdcShareOf } from "../src/model/explain.ts";
 
 const share = (offering: string, cents: number) => ({
   name: "Storage",
@@ -62,5 +62,23 @@ describe("an amount made of several lines, explained", () => {
 
   it("is none when a line has no explanation, as in results from before platform explained them", () => {
     expect(explainLines([{ name: "Insurance", amount_cents: 100, explanation: null }])).toBeNull();
+  });
+});
+
+describe("the MTDC share indirect costs are by", () => {
+  it("is named by its percent, and opens to platform's steps from it", () => {
+    const expense = [
+      "$2,000.00 = $1,500.00 direct costs + $500.00 indirect costs",
+      "$500.00 = $4,000.00 indirect costs × $1,250.00 MTDC ÷ $10,000.00 programs' MTDC",
+      "$1,250.00 MTDC = $1,500.00 direct costs − $250.00 excluded direct costs",
+    ].join("\n");
+    expect(mtdcShareOf(expense)).toEqual({
+      name: "12.5% MTDC share",
+      how: expense.split("\n").slice(1).join("\n"),
+    });
+  });
+
+  it("is none in results from before platform stated it", () => {
+    expect(mtdcShareOf("$2,000.00 = $1,500.00 direct costs + $500.00 indirect costs")).toBeNull();
   });
 });

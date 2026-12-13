@@ -322,8 +322,10 @@ export interface ResultBonusProgram {
 export interface ResultBonusLine {
   /** Its bonus's id. */
   bonus: string;
-  /** The line's id. */
-  line: string;
+  /** The line's id, or null for an offering's shared costs with no indirect cost lines to split them over. */
+  line: string | null;
+  /** For a row with no line, the offering whose shared costs it is. */
+  offering?: string | null;
   /** For an indirect cost, its part of the shared costs, which the base takes in its place. */
   counted_cents: number;
   counted_explanation: string | null;

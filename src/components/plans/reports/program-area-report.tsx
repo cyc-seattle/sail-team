@@ -8,8 +8,7 @@ import { PerSelect } from "../report-table";
 import { AreaInputs } from "./area-inputs";
 import { AreaStatement } from "./area-statement";
 import { OfferingsTable } from "./offerings-table";
-import { BonusOfferingsTable } from "./bonus-offerings-table";
-import { ViewSwitch, type ReportView } from "./view-switch";
+import { ViewSelect, type ReportView } from "./view-select";
 import { hasBonus, type BonusResults } from "@/model/bonus-base";
 import { ReportSection } from "./report-page";
 import { WarningsSection } from "./warnings-section";
@@ -124,46 +123,27 @@ export function ProgramAreaReport({
       <ReportSection
         id="offerings"
         title="Offerings"
-        controls={
-          <>
-            {shown === "net" && <PerSelect per={per ?? ownPer} onChange={onPerChange ?? setOwnPer} />}
-            {hasBonus(offerings, bonus) && <ViewSwitch view={shown} onChange={viewFor} />}
-          </>
-        }
+        sticky
+        controls={<PerSelect per={per ?? ownPer} onChange={onPerChange ?? setOwnPer} />}
+        actions={hasBonus(offerings, bonus) && <ViewSelect view={shown} onChange={viewFor} />}
       >
-        {shown === "bonus" ? (
-          <BonusOfferingsTable
-            offerings={offerings}
-            lines={lines}
-            bonus={bonus!}
-            year={year}
-            linkTo={(to) => ({
-              href: "#revenue-and-expenses",
-              onClick: (e) => {
-                e.preventDefault();
-                showFor(to);
-                document.getElementById("revenue-and-expenses")?.scrollIntoView({ block: "start" });
-              },
-            })}
-          />
-        ) : (
-          <OfferingsTable
-            offerings={offerings}
-            lines={lines}
-            explained={explained}
-            warnings={warnings}
-            year={year}
-            per={per ?? ownPer}
-            linkTo={(to) => ({
-              href: "#revenue-and-expenses",
-              onClick: (e) => {
-                e.preventDefault();
-                showFor(to);
-                document.getElementById("revenue-and-expenses")?.scrollIntoView({ block: "start" });
-              },
-            })}
-          />
-        )}
+        <OfferingsTable
+          offerings={offerings}
+          lines={lines}
+          explained={explained}
+          warnings={warnings}
+          year={year}
+          per={per ?? ownPer}
+          bonus={shown === "bonus" ? bonus : undefined}
+          linkTo={(to) => ({
+            href: "#revenue-and-expenses",
+            onClick: (e) => {
+              e.preventDefault();
+              showFor(to);
+              document.getElementById("revenue-and-expenses")?.scrollIntoView({ block: "start" });
+            },
+          })}
+        />
       </ReportSection>
 
       <AreaStatement

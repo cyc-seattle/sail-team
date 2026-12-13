@@ -747,30 +747,6 @@ export function divisorOf(offerings: Pick<ReportOffering, "estimated" | "activit
 /** Money divided by `by`, to the cent; none when there's nothing to divide by. */
 export const perUnit = (cents: number, by: number): number | null => (by > 0 ? Math.round(cents / by) : null);
 
-/** A program area's revenue, direct costs and indirect costs, each by account under its parent. */
-export interface AreaStatement {
-  revenue: ActivitySection;
-  direct: ActivitySection;
-  indirect: ActivitySection;
-}
-
-/** Lines into a program area's statement: those on `keys`' cost centers only, when given. */
-export function areaStatementOf(lines: Line[], keys?: Set<string>): AreaStatement {
-  const own = operating(lines).filter((l) => !keys || keys.has(l.cost_center_id ?? ""));
-  const costs = own.filter((l) => !l.revenue);
-  return {
-    revenue: sectionOf(
-      own.filter((l) => l.revenue),
-      () => 1,
-    ),
-    direct: sectionOf(
-      costs.filter((l) => !isShare(l)),
-      () => 1,
-    ),
-    indirect: sectionOf(costs.filter(isShare), () => 1),
-  };
-}
-
 /** What a program area's statement shows: the whole area, `program:<name>`, or `offering:<key>`. */
 export type StatementFor = string | null;
 

@@ -8,7 +8,14 @@ import { handlers } from "../src/mocks/handlers.ts";
 import { ids } from "../src/mocks/plans.ts";
 import type { ListedPlan, PlanLine } from "../src/model/financial-plans.ts";
 import { isFixed } from "../src/model/explain.ts";
-import { bonusStatementOf, hasBonus, type BonusLevel, type BonusSection } from "../src/model/bonus-base.ts";
+import {
+  bonusStatementOf,
+  bonusStepsOf,
+  hasBonus,
+  netStatementOf,
+  type BonusLevel,
+  type SplitSection,
+} from "../src/model/bonus-base.ts";
 import {
   changeInNetAssetsOf,
   nonProgramOf,
@@ -22,12 +29,12 @@ import {
   withResults,
   overviewRows,
   planWarnings,
-  areaStatementOf,
   operating,
   stepsOf,
   storageOf,
   totalOf,
   yearOf,
+  type Steps,
 } from "../src/model/reports.ts";
 
 vi.stubGlobal("window", { location: { hostname: "example.org" } });
@@ -324,15 +331,26 @@ describe("a Financial Plan's reports", () => {
   it("puts a program area's revenue, direct costs and indirect costs under their accounts, adding up to its lines", async () => {
     const { results } = await plan(ids.budget);
     const lines = results!.lines.filter((l) => l.plan === ids.summerBudget);
-    const statement = areaStatementOf(lines);
-    const total = (cents: number, ...parts: { cents: number }[]) =>
-      expect(parts.reduce((t, p) => t + p.cents, 0)).toBe(cents);
+    const statement = netStatementOf(operating(lines), null);
+    const all = (section: SplitSection) => section.excluded + section.included;
     const steps = stepsOf(lines);
-    total(steps.revenue_cents, statement.revenue);
-    total(steps.direct_cents, statement.direct);
-    total(steps.indirect_cents, statement.indirect);
+    expect(all(statement.revenue)).toBe(steps.revenue_cents);
+    expect(all(statement.direct)).toBe(steps.direct_cents);
+    expect(all(statement.indirect)).toBe(steps.indirect_cents);
+    expect(statement.bottom.cents).toBe(netOf(steps));
     const names = statement.indirect.groups.flatMap((g) => g.accounts.map((a) => a.name));
     expect(names).toContain("Insurance");
+  });
+
+  it("splits the net's direct costs by whether their account counts in MTDC", async () => {
+    const { results } = await plan(ids.budget);
+    const lines = operating(results!.lines.filter((l) => l.plan === ids.summerBudget));
+    const statement = netStatementOf(lines, null);
+    const outside = lines.filter((l) => !l.revenue && !l.key.startsWith("pool:") && l.in_mtdc === false);
+    expect(outside.length).toBeGreaterThan(0);
+    expect(statement.direct.excluded).toBe(outside.reduce((t, l) => t + l.amount_cents, 0));
+    expect(statement.revenue.excluded).toBe(0);
+    expect(statement.indirect.excluded).toBe(0);
   });
 
   it("narrows to one offering, where an account made of one line opens to its explanation", async () => {
@@ -340,11 +358,41 @@ describe("a Financial Plan's reports", () => {
     const { offerings } = await inputs(ids.budget);
     const lines = results!.lines.filter((l) => l.plan === ids.summerBudget);
     const [first] = offerings[ids.summer] ?? [];
-    const own = areaStatementOf(lines, new Set([first!.key]));
-    const all = areaStatementOf(lines);
-    expect(own.revenue.cents).toBeLessThan(all.revenue.cents);
+    const own = netStatementOf(
+      operating(lines).filter((l) => l.cost_center_id === first!.key),
+      null,
+    );
+    const all = netStatementOf(operating(lines), null);
+    expect(own.revenue.included).toBeLessThan(all.revenue.included);
     const accounts = own.direct.groups.flatMap((g) => g.accounts);
-    expect(accounts.some((a) => a.explanation && /^\$[\d,]+\.\d\d = /.test(a.explanation))).toBe(true);
+    expect(accounts.some((a) => a.includedHow && /^\$[\d,]+\.\d\d = /.test(a.includedHow))).toBe(true);
+  });
+
+  it("adds each offering's bonus base up to its program's and its term's, as platform stored them", async () => {
+    const { results } = await plan(ids.budget);
+    const { offerings } = await inputs(ids.budget);
+    const own = offerings[ids.summer] ?? [];
+    const lines = operating(results!.lines.filter((l) => l.plan === ids.summerBudget));
+    const steps = bonusStepsOf(own, lines, results!);
+    expect([...steps.values()].some((s) => s === null)).toBe(true);
+    for (const p of results!.bonus_programs) {
+      const listed = own.filter((o) => o.product_id === p.product_id);
+      if (listed.length === 0) continue;
+      const add = (f: (s: Steps) => number) => listed.reduce((t, o) => t + f(steps.get(o.key)!), 0);
+      expect(
+        add((s) => s.revenue_cents),
+        "revenue",
+      ).toBe(p.revenue_cents);
+      expect(
+        add((s) => s.direct_cents),
+        "direct costs",
+      ).toBe(p.direct_cents);
+      expect(
+        add((s) => s.indirect_cents),
+        "shared costs",
+      ).toBe(p.shared_cents);
+      expect(add(netOf)).toBe(p.base_cents);
+    }
   });
 
   it("reads the year's indirect costs, the programs' MTDC and the indirect cost rate platform stored", async () => {
@@ -489,7 +537,9 @@ describe("every row of Revenue and expenses explained (cyc-seattle/sail-team#215
     return own.every(isFixed) || new Set(own.map((l) => l.cost_center_id)).size > 1;
   };
   /** Each account's and parent's amount that isn't a heading, a subtotal or a row with sublines, and opens to nothing. */
-  const unexplained = (lines: PlanLine[]) => (section: ReturnType<typeof areaStatementOf>["revenue"]) =>
+  type Section = ReturnType<typeof activityOf>["operating"];
+  /** Each account's and parent's amount that isn't a heading, a subtotal or a row with sublines, and opens to nothing. */
+  const unexplained = (lines: PlanLine[]) => (section: Section) =>
     section.groups.flatMap((g) => [
       ...(g.own !== undefined && g.own !== 0 && !g.ownSublines && !g.ownExplanation && !exempt(lines, g.parent!)
         ? [`${g.parent?.name} (own)`]
@@ -499,13 +549,22 @@ describe("every row of Revenue and expenses explained (cyc-seattle/sail-team#215
         .map((a) => a.name),
     ]);
   /** Every explanation in a section: its rows' and their sublines'. */
-  const explanations = (section: ReturnType<typeof areaStatementOf>["revenue"]) =>
+  const explanations = (section: Section) =>
     section.groups.flatMap((g) => [
       g.ownExplanation,
       ...(g.ownSublines ?? []).map((l) => l.explanation),
       ...g.accounts.flatMap((a) => [a.explanation, ...(a.sublines ?? []).map((l) => l.explanation)]),
     ]);
-  const bonusUnexplained = (lines: PlanLine[]) => (section: BonusSection) =>
+  /** Every explanation in a split section: its rows' and their sublines'. */
+  const splitExplanations = (section: SplitSection) =>
+    section.groups.flatMap((g) =>
+      [...(g.own ? [g.own] : []), ...g.accounts].flatMap((a) => [
+        a.excludedHow,
+        a.includedHow,
+        ...(a.sublines ?? []).flatMap((l) => [l.excludedHow, l.includedHow]),
+      ]),
+    );
+  const bonusUnexplained = (lines: PlanLine[]) => (section: SplitSection) =>
     section.groups.flatMap((g) =>
       [...(g.own ? [g.own] : []), ...g.accounts]
         .filter((a) => !a.sublines && !exempt(lines, a))
@@ -533,23 +592,20 @@ describe("every row of Revenue and expenses explained (cyc-seattle/sail-team#215
     for (const [name, listed, level] of levels) {
       const keys = new Set(listed.map((o) => o.key));
       const shown = lines.filter((l) => keys.has(l.cost_center_id ?? ""));
-      const statement = areaStatementOf(lines, keys);
+      const statement = netStatementOf(operating(shown), null);
       const sections = [statement.revenue, statement.direct, statement.indirect];
-      expect(sections.flatMap(unexplained(shown)), `${name}, net`).toEqual([]);
+      expect(sections.flatMap(bonusUnexplained(shown)), `${name}, net`).toEqual([]);
       expect(
-        sections.flatMap(explanations).filter((e) => e?.includes(" offerings")),
+        sections.flatMap(splitExplanations).filter((e) => e?.includes(" offerings")),
         `${name}, net`,
       ).toEqual([]);
       if (!hasBonus(listed, results!)) continue;
       const bonus = bonusStatementOf(operating(lines), listed, level, results!)!;
       bonusViews += 1;
-      const bonusMissing = [bonus.revenue, bonus.direct, bonus.shared].flatMap(bonusUnexplained(shown));
+      const bonusMissing = [bonus.revenue, bonus.direct, bonus.indirect].flatMap(bonusUnexplained(shown));
       expect(bonusMissing, `${name}, bonus base`).toEqual([]);
-      expect(bonus.shared.head.how, `${name}, shared costs`).toBeTruthy();
-      expect(
-        bonus.foot.filter((r) => r.cents !== undefined && r.kind !== "total" && !r.how).map((r) => r.name),
-        `${name}, bonus`,
-      ).toEqual([]);
+      expect(bonus.indirect.rate?.how, `${name}, shared costs`).toBeTruthy();
+      expect(bonus.bottom.how, `${name}, bonus`).toBeTruthy();
     }
     expect(bonusViews).toBeGreaterThan(0);
   });

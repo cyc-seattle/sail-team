@@ -988,7 +988,8 @@ function results(setRow: Row, calculatedAt: string, platformVersion: string | nu
     plan_result_bonus_lines: out.bonus_lines.map((b) => ({
       financial_plan_id: setId,
       bonus_id: `${setId}-bonus-${b.bonus_index}`,
-      line_id: `${setId}-line-${b.line_index}`,
+      line_id: b.line_index === null ? null : `${setId}-line-${b.line_index}`,
+      offering_id: b.offering_id,
       counted_cents: b.counted_cents,
       counted_explanation: b.counted_explanation,
       left_out_explanation: b.left_out_explanation,

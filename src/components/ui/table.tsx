@@ -3,15 +3,24 @@ import { cn } from "cn";
 
 /**
  * A table that scrolls sideways inside its container when it's too wide. `focusable` lets a keyboard reach the
- * container to scroll it, for a table with nothing inside to focus.
+ * container to scroll it, for a table with nothing inside to focus. `stickyHead` keeps its column headings at the top
+ * of its container on a laptop, for a sticky `ReportSection` that moves the table with the page. Its first column isn't
+ * pinned then, since Chrome paints a moved table's rules under pinned cells.
  */
-function Table({ className, focusable = false, ...props }: React.ComponentProps<"table"> & { focusable?: boolean }) {
+function Table({
+  className,
+  focusable = false,
+  stickyHead = false,
+  ...props
+}: React.ComponentProps<"table"> & { focusable?: boolean; stickyHead?: boolean }) {
   return (
     <div
       data-slot="table-container"
       tabIndex={focusable ? 0 : undefined}
       className={cn(
         "relative w-full overflow-x-auto",
+        stickyHead &&
+          "md:min-h-0 md:flex-1 md:overflow-y-hidden md:[&_td]:static md:[&_th]:static md:[&>table]:-translate-y-(--scrolled) md:[&_thead]:relative md:[&_thead]:z-20 md:[&_thead]:translate-y-(--scrolled) md:[&_thead_th]:bg-background md:[&_thead_th]:shadow-[inset_0_-1px_var(--border)]",
         focusable && "rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
       )}
     >

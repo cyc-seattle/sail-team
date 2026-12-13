@@ -1,13 +1,16 @@
 import type { MouseEvent } from "react";
 import {
   byTermAndProgram,
+  operating,
   stepsOf,
   type Explained,
   type Per,
   type PlanWarning,
   type ReportOffering,
+  type Steps,
 } from "@/model/reports";
 import type { PlanLine } from "@/model/financial-plans";
+import { bonusHowOf, bonusStepsOf, type BonusResults } from "@/model/bonus-base";
 import { about, placeOf, programWarnings } from "@/model/warnings";
 import { NoteInfo } from "../note-info";
 import { WarningMark } from "../warning-mark";
@@ -27,6 +30,8 @@ export interface OfferingsTableProps {
   /** The Financial Plan's year, which heads the term that covers the whole year. */
   year?: number | undefined;
   per: Per;
+  /** Its bonuses, given to show the money as their bonus bases count it in place of the net. */
+  bonus?: BonusResults | undefined;
   /** A link to the program's or offering's revenue and expenses, given what to show them for. */
   linkTo?: ((show: string) => { href: string; onClick: (event: MouseEvent) => void }) | undefined;
 }
@@ -34,14 +39,41 @@ export interface OfferingsTableProps {
 /**
  * Offerings by term, then program, each from revenue to net, in all, for each participant, or for each hour of
  * activity, in a Steps Table. Per participant, each offering's target, capacity and break even come first; per
- * hour, its hours. Each program's and offering's name links to its revenue and expenses.
+ * hour, its hours. Each program's and offering's name links to its revenue and expenses. Given `bonus`, the same
+ * rows and columns show what their bonus bases count, each base opening to its bonus.
  */
-export function OfferingsTable({ offerings, lines, explained, warnings, year, per, linkTo }: OfferingsTableProps) {
+export function OfferingsTable({
+  offerings,
+  lines,
+  explained,
+  warnings,
+  year,
+  per,
+  bonus,
+  linkTo,
+}: OfferingsTableProps) {
   const terms = byTermAndProgram(offerings);
   const showTerms = terms.length > 1 || terms.some((t) => t.term !== null);
-  const stepsFor = (own: ReportOffering[]) => {
+  const bonusSteps = bonus ? bonusStepsOf(offerings, operating(lines), bonus) : null;
+  // In the bonus view, offerings in a program with no bonus show nothing, and add nothing to the rows above them, not
+  // even to what their money is divided by.
+  const moneyOf = (own: ReportOffering[]): Pick<StepsRow, "steps" | "bonusHow" | "divisor"> => {
+    if (bonusSteps) {
+      const counted = own.filter((o) => bonusSteps.get(o.key));
+      if (counted.length === 0) return { steps: null };
+      const add = (f: (s: Steps) => number) => counted.reduce((t, o) => t + f(bonusSteps.get(o.key)!), 0);
+      return {
+        steps: {
+          revenue_cents: add((s) => s.revenue_cents),
+          direct_cents: add((s) => s.direct_cents),
+          indirect_cents: add((s) => s.indirect_cents),
+        },
+        bonusHow: bonusHowOf(counted, operating(lines), bonus!),
+        divisor: counted,
+      };
+    }
     const keys = new Set(own.map((o) => o.key));
-    return stepsOf(lines.filter((l) => keys.has(l.cost_center_id ?? "")));
+    return { steps: stepsOf(lines.filter((l) => keys.has(l.cost_center_id ?? ""))) };
   };
   const keys = new Set(offerings.map((o) => o.key));
   const charged = stepsOf(lines.filter((l) => !keys.has(l.cost_center_id ?? "")));
@@ -50,8 +82,9 @@ export function OfferingsTable({ offerings, lines, explained, warnings, year, pe
   const byProgram = (programs: (typeof terms)[number]["programs"], termName: string | null) =>
     programs.map(({ program, offerings: listed }): StepsRow => {
       const product = listed.every((o) => o.product_id === listed[0]?.product_id) ? listed[0]?.product_id : null;
-      const steps = stepsFor(listed);
-      const row = product ? explained.get(`product:${product}`) : undefined;
+      const money = moneyOf(listed);
+      const steps = money.steps;
+      const row = product && !bonus ? explained.get(`product:${product}`) : undefined;
       return {
         key: `${termName ?? ""} ${program}`,
         name: (
@@ -67,11 +100,11 @@ export function OfferingsTable({ offerings, lines, explained, warnings, year, pe
           </span>
         ),
         label: program,
-        steps,
+        ...money,
         offerings: listed,
-        how: row?.revenue_cents === steps.revenue_cents ? row.revenue_explanation : null,
+        how: row && row.revenue_cents === steps?.revenue_cents ? row.revenue_explanation : null,
         rows: listed.map((o): StepsRow => {
-          const mine = stepsFor([o]);
+          const money = moneyOf([o]);
           return {
             key: o.key,
             name: (
@@ -83,9 +116,9 @@ export function OfferingsTable({ offerings, lines, explained, warnings, year, pe
             ),
             label: `${o.program} · ${o.session}`,
             context: termName ? `${program} · ${termName}` : program,
-            steps: mine,
+            ...money,
             offerings: [o],
-            how: o.revenue_cents === mine.revenue_cents ? o.revenue_explanation : null,
+            how: !bonus && o.revenue_cents === money.steps?.revenue_cents ? o.revenue_explanation : null,
             offering: o,
           };
         }),
@@ -101,14 +134,24 @@ export function OfferingsTable({ offerings, lines, explained, warnings, year, pe
             key,
             name,
             label: name,
-            steps: stepsFor(inTerm),
+            ...moneyOf(inTerm),
             offerings: inTerm,
             rows: byProgram(programs, name),
           };
         })
       : terms.flatMap((t) => byProgram(t.programs, null))),
     ...(anyCharged
-      ? [{ key: "charged", name: CHARGED, label: CHARGED, steps: charged, offerings, charged: true }]
+      ? [
+          {
+            key: "charged",
+            name: CHARGED,
+            label: CHARGED,
+            // No bonus base counts what's outside its programs.
+            steps: bonusSteps ? null : charged,
+            offerings,
+            charged: true,
+          },
+        ]
       : []),
   ];
   return (
@@ -122,14 +165,16 @@ export function OfferingsTable({ offerings, lines, explained, warnings, year, pe
           key: "total",
           name: "Total",
           label: "Total",
-          steps: stepsOf(lines),
+          ...(bonusSteps ? moneyOf(offerings) : { steps: stepsOf(lines) }),
           offerings,
         },
       ]}
-      share={stepsOf(lines)}
+      share={(bonusSteps ? moneyOf(offerings).steps : null) ?? stepsOf(lines)}
       per={per}
       offerings
       warnings={warnings}
+      bonus={!!bonusSteps}
+      stickyHead
     />
   );
 }
