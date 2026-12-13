@@ -155,7 +155,7 @@ describe("an account's sublines", () => {
       sublinesOf([line(500, atRate(5, "hours", 100)), pooled(300, "Program admin"), pooled(200, "Management")]).map(
         (l) => l.name,
       ),
-    ).toEqual(["Coach wages", "Social Security (Program admin)", "Social Security (Management)"]);
+    ).toEqual(["Coach wages", "Social Security · Program admin", "Social Security · Management"]);
   });
 });
 

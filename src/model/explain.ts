@@ -229,7 +229,7 @@ export function kindsOf<T>(items: T[], lineOf: (item: T) => ExplainedLine): { na
   const named = [...kinds.values()].map((own) => ({ line: lineOf(own[0]!), items: own }));
   return named.map(({ line, items: own }) => {
     const shared = named.filter((n) => n.line.name === line.name).length > 1;
-    return { name: shared && line.pool?.name ? `${line.name} (${line.pool.name})` : line.name, items: own };
+    return { name: shared && line.pool?.name ? `${line.name} · ${line.pool.name}` : line.name, items: own };
   });
 }
 
