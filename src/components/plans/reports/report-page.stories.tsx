@@ -115,7 +115,8 @@ export const SummerAssumptionsOpen: Story = {
   args: { ...Summer.args },
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByText("Assumptions", { selector: "h2" }));
-    await expect(canvas.getByRole("list", { name: "Guppies notes" })).toBeVisible();
+    const programs = within(canvas.getByRole("table", { name: "Programs" }));
+    await expect(programs.getByRole("row", { name: /Guppies/ })).toHaveTextContent("add a Junior Instructor");
     await expect(canvas.getByRole("table", { name: "Fixed costs" })).toHaveTextContent("Tent rental");
     await expect(canvas.getByRole("row", { name: /Camp setup/ })).toHaveTextContent("40");
   },
