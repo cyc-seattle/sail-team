@@ -25,8 +25,8 @@ Feature: Seeing the Financial Plans
   and archive one, from its report or right in Planning's list. In a draft, a Plan Writer also changes a program area's
   assumptions on its report: its notes and its programs' notes save as they're written, and its programs' settings,
   fixed costs, staff time, and its offerings' fee, target, capacity and note wait for Save, which calculates the
-  numbers again. Anyone who can change a draft saves a checkpoint of it, a copy with a note that never changes, which only
-  the draft lists, to duplicate if the draft goes wrong. On a draft's Assumptions, under Staff, Revenue, Resources, Other costs and Calendar, a Plan Admin changes the
+  numbers again. Anyone who can change a draft saves a checkpoint of it, a copy with a note that never changes, which Planning
+  lists under the draft, to duplicate if the draft goes wrong. On a draft's Assumptions, under Staff, Revenue, Resources, Other costs and Calendar, a Plan Admin changes the
   Operations Plan's numbers, staff levels and dates the same way. Everything else about a plan is changed through their AI. Every plan and number here is made up for the run.
 
   Rule: Planning lists every Financial Plan in one table, under its year, newest first
@@ -318,8 +318,7 @@ Feature: Seeing the Financial Plans
       And I've signed in
       When I open "Two coaches"
       And I save a checkpoint noted "Before more boats"
-      Then the draft lists a checkpoint from today noted "Before more boats"
-      And Planning doesn't list the checkpoint
+      Then Planning lists a checkpoint from today under "Two coaches", noted "Before more boats"
       When I open that checkpoint
       Then it's marked a checkpoint, with no way to change it
       When I duplicate it

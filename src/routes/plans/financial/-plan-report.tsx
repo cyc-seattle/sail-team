@@ -6,7 +6,6 @@ import { FinancialPlanActions } from "@/components/plans/financial-plan-actions"
 import { MoveActiveDialog } from "@/components/plans/move-active-dialog";
 import { PlanEditingProvider } from "@/components/plans/plan-editing";
 import { OlderNumbers } from "@/components/plans/older-numbers";
-import { CheckpointsSection } from "@/components/plans/reports/checkpoints-section";
 import { OperationsReport } from "@/components/plans/reports/operations-report";
 import { FundraisingCapitalReport } from "@/components/plans/reports/fundraising-capital-report";
 import { OverviewReport, type OverviewReportProps } from "@/components/plans/reports/overview-report";
@@ -19,7 +18,6 @@ import { NoticePage } from "@/components/shell/notice-page";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { canAdminPlans, canRead, canUpdateFields, canWrite } from "@/directus/access";
 import {
-  checkpointsQuery,
   engineQuery,
   moveActiveDate,
   saveCheckpoint,
@@ -96,11 +94,6 @@ function Found({ data, stuck, report }: { data: FinancialPlan; stuck: boolean; r
       status={data.set.status}
       inForce={data.inForce}
       saved={checkpoint ? { at: data.set.date_created, by: null } : null}
-      back={
-        checkpoint && data.set.parent
-          ? { to: `/plans/financial/${data.set.parent.id}`, label: data.set.parent.name }
-          : undefined
-      }
       reports={reports}
       current={report}
       wide={report === "calendar"}
@@ -120,16 +113,9 @@ function Found({ data, stuck, report }: { data: FinancialPlan; stuck: boolean; r
           <Report plan={data} inputs={inputs} report={report} />
         </PlanEditingProvider>
       )}
-      {report === "overview" && data.set.status === "draft" && <Checkpoints draftId={setId} />}
       <ChangesBar {...bar} />
     </ReportPage>
   );
-}
-
-/** A draft's checkpoints, at the foot of its Overview. */
-function Checkpoints({ draftId }: { draftId: string }) {
-  const { data } = useQuery(checkpointsQuery(draftId));
-  return <CheckpointsSection checkpoints={data ?? []} />;
 }
 
 /** Says a draft's numbers came from an older engine, and lets someone who can edit it recalculate them. */
@@ -399,7 +385,7 @@ function Actions({ plan }: { plan: FinancialPlan }) {
         }}
         onCheckpoint={async (note) => {
           await saveCheckpoint(set.id, note);
-          await queryClient.invalidateQueries({ queryKey: checkpointsQuery(set.id).queryKey });
+          await refresh();
         }}
         onFreeze={async () => {
           await updateFinancialPlan(set.id, { status: "frozen" });

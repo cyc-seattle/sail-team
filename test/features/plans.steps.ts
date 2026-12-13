@@ -918,29 +918,42 @@ Then("I see no way to change its notes or settings", async ({ page }) => {
 });
 
 // Checkpoints of a draft.
-/** The draft's Checkpoints, at the foot of its Overview. */
-const checkpoints = (page: Page) => page.getByRole("region", { name: "Checkpoints" });
+/** A draft's checkpoints on Planning, opened under its row. */
+async function checkpointsOf(page: Page, name: string) {
+  await openPlanning(page);
+  await planRow(page, name)
+    .getByRole("button", { name: /^\d+ checkpoints?$/ })
+    .click();
+  return page.getByRole("table", { name: "Financial Plans" }).getByRole("row").filter({ hasText: "Checkpoint" });
+}
+
+/** Today as a checkpoint's link starts: "December 12". */
+const todayShort = () =>
+  new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "America/Los_Angeles" }).format(
+    new Date(),
+  );
 
 When("I save a checkpoint noted {string}", async ({ page }, note: string) => {
+  const draft = page.getByRole("heading", { level: 1 });
+  const name = (await draft.textContent())!;
   await page.getByRole("button", { name: "Save checkpoint" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Note").fill(note);
   await dialog.getByRole("button", { name: "Save checkpoint" }).click();
   await expect(dialog).toBeHidden({ timeout: 30_000 });
-  const link = checkpoints(page).getByRole("link").first();
+  // Planning lists it under its draft, where the scenario learns its id.
+  const link = (await checkpointsOf(page, name)).first().getByRole("link");
   await expect(link).toBeVisible({ timeout: 30_000 });
   named.set("the checkpoint", (await link.getAttribute("href"))!.split("/").pop()!);
 });
 
-Then("the draft lists a checkpoint from today noted {string}", async ({ page }, note: string) => {
-  const row = checkpoints(page).getByRole("row").filter({ hasText: note });
-  await expect(row.getByRole("link", { name: todayWritten() })).toBeVisible();
-});
-
-Then("Planning doesn't list the checkpoint", async ({ page }) => {
-  await openPlanning(page);
-  await expect(planLink(page, "the checkpoint")).toHaveCount(0);
-});
+Then(
+  "Planning lists a checkpoint from today under {string}, noted {string}",
+  async ({ page }, name: string, note: string) => {
+    const row = (await checkpointsOf(page, name)).filter({ hasText: note });
+    await expect(row.getByRole("link", { name: new RegExp(`^${todayShort()} at `) })).toBeVisible();
+  },
+);
 
 When("I open that checkpoint", async ({ page }) => {
   await page.goto(`${await app()}/plans/financial/${named.get("the checkpoint")}`);

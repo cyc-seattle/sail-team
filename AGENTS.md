@@ -124,8 +124,9 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   `/plans` lists every Financial Plan under its year,
   newest first, with the day each is active from: a plan is active from its `effective_from`, and the one in force on a day is its year's
   with the latest date on or before it (`inForce` in `src/model/financial-plans.ts`, cyc-seattle/platform#251). Its
-  note, at most 280 characters of inline Markdown (`src/components/inline-markdown.tsx`), shows behind its ⓘ, with the release that calculated its results, from their `platform_version`. Show drafts and
-  Show archived narrow the list. Its status, details, and warnings are icons in fixed places, so they line up. There,
+  note, at most 280 characters of inline Markdown (`src/components/inline-markdown.tsx`), shows behind its ⓘ, with the release that calculated its results, from their `platform_version`. A draft opens to its
+  checkpoints, newest first, listed under it with who saved each, its note and totals; a checkpoint's own page leads
+  back to Planning. Show drafts and Show archived narrow the list. Its status, details, and warnings are icons in fixed places, so they line up. There,
   a Plan Admin sets or clears the date it's active from in its Active column. Its ⋯ menu freezes a draft (`status`) for
   good and archives it (`archived_at`), for a Plan Admin, and deletes a draft, for a Plan Writer. The menus follow `/permissions/me`: `canAdminPlans` in `access.ts`. `/plans/financial/<set>` is its Overview, and
   `/plans/financial/<set>/<report>` its other reports: a Program Plan's program area id, the same in every Financial

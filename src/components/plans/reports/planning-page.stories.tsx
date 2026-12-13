@@ -77,6 +77,27 @@ export const WithoutDrafts: Story = {
   },
 };
 
+/**
+ * A draft's checkpoints are closed at first, then listed under it, newest first, each opening to its reports, with who
+ * saved it and its note.
+ */
+export const Checkpoints: Story = {
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByRole("link", { name: "April 1 at 2:45 PM" })).toBeNull();
+    const opener = within(rowFor(canvas, "Fall re-plan")).getByRole("button", { name: "2 checkpoints" });
+    await expect(opener).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(opener);
+    const links = canvas.getAllByRole("link", { name: /^(April|March) / });
+    await expect(links.map((a) => a.textContent)).toEqual(["April 1 at 2:45 PM", "March 18 at 10:20 AM"]);
+    await expect(links[0]).toHaveAttribute("href", "/plans/financial/april");
+    const april = links[0]!.closest("tr")!;
+    await expect(april).toHaveTextContent("Checkpoint");
+    await expect(april).toHaveTextContent("Saved by Morgan Keel");
+    await expect(april).toHaveTextContent("Before Summer staffing changes");
+    await expect(within(april).getByRole("img", { name: "2 warnings" })).toBeVisible();
+  },
+};
+
 /** Archived plans show only when turned on, and each can be brought back. */
 export const Archived: Story = {
   play: async ({ args, canvas }) => {
@@ -204,7 +225,9 @@ export const DeletingTheAgentsDraft: Story = {
   },
 };
 
-const withCheckpoints = planningPlans.map((p) => (p.id === "agent" ? { ...p, checkpoints: 2 } : p));
+const withCheckpoints = planningPlans.map((p) =>
+  p.id === "agent" ? { ...p, checkpoints: planningPlans.find((q) => q.id === "two-coaches")!.checkpoints } : p,
+);
 
 /** A draft with checkpoints can't be deleted, since they'd go with it, so a Plan Admin is offered to archive it. */
 export const DeletingADraftWithCheckpoints: Story = {
