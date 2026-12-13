@@ -1,7 +1,7 @@
 import type { Pnl, RevenueSource } from "@cyc-seattle/platform/planning";
 import { formatDay } from "./dates.ts";
 
-/** A Financial Plan: the organization's plan for a year, a draft or frozen. */
+/** A Financial Plan: the organization's plan for a year, a draft, frozen, or a checkpoint of a draft. */
 export interface FinancialPlanSummary {
   id: string;
   organization_id: string;
@@ -9,8 +9,11 @@ export interface FinancialPlanSummary {
   name: string;
   /** Its note, a one-line comment such as "Reviewed with the board": at most 280 characters, inline markdown. */
   note: string | null;
-  /** A draft's plans change; a frozen one's never do, though its name, note, and active date can. */
-  status: "draft" | "frozen";
+  /**
+   * A draft's plans change; a frozen one's never do, though its name, note, and active date can. A checkpoint is a
+   * copy of its draft, its `parent`, saved with a note, and never changes (cyc-seattle/platform#547).
+   */
+  status: "draft" | "frozen" | "checkpoint";
   /**
    * The day a Plan Admin made it active from, or none. The plan in force on a day is the one for its year with
    * the latest date on or before it (cyc-seattle/platform#251). A draft can be active.
@@ -22,10 +25,10 @@ export interface FinancialPlanSummary {
   parent: { id: string; name: string } | null;
   /** When it was archived, which hides it from Planning's list. Never the plan in force. */
   archived_at: string | null;
+  /** Who added it, or saved the checkpoint, and when. Empty for one added before platform recorded them. */
+  user_created: string | null;
+  date_created: string | null;
 }
-
-/** Whether it's frozen, and so never changes. */
-export const isFrozen = (set: Pick<FinancialPlanSummary, "status">) => set.status === "frozen";
 
 /** When a Financial Plan is in force: now, from a later date, or over a span that's past. */
 export interface InForce {
@@ -103,7 +106,8 @@ export interface ListedPlan {
   id: string;
   name: string;
   year: number;
-  status: FinancialPlanSummary["status"];
+  /** Never a checkpoint, which only its draft lists. */
+  status: Exclude<FinancialPlanSummary["status"], "checkpoint">;
   /** When it's in force, or null when it's never been made active. */
   in_force: InForce | null;
   frozen_at: string | null;
@@ -111,12 +115,28 @@ export interface ListedPlan {
   frozen_by: string | null;
   parent: { id: string; name: string } | null;
   archived: boolean;
+  /** How many checkpoints of it there are, which keep a draft from being deleted. */
+  checkpoints: number;
   /** Its note, a one-line comment such as "Reviewed with the board", in inline Markdown, so it can link. */
   note: string | null;
   /** The release that calculated its results, draft or frozen, such as "3.0.0". Null until it has some that record one. */
   platform: string | null;
   warnings: number;
   /** Null until platform has calculated them. Revenue, expenses, and the net change in cash, after capital purchases. */
+  revenue_cents: number | null;
+  expense_cents: number | null;
+  cash_cents: number | null;
+}
+
+/** A checkpoint of a draft, as its draft lists it. */
+export interface Checkpoint {
+  id: string;
+  /** What it was saved before, such as "Before Summer staffing changes". */
+  note: string | null;
+  saved_at: string | null;
+  /** Who saved it, by name. Null when the person looking can't read it. */
+  saved_by: string | null;
+  /** Null until platform has calculated them. */
   revenue_cents: number | null;
   expense_cents: number | null;
   cash_cents: number | null;
@@ -321,7 +341,7 @@ export const stuckAfterMs = 30_000;
  * How often to check when a Financial Plan's numbers were last calculated, in milliseconds, or false not to. Platform
  * calculates a draft's numbers about a second after each change, wherever it's made, so a draft is checked every few
  * seconds, and one whose numbers are missing sooner, until they arrive. A frozen one's numbers never change once
- * they're in.
+ * they're in, and a checkpoint's are worked out once, when it's saved.
  */
 export function refreshEvery(
   plan: { set: Pick<FinancialPlanSummary, "status">; results: Results | null } | null | undefined,
@@ -333,7 +353,7 @@ export function refreshEvery(
   if (!plan.results) {
     return stuck ? 5_000 : 2_000;
   }
-  return isFrozen(plan.set) ? false : 5_000;
+  return plan.set.status === "draft" ? 5_000 : false;
 }
 
 /**

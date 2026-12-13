@@ -1,10 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ChangesBar } from "@/components/changes-bar";
 import { FinancialPlanActions } from "@/components/plans/financial-plan-actions";
+import { MoveActiveDialog } from "@/components/plans/move-active-dialog";
 import { PlanEditingProvider } from "@/components/plans/plan-editing";
 import { OlderNumbers } from "@/components/plans/older-numbers";
+import { CheckpointsSection } from "@/components/plans/reports/checkpoints-section";
 import { OperationsReport } from "@/components/plans/reports/operations-report";
 import { FundraisingCapitalReport } from "@/components/plans/reports/fundraising-capital-report";
 import { OverviewReport, type OverviewReportProps } from "@/components/plans/reports/overview-report";
@@ -17,7 +19,10 @@ import { NoticePage } from "@/components/shell/notice-page";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { canAdminPlans, canRead, canUpdateFields, canWrite } from "@/directus/access";
 import {
+  checkpointsQuery,
   engineQuery,
+  moveActiveDate,
+  saveCheckpoint,
   startFinancialPlan,
   updateFinancialPlan,
   workOutAgain,
@@ -79,6 +84,7 @@ function Found({ data, stuck, report }: { data: FinancialPlan; stuck: boolean; r
     session.kind === "signed-in" ? session.permissions : undefined,
   );
   const setId = data.set.id;
+  const checkpoint = data.set.status === "checkpoint";
   const reports = reportsOf(data.plans);
   if (!reports.some((r) => r.key === report)) {
     return <NoticePage title="There's no such report in this Financial Plan" />;
@@ -89,11 +95,17 @@ function Found({ data, stuck, report }: { data: FinancialPlan; stuck: boolean; r
       name={data.set.name}
       status={data.set.status}
       inForce={data.inForce}
+      saved={checkpoint ? { at: data.set.date_created, by: null } : null}
+      back={
+        checkpoint && data.set.parent
+          ? { to: `/plans/financial/${data.set.parent.id}`, label: data.set.parent.name }
+          : undefined
+      }
       reports={reports}
       current={report}
       wide={report === "calendar"}
       actions={<Actions plan={data} />}
-      release={data.set.status === "frozen" ? platformRelease(data.results?.platform_version ?? null) : null}
+      release={data.set.status !== "draft" ? platformRelease(data.results?.platform_version ?? null) : null}
       warnings={data.results ? planWarnings(data.results.warnings, data.plans) : []}
     >
       <Older plan={data} />
@@ -108,9 +120,16 @@ function Found({ data, stuck, report }: { data: FinancialPlan; stuck: boolean; r
           <Report plan={data} inputs={inputs} report={report} />
         </PlanEditingProvider>
       )}
+      {report === "overview" && data.set.status === "draft" && <Checkpoints draftId={setId} />}
       <ChangesBar {...bar} />
     </ReportPage>
   );
+}
+
+/** A draft's checkpoints, at the foot of its Overview. */
+function Checkpoints({ draftId }: { draftId: string }) {
+  const { data } = useQuery(checkpointsQuery(draftId));
+  return <CheckpointsSection checkpoints={data ?? []} />;
 }
 
 /** Says a draft's numbers came from an older engine, and lets someone who can edit it recalculate them. */
@@ -335,41 +354,80 @@ function CalendarReport(props: Pick<PlanCalendarProps, "areas" | "closedDays" | 
   );
 }
 
-/** The plan's buttons: edit its name and note, duplicate it, freeze it, and make it active from a date. */
+/**
+ * The plan's buttons: edit its name and note, duplicate it, save a checkpoint, freeze it, and make it active from a
+ * date. A draft started from a checkpoint whose draft is active can take its place, for a Plan Admin.
+ */
 function Actions({ plan }: { plan: FinancialPlan }) {
   const session = useSession();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const [started, setStarted] = useState<{ id: string; name: string } | null>(null);
   const permissions = session.kind === "signed-in" ? session.permissions : undefined;
+  const canAdmin = canAdminPlans(permissions);
   const { set } = plan;
   const refresh = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ["financial-plans"] }),
       queryClient.invalidateQueries({ queryKey: ["plan-inputs", set.id] }),
     ]);
+  const open = (id: string) => navigate({ to: "/plans/financial/$setId", params: { setId: id } });
+  // The draft a checkpoint recovers, while it's active or will be.
+  const replaced =
+    set.status === "checkpoint" && set.parent && plan.parentInForce && plan.parentInForce.when !== "past"
+      ? { ...set.parent, from: plan.parentInForce.from }
+      : null;
   return (
-    <FinancialPlanActions
-      set={set}
-      canEdit={canUpdateFields(permissions, "financial_plans", ["name", "note"])}
-      canCreate={canWrite(permissions, "financial_plans", "create")}
-      canAdmin={canAdminPlans(permissions)}
-      onEdit={async ({ name, note }) => {
-        await updateFinancialPlan(set.id, { name, note });
-        await refresh();
-      }}
-      onStart={async (details) => {
-        const id = await startFinancialPlan(plan, details);
-        await refresh();
-        await navigate({ to: "/plans/financial/$setId", params: { setId: id } });
-      }}
-      onFreeze={async () => {
-        await updateFinancialPlan(set.id, { status: "frozen" });
-        await refresh();
-      }}
-      onActivate={async (date) => {
-        await updateFinancialPlan(set.id, { effective_from: date });
-        await refresh();
-      }}
-    />
+    <>
+      <FinancialPlanActions
+        set={set}
+        canEdit={canUpdateFields(permissions, "financial_plans", ["name", "note"])}
+        canCreate={canWrite(permissions, "financial_plans", "create")}
+        canAdmin={canAdmin}
+        onEdit={async ({ name, note }) => {
+          await updateFinancialPlan(set.id, { name, note });
+          await refresh();
+        }}
+        onStart={async (details) => {
+          const id = await startFinancialPlan(plan, details);
+          await refresh();
+          if (canAdmin && replaced) {
+            setStarted({ id, name: details.name });
+            return;
+          }
+          await open(id);
+        }}
+        onCheckpoint={async (note) => {
+          await saveCheckpoint(set.id, note);
+          await queryClient.invalidateQueries({ queryKey: checkpointsQuery(set.id).queryKey });
+        }}
+        onFreeze={async () => {
+          await updateFinancialPlan(set.id, { status: "frozen" });
+          await refresh();
+        }}
+        onActivate={async (date) => {
+          await updateFinancialPlan(set.id, { effective_from: date });
+          await refresh();
+        }}
+      />
+      {replaced && started && (
+        <MoveActiveDialog
+          from={replaced.name}
+          to={started.name}
+          date={replaced.from}
+          open
+          onOpenChange={(next) => {
+            if (!next) {
+              setStarted(null);
+              void open(started.id);
+            }
+          }}
+          onMove={async () => {
+            await moveActiveDate(replaced.id, started.id, replaced.from);
+            await refresh();
+          }}
+        />
+      )}
+    </>
   );
 }

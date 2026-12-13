@@ -255,6 +255,48 @@ const confirmations = (plan: ListedPlan): Record<Confirmed, { title: string; des
   delete: { title: `Delete ${plan.name}?`, description: "Its plans and numbers go with it. This can't be undone." },
 });
 
+/**
+ * Why a draft with checkpoints can't be deleted, since platform keeps them with it, and archiving it instead, for a
+ * Plan Admin.
+ */
+function Undeletable({ plan, actions, onDone }: { plan: ListedPlan; actions: PlanningActions; onDone: () => void }) {
+  const [state, setState] = useState<{ kind: "idle" | "working" } | { kind: "failed"; reason: string }>({
+    kind: "idle",
+  });
+  const archive = async () => {
+    setState({ kind: "working" });
+    try {
+      await actions.onArchive(plan, true);
+      onDone();
+    } catch (error) {
+      setState({ kind: "failed", reason: refusalOf(error) });
+    }
+  };
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>{plan.name} can&apos;t be deleted</DialogTitle>
+        <DialogDescription>
+          It has checkpoints. {actions.canAdmin ? "Archive it instead?" : "A Plan Admin can archive it."}
+        </DialogDescription>
+      </DialogHeader>
+      {state.kind === "failed" && (
+        <p role="alert" className="text-sm text-destructive">
+          {state.reason}
+        </p>
+      )}
+      <DialogFooter>
+        <DialogClose render={<Button variant="outline" />}>{actions.canAdmin ? "Cancel" : "Close"}</DialogClose>
+        {actions.canAdmin && (
+          <Button onClick={archive} disabled={state.kind === "working"}>
+            {state.kind === "working" ? "Working…" : "Archive"}
+          </Button>
+        )}
+      </DialogFooter>
+    </>
+  );
+}
+
 /** A plan's actions, behind its ⋯ button. Freezing and deleting ask first; archiving can be undone, so it doesn't. */
 function PlanMenu({ plan, actions }: { plan: ListedPlan; actions: PlanningActions }) {
   // The action stays set while its dialog closes, so the dialog keeps its words as it fades.
@@ -320,25 +362,31 @@ function PlanMenu({ plan, actions }: { plan: ListedPlan; actions: PlanningAction
         }}
       >
         <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{confirmations(plan)[pending].title}</DialogTitle>
-            <DialogDescription>{confirmations(plan)[pending].description}</DialogDescription>
-          </DialogHeader>
-          {state === "failed" && (
-            <p role="alert" className="text-sm text-destructive">
-              That didn&apos;t work. Try again.
-            </p>
+          {pending === "delete" && plan.checkpoints > 0 ? (
+            <Undeletable plan={plan} actions={actions} onDone={() => setConfirming(false)} />
+          ) : (
+            <>
+              <DialogHeader>
+                <DialogTitle>{confirmations(plan)[pending].title}</DialogTitle>
+                <DialogDescription>{confirmations(plan)[pending].description}</DialogDescription>
+              </DialogHeader>
+              {state === "failed" && (
+                <p role="alert" className="text-sm text-destructive">
+                  That didn&apos;t work. Try again.
+                </p>
+              )}
+              <DialogFooter>
+                <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
+                <Button
+                  variant={pending === "delete" ? "destructive" : "default"}
+                  onClick={confirm}
+                  disabled={state === "working"}
+                >
+                  {state === "working" ? "Working…" : labels[pending]}
+                </Button>
+              </DialogFooter>
+            </>
           )}
-          <DialogFooter>
-            <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
-            <Button
-              variant={pending === "delete" ? "destructive" : "default"}
-              onClick={confirm}
-              disabled={state === "working"}
-            >
-              {state === "working" ? "Working…" : labels[pending]}
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
     </>

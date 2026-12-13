@@ -10,6 +10,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { FormField } from "@/components/form-field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NOTE_LENGTH } from "@/model/notes";
@@ -81,10 +82,12 @@ export function PlanDetailsDialog({
             <Label htmlFor="plan-name">Name</Label>
             <Input id="plan-name" value={name} onChange={(e) => setName(e.target.value)} required />
           </div>
-          <div className="grid gap-2">
-            <Label htmlFor="plan-note">Note</Label>
-            <Input id="plan-note" value={note} maxLength={NOTE_LENGTH} onChange={(e) => setNote(e.target.value)} />
-          </div>
+          <FormField
+            label="Note"
+            hint={<p className="text-xs text-muted-foreground">{NOTE_LENGTH - note.length} characters left</p>}
+          >
+            {(id) => <Input id={id} value={note} maxLength={NOTE_LENGTH} onChange={(e) => setNote(e.target.value)} />}
+          </FormField>
           {state === "failed" && (
             <p role="alert" className="text-sm text-destructive">
               That didn't work. Try again.
