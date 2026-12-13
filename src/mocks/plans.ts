@@ -924,7 +924,8 @@ function results(setRow: Row, calculatedAt: string, platformVersion: string | nu
         indirect_cost_rate: out.organization.indirect.indirect_cost_rate?.toString() ?? null,
       },
     ],
-    plan_result_lines: out.lines.map((l) => ({
+    plan_result_lines: out.lines.map((l, i) => ({
+      id: `${setId}-line-${i}`,
       financial_plan_id: setId,
       plan_id: ownerOf(l.cost_center_type, l.cost_center_id) ?? null,
       line: l.line_key,
@@ -957,7 +958,8 @@ function results(setRow: Row, calculatedAt: string, platformVersion: string | nu
       activity_hours: String(p.activity_hours),
       ...resultTerm(p.term_id),
     })),
-    plan_result_bonuses: out.bonuses.map((b) => ({
+    plan_result_bonuses: out.bonuses.map((b, i) => ({
+      id: `${setId}-bonus-${i}`,
       financial_plan_id: setId,
       plan_id: areaPlan(b.program_area_id),
       bonus_owner_id: b.bonus_owner_id,
@@ -967,6 +969,29 @@ function results(setRow: Row, calculatedAt: string, platformVersion: string | nu
       bonus_cents: b.bonus_cents,
       bonus_explanation: b.bonus_explanation,
       ...resultTerm(b.term_id),
+    })),
+    plan_result_bonus_programs: out.bonus_programs.map((p) => ({
+      financial_plan_id: setId,
+      bonus_id: `${setId}-bonus-${p.bonus_index}`,
+      product_id: p.product_id,
+      revenue_cents: p.revenue_cents,
+      direct_cents: p.direct_cents,
+      bonus_mtdc_cents: p.bonus_mtdc_cents,
+      // A decimal, which Directus returns as a string.
+      shared_cost_rate: String(p.shared_cost_rate),
+      shared_cents: p.shared_cents,
+      base_cents: p.base_cents,
+      bonus_cents: p.bonus_cents,
+      shared_explanation: p.shared_explanation,
+      bonus_explanation: p.bonus_explanation,
+    })),
+    plan_result_bonus_lines: out.bonus_lines.map((b) => ({
+      financial_plan_id: setId,
+      bonus_id: `${setId}-bonus-${b.bonus_index}`,
+      line_id: `${setId}-line-${b.line_index}`,
+      counted_cents: b.counted_cents,
+      counted_explanation: b.counted_explanation,
+      left_out_explanation: b.left_out_explanation,
     })),
     plan_result_capital: out.capital.map((item) => ({
       financial_plan_id: setId,
@@ -1004,6 +1029,8 @@ const resultTables = Object.fromEntries(
     "plan_result_warnings",
     "plan_result_capital",
     "plan_result_bonuses",
+    "plan_result_bonus_programs",
+    "plan_result_bonus_lines",
   ].map((table) => [table, worked.flatMap((r) => r[table] ?? [])]),
 );
 resultTables["plan_results"]!.push({

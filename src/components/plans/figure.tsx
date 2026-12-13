@@ -2,8 +2,9 @@ import type { ReactNode } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 /**
- * A figure that opens on a click to how platform calculated it: its explanation as stored, one step a line, the result
- * first. Just the figure when it has none, as in results from before platform explained them.
+ * A figure that opens on hover, a click or a tap, as Warning Mark does, to how platform calculated it: its explanation
+ * as stored, one step a line, the result first. Just the figure when it has none, as in results from before platform
+ * explained them.
  */
 export function Figure({
   how,
@@ -20,7 +21,11 @@ export function Figure({
   }
   return (
     <Popover>
-      <PopoverTrigger className="cursor-pointer rounded-sm tabular-nums underline decoration-muted-foreground/60 decoration-dotted underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50">
+      <PopoverTrigger
+        openOnHover
+        delay={150}
+        className="cursor-default rounded-sm tabular-nums underline decoration-muted-foreground/60 decoration-dotted underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      >
         {children}
         <span className="sr-only">, how it's calculated</span>
       </PopoverTrigger>

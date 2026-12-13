@@ -260,6 +260,7 @@ function Report({ plan, inputs, report }: { plan: FinancialPlan; inputs: PlanInp
       notes={area.notes ?? null}
       warnings={warnings}
       lines={withBonusesExplained(areaLines, own, results.bonuses)}
+      bonus={results}
       programs={inputs.programs[report] ?? []}
       offerings={own}
       areaKey={report}
@@ -280,9 +281,12 @@ const reportRoute = getRouteApi("/plans/financial/$setId/$planId");
  * router would scroll to the top of a new address.
  */
 function AreaReport(
-  props: Omit<ProgramAreaReportProps, "day" | "onDayChange" | "per" | "onPerChange" | "show" | "onShowChange">,
+  props: Omit<
+    ProgramAreaReportProps,
+    "day" | "onDayChange" | "per" | "onPerChange" | "show" | "onShowChange" | "view" | "onViewChange"
+  >,
 ) {
-  const { day, per, for: show } = reportRoute.useSearch();
+  const { day, per, for: show, view } = reportRoute.useSearch();
   const navigate = reportRoute.useNavigate();
   return (
     <ProgramAreaReport
@@ -300,6 +304,14 @@ function AreaReport(
       show={show ?? null}
       onShowChange={(next) =>
         void navigate({ search: (s) => ({ ...s, for: next ?? undefined }), replace: true, resetScroll: false })
+      }
+      view={view ?? "net"}
+      onViewChange={(next) =>
+        void navigate({
+          search: (s) => ({ ...s, view: next === "bonus" ? "bonus" : undefined }),
+          replace: true,
+          resetScroll: false,
+        })
       }
     />
   );

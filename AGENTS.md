@@ -138,9 +138,16 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   change. Its rows don't open: each program's and offering's name links to the area's Revenue and
   expenses, set to that one. Revenue and expenses is each account under its parent, amount only, from revenue to net
   (`areaStatementOf`), for the whole area, a program or an offering, from a dropdown beside its heading kept in the
-  address (`?for=`). An account made of one line opens to platform's explanation; an offering's bonus share adds one
-  step, its term's bonus at its rate of the term's bonus base, from `plan_result_bonuses` (`withBonusesExplained`),
-  unless platform explained the bonus itself, as it does from cyc-seattle/platform#508 on. A program area's report groups offerings by term: one of the
+  address (`?for=`). Every amount opens on hover to how platform calculated it: an account's lines added up by name,
+  then each one's steps, and a cost split over offerings once, at its whole amount, where all its shares are there
+  (`explainLines` in `src/model/explain.ts`). Indirect costs open with the MTDC share they're by, which their P&L
+  row states once (cyc-seattle/platform#552); each indirect line says only "× MTDC share". An offering's bonus share
+  in older results adds one step, its term's bonus at its rate of the term's bonus base (`withBonusesExplained`).
+  Where a program has a bonus (`plan_result_bonus_programs`), Offerings and Revenue and expenses switch together
+  between Net and Bonus base (`?view=bonus`, `src/model/bonus-base.ts`): Revenue and expenses shows each account's
+  Excluded and Included amounts as platform's `plan_result_bonus_lines` count them, Shared costs in place of indirect
+  costs, each indirect account with its part, then the bonus base, its rate and the bonus; Offerings shows each
+  program's base and part of the bonus, and each offering's share (cyc-seattle/sail-team#215). A program area's report groups offerings by term: one of the
   Operations Plan's `plan_terms`, which an offering names by `term_id` (cyc-seattle/platform#457). A term's name
   leaves out the year; the one with no name covers the whole year, and the reports head it with the year. Under its
   term and program, an offering is named by its session. Elsewhere, such as on the Calendar, it's labelled by platform's

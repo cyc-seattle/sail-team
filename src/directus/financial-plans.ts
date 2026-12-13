@@ -13,6 +13,8 @@ import {
   type PlanLine,
   type PnlRow,
   type ResultBonus,
+  type ResultBonusLine,
+  type ResultBonusProgram,
   type ResultWarning,
   type Results,
   type Totals,
@@ -148,130 +150,159 @@ async function readPlans(setId: string): Promise<Plan[]> {
  */
 async function readResults(setId: string, organizationId: string): Promise<Results | null> {
   const bySet = { financial_plan_id: { _eq: setId } };
-  const [totals, pnl, lines, warnings, capital, pools, form990Lines, cogsAccounts, bonuses] = await Promise.all([
-    readAll<
-      Totals & {
-        calculated_at: string | null;
-        platform_version: string | null;
-        indirect_cents: number | null;
-        program_mtdc_cents: number | null;
-        indirect_cost_rate: string | null;
-      }
-    >("plan_results", bySet, [
-      ...totalFields,
-      "platform_version",
-      "indirect_cents",
-      "program_mtdc_cents",
-      "indirect_cost_rate",
-    ]),
-    readAll<Omit<PnlRow, "plan" | "activity_hours"> & { plan_id: string | null; activity_hours: string | null }>(
-      "plan_result_pnl",
-      bySet,
-      [
-        "level",
-        "subject_id",
-        "name",
-        "revenue_cents",
-        "expense_cents",
-        "mtdc_cents",
-        "enrollment",
-        "days",
-        "sailor_days",
-        "allocated_capacity",
-        "breakeven_enrollment",
-        "term_id",
-        "term_name",
-        "term_starts_on",
-        "plan_id",
-        "revenue_explanation",
-        "expense_explanation",
-        "breakeven_explanation",
-        "activity_hours",
-      ],
-    ),
-    readAll<{
-      line: string;
-      line_name: string | null;
-      cost_center_id: string | null;
-      cost_center_type: PlanLine["cost_center_type"];
-      amount_cents: number;
-      plan_id: string | null;
-      function: PlanLine["function"];
-      explanation: string | null;
-      account_id: {
+  const [totals, pnl, lines, warnings, capital, pools, form990Lines, cogsAccounts, bonuses, bonusPrograms, bonusLines] =
+    await Promise.all([
+      readAll<
+        Totals & {
+          calculated_at: string | null;
+          platform_version: string | null;
+          indirect_cents: number | null;
+          program_mtdc_cents: number | null;
+          indirect_cost_rate: string | null;
+        }
+      >("plan_results", bySet, [
+        ...totalFields,
+        "platform_version",
+        "indirect_cents",
+        "program_mtdc_cents",
+        "indirect_cost_rate",
+      ]),
+      readAll<Omit<PnlRow, "plan" | "activity_hours"> & { plan_id: string | null; activity_hours: string | null }>(
+        "plan_result_pnl",
+        bySet,
+        [
+          "level",
+          "subject_id",
+          "name",
+          "revenue_cents",
+          "expense_cents",
+          "mtdc_cents",
+          "enrollment",
+          "days",
+          "sailor_days",
+          "allocated_capacity",
+          "breakeven_enrollment",
+          "term_id",
+          "term_name",
+          "term_starts_on",
+          "plan_id",
+          "revenue_explanation",
+          "expense_explanation",
+          "breakeven_explanation",
+          "activity_hours",
+        ],
+      ),
+      readAll<{
         id: string;
-        type: string;
-        number: string | null;
-        name: string;
-        form_990_line_id: string | null;
-        included_in_mtdc: boolean;
-        parent_id: { number: string | null; name: string } | null;
-      };
-      pool_id: string | null;
-    }>("plan_result_lines", bySet, [
-      "line",
-      "line_name",
-      "cost_center_id",
-      "cost_center_type",
-      "amount_cents",
-      "plan_id",
-      "function",
-      "explanation",
-      "account_id.id",
-      "account_id.type",
-      "account_id.number",
-      "account_id.name",
-      "account_id.form_990_line_id",
-      "account_id.included_in_mtdc",
-      "account_id.parent_id.number",
-      "account_id.parent_id.name",
-      "pool_id",
-    ]),
-    readAll<Omit<ResultWarning, "plan"> & { plan_id: string | null }>("plan_result_warnings", bySet, [
-      "code",
-      "message",
-      "category",
-      "severity",
-      "subject_id",
-      "date",
-      "plan_id",
-    ]),
-    readAll<CapitalResult & { item_id: string }>("plan_result_capital", bySet, [
-      "rank",
-      "item_id",
-      "name",
-      "amount_cents",
-      "running_cents",
-      "funded",
-    ]),
-    // A result line names its pool by id alone, so a draft's pool can go without changing its results.
-    readAll<{ id: string; name: string }>("plan_pools", { plan_id: { financial_plan_id: { _eq: setId } } }, [
-      "id",
-      "name",
-    ]),
-    // Every line, since an account's source is the top line its own is part of.
-    readAll<Form990Line>("form_990_lines", undefined, ["id", "part", "line", "name", "parent_id"]),
-    readAll<{ account_id: string }>(
-      "organization_cost_accounts",
-      { _and: [{ organization_id: { _eq: organizationId } }, { cost_type: { _eq: "cogs" } }] },
-      ["account_id"],
-    ),
-    readAll<
-      Omit<ResultBonus, "owner" | "explanation" | "bonus_rate"> & {
-        bonus_owner_id: string;
-        bonus_explanation: string | null;
-        // A decimal, which Directus returns as a string.
-        bonus_rate: string | null;
-      }
-    >("plan_result_bonuses", bySet, [
-      "bonus_owner_id",
-      "term_id",
-      "bonus_cents",
-      "bonus_rate",
-      "net_cents",
-      "bonus_explanation",
-    ]),
-  ]);
+        line: string;
+        line_name: string | null;
+        cost_center_id: string | null;
+        cost_center_type: PlanLine["cost_center_type"];
+        amount_cents: number;
+        plan_id: string | null;
+        function: PlanLine["function"];
+        explanation: string | null;
+        account_id: {
+          id: string;
+          type: string;
+          number: string | null;
+          name: string;
+          form_990_line_id: string | null;
+          included_in_mtdc: boolean;
+          parent_id: { number: string | null; name: string } | null;
+        };
+        pool_id: string | null;
+      }>("plan_result_lines", bySet, [
+        "id",
+        "line",
+        "line_name",
+        "cost_center_id",
+        "cost_center_type",
+        "amount_cents",
+        "plan_id",
+        "function",
+        "explanation",
+        "account_id.id",
+        "account_id.type",
+        "account_id.number",
+        "account_id.name",
+        "account_id.form_990_line_id",
+        "account_id.included_in_mtdc",
+        "account_id.parent_id.number",
+        "account_id.parent_id.name",
+        "pool_id",
+      ]),
+      readAll<Omit<ResultWarning, "plan"> & { plan_id: string | null }>("plan_result_warnings", bySet, [
+        "code",
+        "message",
+        "category",
+        "severity",
+        "subject_id",
+        "date",
+        "plan_id",
+      ]),
+      readAll<CapitalResult & { item_id: string }>("plan_result_capital", bySet, [
+        "rank",
+        "item_id",
+        "name",
+        "amount_cents",
+        "running_cents",
+        "funded",
+      ]),
+      // A result line names its pool by id alone, so a draft's pool can go without changing its results.
+      readAll<{ id: string; name: string }>("plan_pools", { plan_id: { financial_plan_id: { _eq: setId } } }, [
+        "id",
+        "name",
+      ]),
+      // Every line, since an account's source is the top line its own is part of.
+      readAll<Form990Line>("form_990_lines", undefined, ["id", "part", "line", "name", "parent_id"]),
+      readAll<{ account_id: string }>(
+        "organization_cost_accounts",
+        { _and: [{ organization_id: { _eq: organizationId } }, { cost_type: { _eq: "cogs" } }] },
+        ["account_id"],
+      ),
+      readAll<
+        Omit<ResultBonus, "owner" | "explanation" | "bonus_rate"> & {
+          bonus_owner_id: string;
+          bonus_explanation: string | null;
+          // A decimal, which Directus returns as a string.
+          bonus_rate: string | null;
+        }
+      >("plan_result_bonuses", bySet, [
+        "id",
+        "name",
+        "term_name",
+        "bonus_owner_id",
+        "term_id",
+        "bonus_cents",
+        "bonus_rate",
+        "net_cents",
+        "bonus_explanation",
+      ]),
+      // Platform added these with cyc-seattle/platform#552; until its deploy, a plan's results are read without them.
+      readAll<Omit<ResultBonusProgram, "bonus" | "shared_cost_rate"> & { bonus_id: string; shared_cost_rate: string }>(
+        "plan_result_bonus_programs",
+        bySet,
+        [
+          "bonus_id",
+          "product_id",
+          "revenue_cents",
+          "direct_cents",
+          "bonus_mtdc_cents",
+          "shared_cost_rate",
+          "shared_cents",
+          "base_cents",
+          "bonus_cents",
+          "shared_explanation",
+          "bonus_explanation",
+        ],
+      ).catch(() => []),
+      readAll<Omit<ResultBonusLine, "bonus" | "line"> & { bonus_id: string; line_id: string }>(
+        "plan_result_bonus_lines",
+        bySet,
+        ["bonus_id", "line_id", "counted_cents", "counted_explanation", "left_out_explanation"],
+      ).catch(() => []),
+    ]);
   if (!totals[0]) {
     return null;
   }
@@ -299,6 +330,7 @@ async function readResults(setId: string, organizationId: string): Promise<Resul
       plan: plan_id,
     })),
     lines: lines.map((l) => ({
+      id: l.id,
       key: l.line,
       // Older results have no plain name, so fall back to the engine's own.
       name: l.line_name ?? l.line,
@@ -327,6 +359,12 @@ async function readResults(setId: string, organizationId: string): Promise<Resul
       bonus_rate: bonus_rate === null ? null : Number(bonus_rate),
       explanation: bonus_explanation,
     })),
+    bonus_programs: bonusPrograms.map(({ bonus_id, shared_cost_rate, ...p }) => ({
+      ...p,
+      bonus: bonus_id,
+      shared_cost_rate: Number(shared_cost_rate),
+    })),
+    bonus_lines: bonusLines.map(({ bonus_id, line_id, ...b }) => ({ ...b, bonus: bonus_id, line: line_id })),
   };
 }
 

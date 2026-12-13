@@ -85,10 +85,13 @@ export function SectionRows({
   title,
   section,
   total = `Total ${title.toLowerCase()}`,
+  lead,
 }: {
   title: string;
   section: ActivitySection;
   total?: string;
+  /** A row under the heading, before the accounts, such as the MTDC share indirect costs are by. */
+  lead?: ReactNode;
 }) {
   return (
     <>
@@ -97,6 +100,7 @@ export function SectionRows({
           {title}
         </TableCell>
       </TableRow>
+      {lead}
       {section.groups.map((g) => (
         <Fragment
           key={g.parent ? `${g.parent.number} ${g.parent.name}` : `${g.accounts[0]?.number} ${g.accounts[0]?.name}`}
@@ -109,7 +113,13 @@ export function SectionRows({
                 </TableCell>
               </TableRow>
             ) : (
-              <StatementRow name={accountName(g.parent)} cents={g.own} indent={1} />
+              <StatementRow
+                name={accountName(g.parent)}
+                cents={g.own}
+                indent={1}
+                how={g.ownExplanation}
+                label={g.parent.name}
+              />
             ))}
           {g.accounts.map((a) => (
             <StatementRow
