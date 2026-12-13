@@ -55,18 +55,38 @@ export const Operations: Story = {
   },
 };
 
+/** A cell of an editable table, by its table's name, a pattern its row's text matches, and its column. */
+const cell = (table: string, row: RegExp, column: number) =>
+  within(within(screen.getByRole("grid", { name: table })).getByRole("row", { name: row })).getAllByRole("gridcell")[
+    column
+  ]!;
+
+/** Changes a cell: click it, type, then Enter. */
+async function change(at: HTMLElement, box: string, value: string) {
+  await userEvent.click(at);
+  const input = screen.getByRole("textbox", { name: box });
+  await userEvent.clear(input);
+  await userEvent.type(input, `${value}{Enter}`);
+}
+
+/** What a cell's editor opens with, then leaves it as it was. */
+async function opensWith(at: HTMLElement, box: string) {
+  await userEvent.click(at);
+  const input = screen.getByRole("textbox", { name: box });
+  const value = (input as HTMLInputElement).value;
+  await userEvent.keyboard("{Escape}");
+  return value;
+}
+
 /** A Plan Admin changes a rate's name, unit and amount in a draft, held until Save. */
 export const EditingRates: Story = {
   decorators: [
     withPlanEditing({ settings: false, fixedCosts: false, staffTime: false, offerings: false, rates: true }),
   ],
   play: async ({ canvas }) => {
-    const unit = canvas.getByRole("textbox", { name: "Lodging, a night unit" });
-    await expect(unit).toHaveValue("nights");
-    await userEvent.clear(unit);
-    await userEvent.type(unit, "room nights{Enter}");
-    await expect(unit).toHaveValue("room nights");
-    await expect(canvas.getByRole("textbox", { name: "Mileage, a mile amount" })).toHaveValue("0.70");
+    await change(cell("Rates", /Lodging/, 1), "Unit of Lodging, a night", "room nights");
+    await expect(cell("Rates", /Lodging/, 1)).toHaveTextContent("room nights");
+    await expect(await opensWith(cell("Rates", /Mileage/, 2), "Amount of Mileage, a mile")).toBe("0.7");
     await expect(canvas.getByText(/1 unsaved change/)).toBeVisible();
   },
 };
@@ -76,12 +96,12 @@ export const Bonuses: Story = {
   play: async ({ canvas }) => {
     const rows = within(canvas.getByRole("table", { name: "Bonuses" })).getAllByRole("row");
     await expect(rows.map((r) => r.textContent)).toEqual([
-      "PositionProgramBonus rateShared cost rate",
-      "5030Program Director",
+      "ProgramBonus rateShared cost rateActions",
+      "5030Program Director 3",
       "Guppies10%15%",
       "J-Pod10%15%",
       "Opti Camp5%20%",
-      "5030Summer Director · Summer",
+      "5030Summer Director · Summer 1",
       "Opti Camp8%20%",
     ]);
   },
@@ -93,28 +113,24 @@ export const EditingBonuses: Story = {
     withPlanEditing({ settings: false, fixedCosts: false, staffTime: false, offerings: false, bonuses: true }),
   ],
   play: async ({ canvas }) => {
-    const shared = canvas.getByRole("textbox", { name: "Guppies shared cost rate" });
-    await expect(shared).toHaveValue("15");
-    await userEvent.clear(shared);
-    await userEvent.type(shared, "18{Enter}");
+    const shared = cell("Bonuses", /Guppies/, 2);
+    await expect(await opensWith(shared, "Shared cost rate of Program Director Guppies")).toBe("15");
+    await change(shared, "Shared cost rate of Program Director Guppies", "18");
+    await expect(cell("Bonuses", /Guppies/, 2)).toHaveTextContent("18%");
     await expect(canvas.getByText(/1 unsaved change/)).toBeVisible();
   },
 };
 
-/**
- * A Plan Writer changes a salaried position's salary and hourly rate in place, held until Save. */
+/** A Plan Writer changes a salaried position's salary and hourly rate in place, held until Save. */
 export const EditingSalaries: Story = {
   decorators: [
     withPlanEditing({ settings: false, fixedCosts: false, staffTime: false, offerings: false, positions: true }),
   ],
   play: async ({ canvas }) => {
-    const salary = canvas.getByRole("textbox", { name: "Program Director salary" });
-    await expect(salary).toHaveValue("65,000");
-    await userEvent.clear(salary);
-    await userEvent.type(salary, "20000{Enter}");
-    const hourly = canvas.getByRole("textbox", { name: "Executive Director hourly rate" });
-    await expect(hourly).toHaveValue("");
-    await userEvent.type(hourly, "28.50{Enter}");
+    const salary = cell("Salaried staff", /Program Director/, 1);
+    await expect(await opensWith(salary, "Salary of Program Director")).toBe("65000");
+    await change(salary, "Salary of Program Director", "20000");
+    await change(cell("Salaried staff", /Executive Director/, 2), "Hourly rate of Executive Director", "28.50");
     await expect(canvas.getByText(/2 unsaved changes/)).toBeVisible();
   },
 };
@@ -158,32 +174,37 @@ export const EditingAsPlanAdmin: Story = {
     }),
   ],
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole("textbox", { name: "Coach per hour" })).toHaveValue("32");
+    await expect(await opensWith(cell("Staff levels", /^Coach/, 1), "Per hour of Coach")).toBe("32");
     // A provider's cost a day changes; who the providers are doesn't.
-    await expect(canvas.getByRole("textbox", { name: "Sound Charters RIB per day" })).toHaveValue("300");
-    await expect(canvas.queryByRole("textbox", { name: /Participants/ })).toBeNull();
-    await expect(canvas.getByRole("textbox", { name: "WA unemployment share of wages" })).toHaveValue("0.27");
-    await expect(canvas.getByRole("textbox", { name: "L&I an hour worked" })).toHaveValue("0.45235");
-    await expect(canvas.getByRole("textbox", { name: "Card fees rate" })).toHaveValue("3");
-    await expect(canvas.getByRole("textbox", { name: "Opti fuel per hour" })).toHaveValue("");
-    await expect(canvas.getByRole("textbox", { name: "Spring gala gifts amount" })).toHaveValue("20,000");
-    await expect(canvas.getByRole("button", { name: /^Labor Day date/ })).toHaveTextContent("Sep 6, 2027");
+    await expect(
+      await opensWith(cell("Boat providers", /Sound Charters.*RIB/, 3), "Per day of Sound Charters RIB"),
+    ).toBe("300");
+    await userEvent.click(cell("Boat providers", /Participants/, 3));
+    await expect(screen.queryByRole("textbox")).toBeNull();
+    await expect(
+      await opensWith(cell("Payroll taxes", /WA unemployment/, 1), "Share of wages of WA unemployment"),
+    ).toBe("0.27");
+    await expect(await opensWith(cell("Payroll taxes", /L&I/, 2), "An hour worked of L&I")).toBe("0.45235");
+    await expect(await opensWith(cell("Charges on revenue", /Card fees/, 2), "Rate of Card fees")).toBe("3");
+    await expect(await opensWith(cell("Boat rates", /Opti/, 1), "Fuel per hour of Opti")).toBe("");
+    await expect(await opensWith(cell("Other revenue", /Spring gala gifts/, 2), "Amount of Spring gala gifts")).toBe(
+      "20000",
+    );
+    await expect(cell("Closed days", /Labor Day/, 0)).toHaveTextContent("Sep 6, 2027");
     // Names stay as they are; only Rates' name and unit change, since they read in a cost.
-    await expect(canvas.queryByRole("textbox", { name: /Social Security name/ })).toBeNull();
+    await userEvent.click(cell("Payroll taxes", /Social Security/, 0));
+    await expect(screen.queryByRole("textbox")).toBeNull();
 
-    const tax = canvas.getByRole("textbox", { name: "Medicare share of wages" });
-    await userEvent.clear(tax);
-    await userEvent.type(tax, "1.5{Enter}");
-    const fuel = canvas.getByRole("textbox", { name: "RIB fuel per hour" });
-    await userEvent.clear(fuel);
-    await userEvent.type(fuel, "16{Enter}");
-    await expect(fuel).toHaveAttribute("title", "Was $15");
+    await change(cell("Payroll taxes", /Medicare/, 1), "Share of wages of Medicare", "1.5");
+    await change(cell("Boat rates", /RIB/, 1), "Fuel per hour of RIB", "16");
+    await expect(cell("Boat rates", /RIB/, 1)).toHaveClass(/bg-changed/);
     await expect(canvas.getByText(/2 unsaved changes/)).toBeVisible();
   },
 };
 
-const pick = async (combobox: HTMLElement, option: string) => {
-  await userEvent.click(combobox);
+/** Picks an option from a cell's list. */
+const pick = async (at: HTMLElement, option: string) => {
+  await userEvent.click(at);
   await userEvent.click(await screen.findByRole("option", { name: option }));
   await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
 };
@@ -205,15 +226,15 @@ const salariedHoursEditing = withPlanEditing({
 export const AddingSalariedHours: Story = {
   decorators: [salariedHoursEditing],
   play: async ({ canvas }) => {
-    const table = canvas.getByRole("table", { name: "Salaried hours" });
     await userEvent.click(canvas.getByRole("button", { name: "Add salaried hours" }));
+    const table = canvas.getByRole("grid", { name: "Salaried hours" });
     await expect(canvas.getByText(/1 unsaved change/)).toBeVisible();
     await expect(within(table).getByText("Choose a position")).toBeVisible();
     await expect(within(table).getByText("Choose what it's charged to")).toBeVisible();
-    await pick(within(table).getByRole("combobox", { name: "New salaried hours: position" }), "Executive Director");
-    await pick(within(table).getByRole("combobox", { name: "New salaried hours: charged to" }), "Program admin");
-    await userEvent.type(within(table).getByRole("textbox", { name: "New salaried hours: hours" }), "200{Enter}");
-    await expect(within(table).queryByText(/^Choose/)).toBeNull();
+    await pick(cell("Salaried hours", /Choose a position/, 0), "Executive Director");
+    await pick(cell("Salaried hours", /Choose what/, 1), "Program admin");
+    await change(cell("Salaried hours", /Enter a number/, 2), "Hours of New salaried hours", "200");
+    await expect(within(table).queryByText(/^Choose|^Enter/)).toBeNull();
     await expect(canvas.getByText(/1 unsaved change/)).toBeVisible();
     await expect(canvas.getByRole("button", { name: "Save" })).toBeEnabled();
     // Dropped before Save, it's as if it was never added.
@@ -229,11 +250,8 @@ export const AddingSalariedHours: Story = {
 export const ChangingAndRemovingSalariedHours: Story = {
   decorators: [salariedHoursEditing],
   play: async ({ canvas }) => {
-    const table = canvas.getByRole("table", { name: "Salaried hours" });
-    const chargedTo = within(table).getByRole("combobox", {
-      name: "Program Director hours on J-Pod: charged to",
-    });
-    await expect(chargedTo).toHaveTextContent("J-Pod");
+    const table = canvas.getByRole("grid", { name: "Salaried hours" });
+    const chargedTo = cell("Salaried hours", /Program Director.*J-Pod/, 1);
     await userEvent.click(chargedTo);
     await expect((await screen.findAllByRole("group")).map((g) => g.firstElementChild?.textContent)).toEqual([
       "Programs",
@@ -242,7 +260,7 @@ export const ChangingAndRemovingSalariedHours: Story = {
     ]);
     await userEvent.click(screen.getByRole("option", { name: "Doublehanded" }));
     await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
-    await expect(chargedTo).toHaveAttribute("title", "Was J-Pod");
+    await expect(cell("Salaried hours", /Program Director.*Doublehanded/, 1)).toHaveClass(/bg-changed/);
     await expect(canvas.getByText(/2 unsaved changes/)).toBeVisible();
     await userEvent.click(
       within(table).getByRole("button", { name: "Remove Executive Director hours on Management and general" }),
@@ -261,14 +279,14 @@ export const ChangingAndRemovingSalariedHours: Story = {
 export const EditingWhatAChargeAppliesTo: Story = {
   decorators: [withPlanEditing({ settings: false, offerings: false, charges: true })],
   play: async ({ canvas }) => {
-    const kinds = canvas.getByRole("combobox", { name: "Card fees applies to" });
+    const kinds = cell("Charges on revenue", /Card fees/, 3);
     await expect(kinds).toHaveTextContent("programs and charters");
     await userEvent.click(kinds);
     await userEvent.click(await screen.findByRole("option", { name: "Merchandise" }));
-    await userEvent.keyboard("{Escape}");
+    // Closing the list holds the choices; Escape would leave them as they were.
+    await userEvent.click(canvas.getByRole("heading", { name: "Revenue" }));
     await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
-    await expect(kinds).toHaveTextContent("programs, charters, and merchandise");
-    await expect(kinds).toHaveAttribute("title", "Was programs and charters");
+    await expect(cell("Charges on revenue", /Card fees/, 3)).toHaveTextContent("programs, charters, and merchandise");
     await expect(canvas.getByText(/1 unsaved change/)).toBeVisible();
   },
 };

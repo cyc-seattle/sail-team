@@ -1,16 +1,15 @@
 import { useMemo, type ReactNode } from "react";
-import { BooleanCheck } from "@/components/boolean-check";
 import { numberCheck } from "@/components/data-table/checks";
 import { DataTable, type DataColumn } from "@/components/data-table/data-table";
 import { InlineMarkdown } from "@/components/inline-markdown";
-import { byAccount, byChargedTo, type FixedCost, type StaffTime } from "@/model/assumptions";
+import type { FixedCost, StaffTime } from "@/model/assumptions";
 import { formatDay } from "@/model/dates";
 import { NOTE_LENGTH } from "@/model/notes";
 import type { PlanWarning, ProgramSettings, ReportOffering } from "@/model/reports";
 import { about, placeOf, programWarnings } from "@/model/warnings";
+import { BudgetGrid, StaffTimeGrid } from "../assumptions";
 import { useHeldTable } from "../held-table";
 import { Money } from "../money";
-import { NoteInfo } from "../note-info";
 import { SectionPair } from "./report-page";
 import { usePlanEditing } from "../plan-editing";
 import { WarningMark } from "../warning-mark";
@@ -19,10 +18,6 @@ import { EditableNotes } from "./editable-notes";
 import { NotesList } from "./notes-list";
 
 const none = <span className="text-muted-foreground">—</span>;
-/** By what they're charged to, then in the order of the chart of accounts, so each group comes in order. */
-const inOrder = <T extends Parameters<typeof byAccount>[0][number] & { charged_to: string }>(rows: T[]) =>
-  byChargedTo(rows).flatMap((g) => byAccount(g.rows));
-
 /** A titled part of the assumptions, such as Programs. Not a landmark: the report's own sections have the same names. */
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -255,174 +250,6 @@ function OfferingsGrid({
   );
 }
 
-interface StaffRow {
-  id: string;
-  account: string | null;
-  name: string;
-  note: string | null;
-  staff_level: string | null;
-  staff_level_id: string | null;
-  hours: number | null;
-  charged_to: string;
-}
-
-/** Hourly staff time outside the programs, at a staff level's rate, which a Plan Writer changes in place. */
-function StaffTimeGrid({ lines, warnings }: { lines: StaffTime[]; warnings: PlanWarning[] }) {
-  const editing = usePlanEditing();
-  const levels = useMemo(
-    () => (editing?.staffLevels ?? []).map((l) => ({ value: l.id, label: l.name })),
-    [editing?.staffLevels],
-  );
-  const rows = useMemo(
-    (): StaffRow[] =>
-      inOrder(lines).map((l) => ({
-        id: l.key,
-        account: l.account.number,
-        name: l.name,
-        note: l.note,
-        staff_level: l.staff_level,
-        staff_level_id: l.staff_level_id ?? null,
-        hours: l.hours,
-        charged_to: l.charged_to,
-      })),
-    [lines],
-  );
-  const columns = useMemo(
-    (): DataColumn<StaffRow>[] => [
-      { id: "account", header: "Account", className: "text-muted-foreground tabular-nums" },
-      { id: "name", header: "Work", className: "font-medium", render: (l) => <Named row={l} warnings={warnings} /> },
-      {
-        id: "staff_level_id",
-        header: "Staff level",
-        render: (l) => levels.find((x) => x.value === l.staff_level_id)?.label ?? l.staff_level ?? none,
-        sortValue: (l) => levels.find((x) => x.value === l.staff_level_id)?.label ?? l.staff_level ?? "",
-        editor: () => ({ type: "select", options: levels }),
-      },
-      {
-        id: "hours",
-        header: "Hours",
-        numeric: true,
-        render: (l) => l.hours?.toLocaleString("en-US") ?? none,
-        editor: () => ({ type: "number" }),
-        validate: numberCheck({ optional: false }),
-      },
-      { id: "charged_to", header: "Charged to" },
-    ],
-    [levels, warnings],
-  );
-  const edits = useHeldTable("plan_labor_lines", rows, columns, !!editing?.can.staffTime);
-  return (
-    <DataTable
-      label="Staff time outside programs"
-      rows={rows}
-      columns={columns}
-      rowLabel={(l) => l.name}
-      edits={edits}
-      empty={null}
-    />
-  );
-}
-
-interface CostRow {
-  id: string;
-  account: string | null;
-  name: string;
-  note: string | null;
-  amount_cents: number | null;
-  in_mtdc: boolean;
-  charged_to: string;
-}
-
-/** A row's name, with its note behind ⓘ and the engine's warnings about it. */
-function Named({ row, warnings }: { row: { id: string; name: string; note: string | null }; warnings: PlanWarning[] }) {
-  return (
-    <span className="inline-flex items-center gap-1">
-      {row.name}
-      {/* Opening the note doesn't start changing the row. */}
-      <span onClick={(e) => e.stopPropagation()}>
-        <NoteInfo note={row.note} label={`Note on ${row.name}`} />
-      </span>
-      <WarningMark warnings={about(warnings, row.id)} />
-    </span>
-  );
-}
-
-/**
- * The area's own fixed costs, or its revenue, under what each is charged to, which a Plan Writer changes in place.
- * Whether a cost counts in MTDC is its account's, so it shows but doesn't change here.
- */
-function BudgetGrid({
-  title,
-  lines,
-  cost,
-  warnings,
-}: {
-  title: string;
-  lines: FixedCost[];
-  cost: boolean;
-  warnings: PlanWarning[];
-}) {
-  const editing = usePlanEditing();
-  const rows = useMemo(
-    (): CostRow[] =>
-      inOrder(lines).map((c) => ({
-        id: c.key,
-        account: c.account.number,
-        name: c.name,
-        note: c.note,
-        amount_cents: c.amount_cents,
-        in_mtdc: c.in_mtdc,
-        charged_to: c.charged_to,
-      })),
-    [lines],
-  );
-  const columns = useMemo(
-    (): DataColumn<CostRow>[] => [
-      { id: "account", header: "Account", className: "text-muted-foreground tabular-nums" },
-      {
-        id: "name",
-        header: cost ? "Cost" : "Revenue",
-        className: "font-medium",
-        render: (c) => <Named row={c} warnings={warnings} />,
-      },
-      {
-        id: "amount_cents",
-        header: "Amount",
-        numeric: true,
-        render: (c) => (c.amount_cents === null ? none : <Money cents={c.amount_cents} whole />),
-        editor: () => ({ type: "money" }),
-        validate: (v) => (v === null ? "Enter an amount" : null),
-        total: (rows) => <Money cents={rows.reduce((n, c) => n + (c.amount_cents ?? 0), 0)} whole />,
-      },
-      ...(cost
-        ? [
-            {
-              id: "in_mtdc",
-              header: "MTDC",
-              render: (c: CostRow) => <BooleanCheck checked={c.in_mtdc} label="In MTDC" />,
-            } satisfies DataColumn<CostRow>,
-          ]
-        : []),
-    ],
-    [cost, warnings],
-  );
-  const edits = useHeldTable("plan_budget_lines", rows, columns, !!editing?.can.fixedCosts);
-  return (
-    <Part title={title}>
-      <DataTable
-        label={title}
-        rows={rows}
-        columns={columns}
-        groupBy={(c) => c.charged_to}
-        groupLabel={(g) => g}
-        rowLabel={(c) => c.name}
-        edits={edits}
-        empty={null}
-      />
-    </Part>
-  );
-}
-
 /**
  * A program area's assumptions, closed at first unless the person can change them: the area's notes, staff time and
  * fixed costs, then its programs' settings and each one's note, then its offerings. The area's notes save as they're written; the
@@ -468,8 +295,16 @@ export function AreaAssumptions({
             </Part>
           )}
           <SectionPair>
-            {costs.length > 0 && <BudgetGrid title="Fixed costs" lines={costs} cost warnings={warnings} />}
-            {revenue.length > 0 && <BudgetGrid title="Revenue" lines={revenue} cost={false} warnings={warnings} />}
+            {costs.length > 0 && (
+              <Part title="Fixed costs">
+                <BudgetGrid label="Fixed costs" lines={costs} cost warnings={warnings} />
+              </Part>
+            )}
+            {revenue.length > 0 && (
+              <Part title="Revenue">
+                <BudgetGrid label="Revenue" lines={revenue} cost={false} warnings={warnings} />
+              </Part>
+            )}
           </SectionPair>
         </section>
         <Part title="Programs">
