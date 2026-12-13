@@ -924,7 +924,11 @@ async function checkpointsOf(page: Page, name: string) {
   await planRow(page, name)
     .getByRole("button", { name: /^\d+ checkpoints?$/ })
     .click();
-  return page.getByRole("table", { name: "Financial Plans" }).getByRole("row").filter({ hasText: "Checkpoint" });
+  // By its badge: the draft's own row says "1 checkpoint", which hasText would match too.
+  return page
+    .getByRole("table", { name: "Financial Plans" })
+    .getByRole("row")
+    .filter({ has: page.getByText("Checkpoint", { exact: true }) });
 }
 
 When("I save a checkpoint noted {string}", async ({ page }, note: string) => {
