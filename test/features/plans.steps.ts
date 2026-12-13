@@ -485,21 +485,24 @@ Then("I see the note {string}", async ({ page }, note: string) => {
 });
 
 /** The coach's row in Hourly pay. */
+/** The coach's pay an hour, in Staff levels, whether it can be changed or not. */
 const coachPay = (page: Page, club: { run: string }) =>
-  page.getByRole("table", { name: "Staff levels" }).getByRole("row", { name: new RegExp(`Coach ${club.run}`) });
+  page
+    .locator('table[aria-label="Staff levels"]')
+    .locator("tbody tr", { hasText: `Coach ${club.run}` })
+    .locator("td")
+    .nth(1);
 
 Then("I see the coach's pay of $30.00 an hour", async ({ page, club }) => {
   await expect(coachPay(page, club)).toContainText("$30.00");
 });
 
 When("I change the coach's pay to $32 an hour", async ({ page, club }) => {
-  const field = coachPay(page, club).getByRole("textbox");
-  await field.fill("32");
-  await field.press("Enter");
+  await change(page, coachPay(page, club), "32");
 });
 
 Then("the coach's pay is marked changed, with 1 unsaved change", async ({ page, club }) => {
-  await expect(coachPay(page, club).getByRole("textbox")).toHaveAttribute("title", "Was $30");
+  await expect(coachPay(page, club)).toHaveClass(/bg-changed/);
   await expect(page.getByRole("region", { name: "Changes" })).toContainText("1 unsaved change");
 });
 
@@ -508,11 +511,13 @@ Then("the change is saved", async ({ page }) => {
 });
 
 Then("the coach's pay is $32 an hour", async ({ page, club }) => {
-  await expect(coachPay(page, club).getByRole("textbox")).toHaveValue("32");
+  await expect(coachPay(page, club)).toHaveText("$32.00");
 });
 
 Then("I see no way to change the Assumptions", async ({ page }) => {
   await expect(page.getByRole("main").getByRole("textbox")).toHaveCount(0);
+  // A table that can be changed is a grid.
+  await expect(page.getByRole("main").getByRole("grid")).toHaveCount(0);
 });
 
 // Warnings. A warning is found by the closed day's name, which the test sets, so platform can reword the rest.

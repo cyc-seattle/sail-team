@@ -2,15 +2,35 @@ import { useRef, useState, type KeyboardEvent } from "react";
 import { DatePicker } from "@/components/date-picker";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
-/** How a cell is changed. Money is in cents, a day `YYYY-MM-DD`. */
+/** One choice in a list, under its group's heading when it has one. */
+export interface Option {
+  value: string;
+  label: string;
+  group?: string;
+}
+
+/**
+ * How a cell is changed. Money is in cents, to the cent, or to a fraction of one when `exact`, as L&I's hourly rate
+ * is; a percent is a share, `0.062` for 6.2%; a day `YYYY-MM-DD`; choices a list of values, or null for none.
+ */
 export type Editor =
   | { type: "text"; maxLength?: number }
-  | { type: "money" }
+  | { type: "money"; exact?: boolean }
   | { type: "number" }
+  | { type: "percent"; places?: number }
   | { type: "date" }
-  | { type: "select"; options: { value: string; label: string }[]; required?: boolean };
+  | { type: "select"; options: Option[]; required?: boolean }
+  | { type: "choices"; options: Option[] };
 
 /** Where focus goes once a cell's change is held: to a neighbour, back to the cell, or nowhere, after a blur. */
 export type Move = "down" | "up" | "right" | "left" | "stay" | null;
@@ -72,15 +92,15 @@ export function TextEditor({
  * Dollars in, cents out, blank for none. Anything that isn't a number keeps the value it had; a minus sign is kept, so
  * the column's check can say it's wrong.
  */
-export function MoneyEditor({ value, label, ...p }: EditorProps<number | null>) {
-  const [v, setV] = useState(value === null ? "" : String(value / 100));
+export function MoneyEditor({ value, label, exact = false, ...p }: EditorProps<number | null> & { exact?: boolean }) {
+  const [v, setV] = useState(value === null ? "" : String(round(value / 100, 6)));
   const get = () => {
     const cleaned = v.replace(/[$,\s]/g, "");
     if (cleaned === "") {
       return null;
     }
     const n = Number(cleaned);
-    return Number.isNaN(n) ? value : Math.round(n * 100);
+    return Number.isNaN(n) ? value : exact ? round(n * 100, 4) : Math.round(n * 100);
   };
   return (
     <InputGroup className="h-8 min-w-28 bg-card">
@@ -126,6 +146,101 @@ export function NumberEditor({ value, label, ...p }: EditorProps<number | string
   );
 }
 
+/** `n` rounded to `places` decimal places. */
+const round = (n: number, places: number) => Math.round(n * 10 ** places) / 10 ** places;
+
+/**
+ * A percent in, a share out, to `places` decimal places of the share, blank for none. What isn't a number is kept as
+ * typed, so the column's check can say it's wrong.
+ */
+export function PercentEditor({
+  value,
+  label,
+  places = 4,
+  ...p
+}: EditorProps<number | string | null> & { places?: number | undefined }) {
+  const [v, setV] = useState(value === null ? "" : typeof value === "number" ? String(round(value * 100, 4)) : value);
+  const get = () => {
+    const cleaned = v.replace(/[%,\s]/g, "");
+    if (cleaned === "") {
+      return null;
+    }
+    const n = Number(cleaned);
+    return Number.isNaN(n) ? v.trim() : round(n / 100, places);
+  };
+  return (
+    <InputGroup className="h-8 min-w-24 bg-card">
+      <InputGroupInput
+        autoFocus
+        aria-label={label}
+        inputMode="decimal"
+        value={v}
+        onChange={(e) => setV(e.target.value)}
+        onKeyDown={(e) => keys(e, get, p)}
+        onBlur={() => p.commit(get(), null)}
+        className="text-right tabular-nums"
+      />
+      <InputGroupAddon align="inline-end">
+        <InputGroupText>%</InputGroupText>
+      </InputGroupAddon>
+    </InputGroup>
+  );
+}
+
+/** Options under their groups' headings, in the order the groups first come. */
+function Items({ options }: { options: Option[] }) {
+  const groups = [...new Set(options.map((o) => o.group))];
+  return groups.map((group) => {
+    const items = options
+      .filter((o) => o.group === group)
+      .map((o) => (
+        <SelectItem key={o.value} value={o.value}>
+          {o.label}
+        </SelectItem>
+      ));
+    return group === undefined ? (
+      items
+    ) : (
+      <SelectGroup key={group}>
+        <SelectLabel>{group}</SelectLabel>
+        {items}
+      </SelectGroup>
+    );
+  });
+}
+
+/** Opens its list at once. Ticking and unticking change the choices; closing holds them, and Escape cancels. */
+export function ChoicesEditor({
+  value,
+  label,
+  options,
+  commit,
+  cancel,
+}: EditorProps<string[] | null> & { options: Option[] }) {
+  const [chosen, setChosen] = useState<string[]>(value ?? []);
+  return (
+    <Select
+      multiple
+      defaultOpen
+      items={options}
+      value={chosen}
+      onValueChange={(v) => setChosen(v as string[])}
+      onOpenChange={(open, details) => {
+        if (open) return;
+        if (details.reason === "escape-key") cancel();
+        else commit(chosen.length > 0 ? chosen : null, "stay");
+      }}
+    >
+      <SelectTrigger size="sm" aria-label={label} className="h-8 w-full min-w-40 bg-card" autoFocus>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent alignItemWithTrigger={false} align="start">
+        <Items options={options} />
+      </SelectContent>
+    </Select>
+  );
+}
+
 /** Opens its calendar at once. Choosing a day holds it; closing without one cancels. */
 export function DateEditor({ value, label, commit, cancel }: EditorProps<string | null>) {
   const chosen = useRef(false);
@@ -154,7 +269,7 @@ export function SelectEditor({
   required = false,
   commit,
   cancel,
-}: EditorProps<string | null> & { options: { value: string; label: string }[]; required?: boolean }) {
+}: EditorProps<string | null> & { options: Option[]; required?: boolean }) {
   const items = required ? options : [{ value: NONE, label: "None" }, ...options];
   return (
     <Select
@@ -168,11 +283,7 @@ export function SelectEditor({
         <SelectValue />
       </SelectTrigger>
       <SelectContent alignItemWithTrigger={false} align="start">
-        {items.map((o) => (
-          <SelectItem key={o.value} value={o.value}>
-            {o.label}
-          </SelectItem>
-        ))}
+        <Items options={items} />
       </SelectContent>
     </Select>
   );

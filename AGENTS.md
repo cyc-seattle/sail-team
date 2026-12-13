@@ -169,8 +169,8 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   (`src/hooks/use-plan-edits.ts`, `src/directus/plan-edits.ts`): its notes and its programs' notes save as they're written, and the rest, each offering's note included, are held
   (`useHeldTable`) until the Changes Bar's Save, which writes each table's rows in one request and waits for platform's
   new numbers. A draft's
-  Assumptions groups the Operations Plan's inputs under Staff, Revenue, Resources, Other costs and Calendar, and a Plan
-  Admin changes its numbers, staff levels and dates there, held until Save the same way, a salaried position's salary
+  Assumptions groups the Operations Plan's inputs under Staff, Revenue, Resources, Other costs and Calendar, each a Data
+  Table, and a Plan Admin changes its numbers, staff levels and dates there, held until Save the same way, a salaried position's salary
   and hourly rate included; names stay as they are, except the rates', and a
   charge's kinds of product, a payroll tax's kind, and Storage, which is a result, don't change. A salary is set, never
   worked out from hours, and split over the hours charged to it (cyc-seattle/platform#512): its Salaried hours, which

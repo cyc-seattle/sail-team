@@ -1,7 +1,17 @@
 import { useId, type ReactNode } from "react";
 import { TableCell } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import { DateEditor, MoneyEditor, NumberEditor, SelectEditor, TextEditor, type Editor, type Move } from "./editors";
+import {
+  ChoicesEditor,
+  DateEditor,
+  MoneyEditor,
+  NumberEditor,
+  PercentEditor,
+  SelectEditor,
+  TextEditor,
+  type Editor,
+  type Move,
+} from "./editors";
 
 /**
  * A body cell that shows its value, or its editor while it's being changed. The table moves focus and handles keys; a
@@ -53,7 +63,11 @@ export function EditableCell({
     } else if (editor.type === "number") {
       body = <NumberEditor value={value as number | string | null} {...p} />;
     } else if (editor.type === "money") {
-      body = <MoneyEditor value={value as number | null} {...p} />;
+      body = <MoneyEditor value={value as number | null} exact={editor.exact ?? false} {...p} />;
+    } else if (editor.type === "percent") {
+      body = <PercentEditor value={value as number | string | null} places={editor.places} {...p} />;
+    } else if (editor.type === "choices") {
+      body = <ChoicesEditor value={value as string[] | null} options={editor.options} {...p} />;
     } else if (editor.type === "date") {
       body = <DateEditor value={value as string | null} {...p} />;
     } else {
