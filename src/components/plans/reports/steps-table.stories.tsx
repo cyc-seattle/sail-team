@@ -37,7 +37,7 @@ const rows: StepsRow[] = programs.map((program) => {
   };
 });
 const all = rows.flatMap((r) => r.offerings ?? []);
-const total = add(rows.map((r) => r.steps));
+const total = add(rows.map((r) => r.steps!));
 
 const meta = {
   component: StepsTable,

@@ -36,6 +36,12 @@ import { Meta } from "@storybook/addon-docs/blocks";
   to divide by, such as other revenue, show only in Overall.
 - A table that would open each row into many lines instead links each row to a statement of its own, such as a
   program area's Revenue and expenses for one offering.
+- Where a program has a bonus, Offerings and Revenue and expenses have a Net and Bonus dropdown (`ViewSelect`) at the
+  section's right, kept in the address. Both views keep the same rows and columns at the same widths, so switching
+  moves amounts and nothing else.
+- A section with a long money table, such as Offerings or Revenue and expenses, keeps its heading, its controls and
+  its table's column headings at the top of the window as it scrolls by on a laptop (`sticky` on `ReportSection`,
+  `stickyHead` on `Table`), so a line far down can still be read against them and the view changed from there.
 
 ## Tables
 

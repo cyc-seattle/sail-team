@@ -178,7 +178,7 @@ export const Offerings: Story = {
     // The same as the revenue and expenses under it.
     await expect(rows.at(-1)).toEqual(["Total", "$93,000", "", "$69,400", "", "$23,600", "$15,600", "", "$8,000"]);
     const statement = rowsOf(canvas.getByRole("table", { name: "Revenue and expenses" }));
-    await expect(statement.find((r) => r[0] === "Total revenue")?.[1]).toBe("$93,000");
+    await expect(statement.find((r) => r[0] === "Total revenue")?.[2]).toBe("$93,000");
   },
 };
 
@@ -247,7 +247,7 @@ export const ShowsItsStatement: Story = {
   play: async ({ canvas }) => {
     const offerings = canvas.getByRole("table", { name: "Offerings" });
     const statement = canvas.getByRole("table", { name: "Revenue and expenses" });
-    const revenue = () => rowsOf(statement).find((r) => r[0] === "Total revenue")?.[1];
+    const revenue = () => rowsOf(statement).find((r) => r[0] === "Total revenue")?.[2];
     const all = revenue();
     // J-Pod in Spring, the first of its terms.
     await userEvent.click(within(offerings).getAllByRole("link", { name: "J-Pod" })[0]!);
@@ -351,33 +351,64 @@ export const ExplainedOnHover: Story = {
   },
 };
 
-/** Where a program has a bonus, Offerings and Revenue and expenses switch to its bonus base. */
+/**
+ * Where a program has a bonus, Offerings and Revenue and expenses switch to its bonus base, in the same rows and
+ * columns: shared costs in place of indirect costs, and the bonus base in place of net.
+ */
 export const BonusBase: Story = {
   args: { bonus: doublehandedBonus, view: "bonus" },
   play: async ({ canvas }) => {
+    const bonus = (head: string) =>
+      head.includes("Indirect costs")
+        ? head.replace("Indirect costs", "Shared costs")
+        : head === "Net"
+          ? "Bonus base"
+          : head;
     await expect(headsOf(canvas.getByRole("table", { name: "Offerings" }))).toEqual([
       "Offering",
-      "Revenue",
-      "Direct costs",
-      "Gross margin",
-      "Shared costs",
-      "Bonus base",
-      "Bonus",
+      ...overall.map(bonus),
     ]);
-    await expect(headsOf(canvas.getByRole("table", { name: "Revenue and expenses" }))).toEqual([
-      "Account",
-      "Excluded",
-      "Included",
-    ]);
+    const statement = canvas.getByRole("table", { name: "Revenue and expenses" });
+    await expect(headsOf(statement)).toEqual(["Account", "Excluded", "Included"]);
+    await expect(within(statement).getAllByRole("row").at(-1)).toHaveTextContent(/^Bonus base/);
   },
 };
 
-/** One offering's bonus base: its program's base in the term, the term's bonus, and the offering's share. */
+/** The net beside it: each direct cost outside MTDC in its own column, so switching moves amounts between them. */
+export const NetSplit: Story = {
+  args: { bonus: doublehandedBonus, view: "net" },
+  play: async ({ canvas }) => {
+    const statement = canvas.getByRole("table", { name: "Revenue and expenses" });
+    await expect(headsOf(statement)).toEqual(["Account", "Excluded", "MTDC"]);
+    await expect(within(statement).getAllByRole("row").at(-1)).toHaveTextContent(/^Net/);
+  },
+};
+
+/** Switching one section switches both, from a dropdown at each section's right. */
+export const SwitchToBonus: Story = {
+  args: { bonus: doublehandedBonus },
+  play: async ({ canvas }) => {
+    const [offerings] = canvas.getAllByRole("combobox", { name: "Show the net or the bonus" });
+    await userEvent.click(offerings!);
+    await userEvent.click(await screen.findByRole("option", { name: "Bonus" }));
+    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+    for (const select of canvas.getAllByRole("combobox", { name: "Show the net or the bonus" })) {
+      await expect(select).toHaveTextContent("Bonus");
+    }
+    await expect(headsOf(canvas.getByRole("table", { name: "Offerings" }))).toContain("Bonus base");
+  },
+};
+
+/** One offering's bonus base, ending on its own base, which opens to its share of the bonus. */
 export const BonusBaseOffering: Story = {
   args: { bonus: doublehandedBonus, view: "bonus", show: "offering:J-Pod-Spring" },
   play: async ({ canvas }) => {
     const table = canvas.getByRole("table", { name: "Revenue and expenses" });
-    await expect(within(table).getByText("Share for J-Pod · Spring")).toBeVisible();
+    const base = within(table).getAllByRole("row").at(-1)!;
+    await expect(base).toHaveTextContent(/^Bonus base/);
+    await userEvent.hover(within(base).getByRole("button"));
+    const how = await within(document.body).findByRole("dialog", { name: /How the bonus is calculated/ });
+    await waitFor(() => expect(how).toBeVisible());
   },
 };
 

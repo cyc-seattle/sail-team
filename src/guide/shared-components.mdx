@@ -42,9 +42,17 @@ does will look a little different from every other page, and drift further each 
       </td>
     </tr>
     <tr>
-      <td>Revenue to net for each program area, program or offering, sortable, with shares and Per</td>
+      <td>
+        Revenue to net for each program area, program or offering, sortable, with shares and Per, or to a bonus base
+      </td>
       <td>
         <code>StepsTable</code> (<code>plans/reports/steps-table.tsx</code>)
+      </td>
+    </tr>
+    <tr>
+      <td>A program area's Revenue and expenses, the net or a bonus base, in two columns with the same rows</td>
+      <td>
+        <code>SplitStatementTable</code> (<code>plans/reports/split-statement.tsx</code>)
       </td>
     </tr>
     <tr>
@@ -172,7 +180,8 @@ does will look a little different from every other page, and drift further each 
     </tr>
     <tr>
       <td>
-        A table; <code>focusable</code> when it can scroll and has nothing to focus
+        A table; <code>focusable</code> when it can scroll and has nothing to focus; <code>stickyHead</code> to keep a
+        long money table's column headings in view on a laptop
       </td>
       <td>
         <code>Table</code> (<code>ui/table.tsx</code>)
@@ -230,6 +239,12 @@ does will look a little different from every other page, and drift further each 
       <td>Money in all, or per participant</td>
       <td>
         <code>PerSelect</code> (<code>plans/report-table.tsx</code>)
+      </td>
+    </tr>
+    <tr>
+      <td>The net or a bonus base, for Offerings and Revenue and expenses at once</td>
+      <td>
+        <code>ViewSelect</code> (<code>plans/reports/view-select.tsx</code>)
       </td>
     </tr>
     <tr>

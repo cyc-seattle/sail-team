@@ -1,6 +1,6 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { BonusAccount, BonusSection, BonusStatement as Statement } from "@/model/bonus-base";
+import type { SplitAccount, SplitSection, SplitStatement as Statement } from "@/model/bonus-base";
 import { cn } from "@/lib/utils";
 import { Figure } from "../figure";
 import { Money } from "../money";
@@ -28,7 +28,7 @@ function Amount({
   return (
     <TableCell className={cn("text-right", muted && "text-muted-foreground")}>
       {cents === 0 ? (
-        <span className="text-muted-foreground">–</span>
+        <span className="text-muted-foreground">—</span>
       ) : (
         <Figure how={how} label={label}>
           <Money cents={cents} whole />
@@ -38,7 +38,7 @@ function Amount({
   );
 }
 
-function AccountRow({ account, indent, name }: { account: BonusAccount; indent: number; name?: ReactNode }) {
+function AccountRow({ account, indent, name }: { account: SplitAccount; indent: number; name?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const sublines = account.sublines ?? [];
   return (
@@ -52,8 +52,8 @@ function AccountRow({ account, indent, name }: { account: BonusAccount; indent: 
             onToggle={() => setOpen(!open)}
           />
         </TableCell>
-        <Amount cents={account.excluded} how={account.excludedHow} label={`${account.name} left out`} muted />
-        <Amount cents={account.included} how={account.includedHow} label={`${account.name} counted`} />
+        <Amount cents={account.excluded} how={account.excludedHow} label={`${account.name} excluded`} muted />
+        <Amount cents={account.included} how={account.includedHow} label={account.name} />
       </TableRow>
       {open &&
         sublines.map((l) => (
@@ -63,23 +63,32 @@ function AccountRow({ account, indent, name }: { account: BonusAccount; indent: 
             >
               {l.name}
             </TableCell>
-            <Amount cents={l.excluded} how={l.excludedHow} label={`${l.name} left out`} muted />
-            <Amount cents={l.included} how={l.includedHow} label={`${l.name} counted`} />
+            <Amount cents={l.excluded} how={l.excludedHow} label={`${l.name} excluded`} muted />
+            <Amount cents={l.included} how={l.includedHow} label={l.name} />
           </TableRow>
         ))}
     </>
   );
 }
 
-function Rows({ title, section, lead }: { title: string; section: BonusSection; lead?: ReactNode }) {
+/** A subtotal, or a dash for none. */
+function Total({ cents, muted = false }: { cents: number; muted?: boolean }) {
+  return (
+    <TableCell className={cn("text-right", muted && "text-muted-foreground")}>
+      {cents === 0 ? <span className="text-muted-foreground">—</span> : <Money cents={cents} whole />}
+    </TableCell>
+  );
+}
+
+function Rows({ title, section, rate }: { title: string; section: SplitSection; rate?: ReactNode }) {
   return (
     <>
       <TableRow highlight={false}>
         <TableCell colSpan={3} className={cn(pinned, "pt-5 font-semibold")}>
           {title}
+          {rate && <span className="font-normal text-muted-foreground"> · {rate}</span>}
         </TableCell>
       </TableRow>
-      {lead}
       {section.groups.map((g) => (
         <Fragment
           key={g.parent ? `${g.parent.number} ${g.parent.name}` : `${g.accounts[0]?.number} ${g.accounts[0]?.name}`}
@@ -101,31 +110,37 @@ function Rows({ title, section, lead }: { title: string; section: BonusSection; 
       ))}
       <SubtotalRow>
         <TableCell className={pinned}>Total {title.toLowerCase()}</TableCell>
-        <TableCell className="text-right text-muted-foreground">
-          <Money cents={section.excluded} whole />
-        </TableCell>
-        <TableCell className="text-right">
-          <Money cents={section.included} whole />
-        </TableCell>
+        <Total cents={section.excluded} muted />
+        <Total cents={section.included} />
       </SubtotalRow>
     </>
   );
 }
 
 /**
- * Revenue and expenses as a bonus base counts them: each account's amount the base leaves out, then what it counts,
- * so the counted column ends on the bonus base. Shared costs take the place of indirect costs, each indirect account
- * with its part of them. Below, the bonus base, its rate, and the bonus.
+ * Revenue and expenses in two columns: in the net, each direct cost outside MTDC, then everything else; in a bonus
+ * base, what the base leaves out, then what it counts, so the second column ends on the bonus base, with shared costs
+ * in place of indirect costs and each indirect account's part of them. Both have the same rows and fixed columns, so
+ * switching moves amounts between the columns and nothing else. Given `stickyHead`, its headings stay in view on a
+ * laptop as it scrolls.
  */
-export function BonusStatementTable({ statement }: { statement: Statement }) {
-  const { shared } = statement;
+export function SplitStatementTable({
+  statement,
+  heads,
+  stickyHead = false,
+}: {
+  statement: Statement;
+  heads: [string, string];
+  stickyHead?: boolean;
+}) {
+  const { indirect, bottom } = statement;
   return (
-    <Table aria-label="Revenue and expenses">
+    <Table aria-label="Revenue and expenses" stickyHead={stickyHead}>
       <TableHeader>
         <TableRow>
           <TableHead className={cn(pinned, "w-full")}>Account</TableHead>
-          <TableHead className="text-right">Excluded</TableHead>
-          <TableHead className="text-right">Included</TableHead>
+          <TableHead className="w-28 text-right">{heads[0]}</TableHead>
+          <TableHead className="w-28 text-right">{heads[1]}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -139,42 +154,27 @@ export function BonusStatementTable({ statement }: { statement: Statement }) {
           </TableCell>
         </SubtotalRow>
         <Rows
-          title="Shared costs"
-          section={shared}
-          lead={
-            <TableRow className="text-muted-foreground">
-              <TableCell className={cn(pinned, "pl-6 whitespace-normal")}>{shared.head.name}</TableCell>
-              <TableCell />
-              <Amount cents={shared.head.cents} how={shared.head.how} label="Shared costs" />
-            </TableRow>
+          title={indirect.title}
+          section={indirect}
+          rate={
+            indirect.rate && (
+              <Figure how={indirect.rate.how} label={indirect.rate.name}>
+                {indirect.rate.name}
+              </Figure>
+            )
           }
         />
       </TableBody>
       <TableFooter className="bg-transparent">
-        {statement.foot.map((row) => {
-          const value =
-            row.text !== undefined ? (
-              <span className="tabular-nums">{row.text}</span>
-            ) : (
-              <Figure how={row.how} label={row.name}>
-                <Money cents={row.cents ?? 0} colored={row.kind === "base"} whole />
-              </Figure>
-            );
-          const cells = (
-            <>
-              <TableCell className={cn(pinned, !row.kind && "pl-6")}>{row.name}</TableCell>
-              <TableCell />
-              <TableCell className="text-right">{value}</TableCell>
-            </>
-          );
-          return row.kind ? (
-            <SubtotalRow key={row.name} total={row.kind === "total"}>
-              {cells}
-            </SubtotalRow>
-          ) : (
-            <TableRow key={row.name}>{cells}</TableRow>
-          );
-        })}
+        <SubtotalRow total>
+          <TableCell className={pinned}>{bottom.name}</TableCell>
+          <TableCell />
+          <TableCell className="text-right">
+            <Figure how={bottom.how} label="the bonus">
+              <Money cents={bottom.cents} colored whole />
+            </Figure>
+          </TableCell>
+        </SubtotalRow>
       </TableFooter>
     </Table>
   );

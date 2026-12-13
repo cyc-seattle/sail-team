@@ -2,7 +2,7 @@
 import { explainLines, sumStep, type ExplainedLine } from "./explain.ts";
 import type { PlanLine, ResultBonus, ResultBonusLine, ResultBonusProgram } from "./financial-plans.ts";
 import { formatCents } from "./money.ts";
-import type { ReportOffering } from "./reports.ts";
+import type { ReportOffering, Steps } from "./reports.ts";
 
 /** What platform stored about a Financial Plan's bonuses. */
 export interface BonusResults {
@@ -12,7 +12,7 @@ export interface BonusResults {
 }
 
 /** An account in the bonus view: what its base leaves out, and what it counts, each with how. */
-export interface BonusAccount {
+export interface SplitAccount {
   number: string | null;
   name: string;
   excluded: number;
@@ -20,49 +20,47 @@ export interface BonusAccount {
   excludedHow: string | null;
   includedHow: string | null;
   /** Its lines by kind, merged across offerings, when it's more than one kind. */
-  sublines?: BonusSubline[];
+  sublines?: SplitSubline[];
 }
 
 /** One kind of line in an account, as the bonus base splits it. */
-export type BonusSubline = Omit<BonusAccount, "number" | "sublines">;
+export type SplitSubline = Omit<SplitAccount, "number" | "sublines">;
 
-export interface BonusGroup {
+export interface SplitGroup {
   parent: { number: string | null; name: string } | null;
   /** What's on the parent account itself. */
-  own?: BonusAccount;
-  accounts: BonusAccount[];
+  own?: SplitAccount;
+  accounts: SplitAccount[];
 }
 
-export interface BonusSection {
-  groups: BonusGroup[];
+export interface SplitSection {
+  groups: SplitGroup[];
   excluded: number;
   included: number;
 }
 
-/** A row below the statement: the bonus base, its rate, and the bonus. */
-export interface BonusFootRow {
-  name: string;
-  cents?: number;
-  /** In place of an amount, such as a rate. */
-  text?: string;
-  how?: string | null;
-  kind?: "base" | "total";
-}
-
-export interface BonusStatement {
-  revenue: BonusSection;
-  direct: BonusSection;
+/**
+ * Revenue and expenses in two columns, the same rows in the net and a bonus base, so switching between them moves
+ * amounts from one column to the other.
+ */
+export interface SplitStatement {
+  revenue: SplitSection;
+  direct: SplitSection;
   gross: number;
-  /** Shared costs, in place of indirect costs: the head row's one calculation, then each indirect account. */
-  shared: BonusSection & { head: { name: string; cents: number; how: string | null } };
-  foot: BonusFootRow[];
+  /**
+   * Indirect costs, or the shared costs a bonus base takes in their place, each indirect account with its part: its
+   * title, and the one rate they're by, such as "12.5% MTDC share", with how, when there is one.
+   */
+  indirect: SplitSection & { title: string; rate: { name: string; how: string | null } | null };
+  /** The net, or the bonus base, which opens to its bonus. */
+  bottom: { name: string; cents: number; how: string | null };
 }
 
 type Line = Pick<
   PlanLine,
   "key" | "name" | "account_number" | "account_name" | "amount_cents" | "revenue" | "cost_center_id"
 > &
-  Partial<Pick<PlanLine, "id" | "explanation" | "account_parent" | "pool">>;
+  Partial<Pick<PlanLine, "id" | "explanation" | "account_parent" | "pool" | "in_mtdc">>;
 
 /** An indirect cost: a pool's line on an offering. */
 const pooled = (l: Pick<PlanLine, "key">) => l.key.startsWith("pool:");
@@ -122,8 +120,8 @@ const byNumber = (a: { number: string | null; name: string }, b: { number: strin
   (a.number ?? "￿").localeCompare(b.number ?? "￿", undefined, { numeric: true }) || a.name.localeCompare(b.name);
 
 /** Splits added up by account, under each account's parent, as Revenue and expenses lays them out. */
-function sectionOf(splits: Split[]): BonusSection {
-  const accounts = new Map<string, { account: BonusAccount; parent: BonusGroup["parent"]; splits: Split[] }>();
+function sectionOf(splits: Split[]): SplitSection {
+  const accounts = new Map<string, { account: SplitAccount; parent: SplitGroup["parent"]; splits: Split[] }>();
   for (const s of splits) {
     const id = `${s.line.account_number ?? ""} ${s.line.account_name}`;
     const entry = accounts.get(id) ?? {
@@ -162,7 +160,7 @@ function sectionOf(splits: Split[]): BonusSection {
     account.excludedHow = account.sublines ? null : explainLines(own.map((s) => s.excluded));
     account.includedHow = account.sublines ? null : explainLines(own.map((s) => s.included));
   }
-  const groups = new Map<string, BonusGroup>();
+  const groups = new Map<string, SplitGroup>();
   for (const { account, parent } of [...accounts.values()].sort((a, b) => byNumber(a.account, b.account))) {
     const key = parent ? `${parent.number ?? ""} ${parent.name}` : `own ${account.number ?? ""} ${account.name}`;
     const group = groups.get(key) ?? { parent, accounts: [] };
@@ -187,27 +185,20 @@ function sectionOf(splits: Split[]): BonusSection {
   };
 }
 
-/** The steps among `explanation` that state `name`'s amount, such as a program's bonus base, then the step after. */
-function stepFor(explanation: string | null, prefix: string): string | null {
-  const steps = explanation?.split("\n") ?? [];
-  const at = steps.findIndex((s) => s.startsWith(prefix));
-  return at < 0 ? null : steps.slice(at, at + 2).join("\n");
-}
-
 /** What a level of Revenue and expenses shows: the whole area, a program, or one offering. */
 export type BonusLevel =
   { kind: "area" } | { kind: "program"; program: string } | { kind: "offering"; offering: ReportOffering };
 
 /**
  * Revenue and expenses as a bonus base counts them, for `offerings` and their `lines`: each account's excluded and
- * included amounts, shared costs in place of indirect costs, then the bonus base, its rate, and the bonus.
+ * included amounts, shared costs in place of indirect costs, then the bonus base.
  */
 export function bonusStatementOf(
   lines: Line[],
   offerings: ReportOffering[],
   level: BonusLevel,
   results: BonusResults,
-): BonusStatement | null {
+): SplitStatement | null {
   const bonuses = bonusesFor(offerings, results);
   if (bonuses.length === 0) return null;
   const ids = new Set(bonuses.map((b) => b.id));
@@ -226,7 +217,10 @@ export function bonusStatementOf(
   const products = new Set(offerings.flatMap((o) => (o.product_id ? [o.product_id] : [])));
   const programs = results.bonus_programs.filter((p) => ids.has(p.bonus) && products.has(p.product_id));
   const rates = new Set(programs.map((p) => p.shared_cost_rate));
-  const rate = rates.size === 1 ? `${percent([...rates][0]!)} shared cost rate` : "each program's shared cost rate";
+  const rate =
+    rates.size === 1
+      ? `${percent([...rates][0]!)} shared cost rate × bonus direct costs`
+      : "each program's shared cost rate × bonus direct costs";
   const nameOf = new Map(offerings.flatMap((o) => (o.product_id ? [[o.product_id, o.program] as const] : [])));
   const bonusOf = new Map(bonuses.map((b) => [b.id, b]));
   const sharedHow = (): string | null => {
@@ -246,162 +240,106 @@ export function bonusStatementOf(
     return [sumStep(total, parts), ...(level.kind === "program" ? parts.flatMap((p) => p.steps) : [])].join("\n");
   };
 
-  const foot: BonusFootRow[] = [];
-  if (level.kind === "offering") {
-    const o = level.offering;
-    const bonus = bonuses.find((b) => (b.term_id ?? null) === (o.term_id ?? null));
-    const program = programs.find((p) => p.bonus === bonus?.id && p.product_id === o.product_id);
-    if (bonus && program) {
-      const term = termOf(bonus);
-      const shareLines = own.filter((l) => l.key.startsWith(`bonus:${bonus.owner}`));
-      foot.push(
-        {
-          name: `${o.program} bonus base${term}`,
-          cents: program.base_cents,
-          how: stepFor(bonus.explanation, `${formatCents(program.base_cents)} ${o.program} bonus base`),
-          kind: "base",
-        },
-        {
-          name: `Bonus base${term}, every program`,
-          cents: bonus.net_cents,
-          how: stepFor(bonus.explanation, `${formatCents(bonus.net_cents)} bonus base`),
-        },
-        ...(bonus.bonus_rate === null ? [] : [{ name: "Bonus rate", text: percent(bonus.bonus_rate) }]),
-        { name: `Bonus${term}`, cents: bonus.bonus_cents, how: bonus.explanation },
-        {
-          name: `Share for ${o.program} · ${o.session}`,
-          cents: shareLines.reduce((t, l) => t + l.amount_cents, 0),
-          how: explainLines(shareLines),
-          kind: "total",
-        },
-      );
-    }
-  } else if (level.kind === "program") {
-    for (const p of programs) {
-      const bonus = bonusOf.get(p.bonus)!;
-      const term = termOf(bonus);
-      foot.push(
-        {
-          name: `${level.program} bonus base${term}`,
-          cents: p.base_cents,
-          how: stepFor(bonus.explanation, `${formatCents(p.base_cents)} ${level.program} bonus base`),
-          kind: "base",
-        },
-        { name: `Its part of the bonus${term}`, cents: p.bonus_cents, how: p.bonus_explanation },
-      );
-    }
-    foot.push({ name: "Bonus", cents: programs.reduce((t, p) => t + p.bonus_cents, 0), kind: "total" });
-  } else {
-    for (const b of bonuses) {
-      const rateText =
-        b.bonus_rate === null ? "" : `: ${percent(b.bonus_rate)} × ${formatCents(b.net_cents)} bonus base`;
-      foot.push({ name: `Bonus${termOf(b)}${rateText}`, cents: b.bonus_cents, how: b.explanation });
-    }
-    foot.push({ name: "Bonus", cents: bonuses.reduce((t, b) => t + b.bonus_cents, 0), kind: "total" });
-  }
-
+  const gross = revenue.included - direct.included;
   return {
     revenue,
     direct,
-    gross: revenue.included - direct.included,
-    shared: {
-      ...shared,
-      head: { name: `Shared costs: ${rate} × bonus MTDC`, cents: shared.included, how: sharedHow() },
-    },
-    foot,
+    gross,
+    indirect: { ...shared, title: "Shared costs", rate: { name: rate, how: sharedHow() } },
+    bottom: { name: "Bonus base", cents: gross - shared.included, how: bonusHowOf(offerings, own, results) },
   };
-}
-
-/** One row of the Offerings table's bonus view: a term, a program, or an offering. */
-export interface BonusOfferingRow {
-  key: string;
-  name: string;
-  kind: "term" | "program" | "offering";
-  revenue: number;
-  direct: number | null;
-  shared: number | null;
-  base: number | null;
-  bonus: number | null;
-  /** An offering's or program's own key, for its link to Revenue and expenses. */
-  show?: string;
 }
 
 /**
- * Offerings by term, then program, as their bonus bases count them: a program's row has its base in the term, and an
- * offering's only its revenue, which splits its program's part of the bonus, and its share.
+ * Revenue and expenses as the net counts them, in the bonus view's columns: each direct cost on an account outside
+ * MTDC in the first, and everything else in the second, so switching views moves amounts between them.
  */
-export function bonusOfferingRows(
-  terms: { key: string; term: string | null; programs: { program: string; offerings: ReportOffering[] }[] }[],
+export function netStatementOf(lines: Line[], share: { name: string; how: string | null } | null): SplitStatement {
+  const splits = lines.map((line): Split => {
+    const at = (amount_cents: number): ExplainedLine => ({
+      name: line.name,
+      amount_cents,
+      explanation: amount_cents === 0 ? null : line.explanation,
+      cost_center_id: line.cost_center_id,
+      key: line.key,
+    });
+    const outside = !line.revenue && !pooled(line) && line.in_mtdc === false;
+    return { line, excluded: at(outside ? line.amount_cents : 0), included: at(outside ? 0 : line.amount_cents) };
+  });
+  const revenue = sectionOf(splits.filter((s) => s.line.revenue));
+  const direct = sectionOf(splits.filter((s) => !s.line.revenue && !pooled(s.line)));
+  const indirect = sectionOf(splits.filter((s) => pooled(s.line)));
+  const gross = revenue.included - direct.excluded - direct.included;
+  return {
+    revenue,
+    direct,
+    gross,
+    indirect: { ...indirect, title: "Indirect costs", rate: share && indirect.included !== 0 ? share : null },
+    bottom: { name: "Net", cents: gross - indirect.included, how: null },
+  };
+}
+
+/**
+ * How `own` offerings' bonus is reached, which their bonus base opens to: one offering's share, a program's part of
+ * each term's bonus, or each term's bonus.
+ */
+export function bonusHowOf(own: ReportOffering[], lines: Line[], results: BonusResults): string | null {
+  const bonuses = bonusesFor(own, results);
+  if (bonuses.length === 0) return null;
+  const keys = new Set(own.map((o) => o.key));
+  const shares = lines.filter(
+    (l) => keys.has(l.cost_center_id ?? "") && bonuses.some((b) => l.key.startsWith(`bonus:${b.owner}`)),
+  );
+  const head = `${formatCents(shares.reduce((t, l) => t + l.amount_cents, 0))} bonus`;
+  if (own.length === 1) return explainLines(shares) ?? head;
+  const terms = new Set(own.map((o) => o.term_id ?? null));
+  const inTerms = bonuses.filter((b) => terms.has(b.term_id ?? null));
+  const products = new Set(own.map((o) => o.product_id));
+  if (products.size === 1) {
+    const ids = new Set(inTerms.map((b) => b.id));
+    const parts = results.bonus_programs.filter((p) => ids.has(p.bonus) && products.has(p.product_id));
+    return [head, ...parts.flatMap((p) => p.bonus_explanation?.split("\n") ?? [])].join("\n");
+  }
+  return [
+    head,
+    ...inTerms.map((b) =>
+      b.bonus_rate === null
+        ? `${formatCents(b.bonus_cents)} bonus${termOf(b)}`
+        : `${formatCents(b.bonus_cents)} bonus${termOf(b)} = ${percent(b.bonus_rate)} × ${formatCents(b.net_cents)} bonus base`,
+    ),
+  ].join("\n");
+}
+
+/**
+ * Each offering's money as its bonus base counts it, from its own lines, so its program's base is its offerings'
+ * added up. Null for an offering in a program with no bonus.
+ */
+export function bonusStepsOf(
+  offerings: ReportOffering[],
   lines: Line[],
   results: BonusResults,
-  year?: number,
-): BonusOfferingRow[] {
-  const all = terms.flatMap((t) => t.programs.flatMap((p) => p.offerings));
-  const bonuses = bonusesFor(all, results);
+): Map<string, Steps | null> {
+  const bonuses = bonusesFor(offerings, results);
   const ids = new Set(bonuses.map((b) => b.id));
-  const counted = new Map(results.bonus_lines.filter((b) => ids.has(b.bonus)).map((b) => [b.line, b]));
-  const revenueOf = (own: ReportOffering[]) => {
-    const keys = new Set(own.map((o) => o.key));
-    return lines.filter((l) => l.revenue && keys.has(l.cost_center_id ?? "")).reduce((t, l) => t + l.amount_cents, 0);
-  };
-  const shareOf = (o: ReportOffering) =>
-    lines
-      .filter((l) => l.cost_center_id === o.key && bonuses.some((b) => l.key.startsWith(`bonus:${b.owner}`)))
-      .reduce((t, l) => t + l.amount_cents, 0);
-  const rows: BonusOfferingRow[] = [];
-  for (const t of terms) {
-    const inTerm = t.programs.flatMap((p) => p.offerings);
-    const bonus = bonuses.find((b) => (b.term_id ?? null) === (inTerm[0]?.term_id ?? null));
-    const programRows = t.programs.map(({ program, offerings }) => {
-      const p = results.bonus_programs.find(
-        (r) => r.bonus === bonus?.id && offerings.some((o) => o.product_id === r.product_id),
-      );
-      return { program, offerings, p };
-    });
-    const sum = (f: (r: ResultBonusProgram) => number) =>
-      programRows.reduce((total, r) => total + (r.p ? f(r.p) : 0), 0);
-    const anyBonus = programRows.some((r) => r.p);
-    rows.push({
-      key: t.key,
-      name: String(t.term ?? year ?? ""),
-      kind: "term",
-      // Only its programs with a bonus, so it reads across to their bonus base.
-      revenue: anyBonus ? sum((p) => p.revenue_cents) : revenueOf(inTerm),
-      direct: anyBonus ? sum((p) => p.direct_cents) : null,
-      shared: anyBonus ? sum((p) => p.shared_cents) : null,
-      base: bonus ? bonus.net_cents : null,
-      bonus: bonus ? bonus.bonus_cents : null,
-    });
-    for (const { program, offerings, p } of programRows) {
-      rows.push({
-        key: `${t.key} ${program}`,
-        name: program,
-        kind: "program",
-        revenue: p?.revenue_cents ?? revenueOf(offerings),
-        direct: p?.direct_cents ?? null,
-        shared: p?.shared_cents ?? null,
-        base: p?.base_cents ?? null,
-        bonus: p?.bonus_cents ?? null,
-        show: `program:${program}`,
-      });
-      for (const o of offerings) {
-        const own = lines.filter((l) => l.cost_center_id === o.key && l.revenue);
-        rows.push({
-          key: o.key,
-          name: o.session,
-          kind: "offering",
-          revenue: own.reduce(
-            (t2, l) => t2 + (l.id && counted.get(l.id) ? counted.get(l.id)!.counted_cents : l.amount_cents),
-            0,
-          ),
-          direct: null,
-          shared: null,
-          base: null,
-          bonus: p ? shareOf(o) : null,
-          show: `offering:${o.key}`,
-        });
-      }
+  const mine = results.bonus_lines.filter((b) => ids.has(b.bonus));
+  const counted = new Map(mine.flatMap((b) => (b.line ? [[b.line, b.counted_cents] as const] : [])));
+  const products = bonusProducts(results);
+  const steps = new Map<string, Steps | null>();
+  for (const o of offerings) {
+    if (!o.product_id || !products.has(o.product_id)) {
+      steps.set(o.key, null);
+      continue;
     }
+    const own = lines.filter((l) => l.cost_center_id === o.key);
+    const of = (list: Line[]) => list.reduce((t, l) => t + (l.id ? (counted.get(l.id) ?? 0) : 0), 0);
+    steps.set(o.key, {
+      revenue_cents: of(own.filter((l) => l.revenue)),
+      direct_cents: of(own.filter((l) => !l.revenue && !pooled(l))),
+      // An offering with no indirect cost lines has its shared costs on a row of their own.
+      indirect_cents:
+        of(own.filter(pooled)) +
+        mine.filter((b) => !b.line && b.offering === o.key).reduce((t, b) => t + b.counted_cents, 0),
+    });
   }
-  return rows;
+  return steps;
 }

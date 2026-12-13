@@ -93,15 +93,19 @@ export function explainLines(lines: ExplainedLine[]): string | null {
   ].join("\n");
 }
 
+const sharePercent = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 1 });
+
 /**
- * The MTDC share indirect costs are by, from a P&L's expenses as platform states it once: its name, and how the
- * indirect costs are calculated from it (cyc-seattle/platform#552). None in results from before platform stated it.
+ * The MTDC share indirect costs are by, from a P&L's expenses as platform states it once: its name, such as "12.5%
+ * MTDC share", and how the indirect costs are calculated from it (cyc-seattle/platform#552). None in results from
+ * before platform stated it.
  */
 export function mtdcShareOf(expense: string | null | undefined): { name: string; how: string } | null {
   const steps = expense?.split("\n") ?? [];
   const share = /× (\$[\d,.]+) (?:program )?MTDC ÷ (\$[\d,.]+) programs' MTDC/.exec(steps[1] ?? "");
-  if (!share) return null;
-  return { name: `MTDC share: ${share[1]} MTDC ÷ ${share[2]} programs' MTDC`, how: steps.slice(1).join("\n") };
+  const [own, all] = [share?.[1], share?.[2]].map((m) => (m ? Number(m.replace(/[$,]/g, "")) : 0));
+  if (!share || !all) return null;
+  return { name: `${sharePercent.format(own! / all)} MTDC share`, how: steps.slice(1).join("\n") };
 }
 
 /** One kind of line in an account: every line of one name, merged across offerings, with how it's calculated. */

@@ -1,8 +1,6 @@
 import { Fragment, type ReactNode } from "react";
-import { Table, TableBody, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
-  areaStatementOf,
   numberedOfferings,
   offeringsFor,
   operating,
@@ -10,14 +8,12 @@ import {
   type ReportOffering,
   type StatementFor,
 } from "@/model/reports";
-import { bonusStatementOf, hasBonus, type BonusLevel, type BonusResults } from "@/model/bonus-base";
+import { bonusStatementOf, hasBonus, netStatementOf, type BonusLevel, type BonusResults } from "@/model/bonus-base";
 import { mtdcShareOf } from "@/model/explain";
 import type { PlanLine } from "@/model/financial-plans";
-import { cn } from "@/lib/utils";
 import { ReportSection } from "./report-page";
-import { pinned, SectionRows, StatementResult, StatementRow } from "./statement-rows";
-import { BonusStatementTable } from "./bonus-statement";
-import { ViewSwitch, type ReportView } from "./view-switch";
+import { SplitStatementTable } from "./split-statement";
+import { ViewSelect, type ReportView } from "./view-select";
 
 /**
  * Chooses what the statement shows, as a tree: the whole area, then each program, then its offerings under it by their
@@ -69,8 +65,9 @@ function ForSelect({
 
 /**
  * A program area's revenue and expenses, each account under its parent, from revenue to net, for the whole area or
- * one of its programs or offerings. Every amount opens to how platform calculated it, and the indirect costs to the
- * MTDC share they're by. Where a program has a bonus, it switches to the bonus base.
+ * one of its programs or offerings: each direct cost outside MTDC in one column, everything else in the other. Every
+ * amount opens to how platform calculated it, and the indirect costs to the MTDC share they're by. Where a program has
+ * a bonus, it switches to the bonus base, in the same rows and columns.
  */
 export function AreaStatement({
   area,
@@ -98,8 +95,7 @@ export function AreaStatement({
   onView?: (view: ReportView) => void;
 }): ReactNode {
   const own = offeringsFor(show, offerings);
-  const statement = areaStatementOf(lines, own ? new Set(own.map((o) => o.key)) : undefined);
-  const gross = statement.revenue.cents - statement.direct.cents;
+  const keys = own ? new Set(own.map((o) => o.key)) : undefined;
   const listed = own ?? offerings;
   const level: BonusLevel = show?.startsWith("offering:")
     ? { kind: "offering", offering: listed[0]! }
@@ -114,54 +110,25 @@ export function AreaStatement({
       : level.kind === "program"
         ? explained.get(`product:${listed[0]?.product_id}`)?.expense_explanation
         : explained.get(`program_area:${areaKey}`)?.expense_explanation;
-  const share = mtdcShareOf(expense);
+  const statement =
+    bonusStatement ??
+    netStatementOf(
+      operating(lines).filter((l) => !keys || keys.has(l.cost_center_id ?? "")),
+      mtdcShareOf(expense),
+    );
   return (
     <ReportSection
       id="revenue-and-expenses"
       title="Revenue and expenses"
-      controls={
-        <>
-          <ForSelect area={area} offerings={offerings} show={show} onShow={onShow} />
-          {applies && <ViewSwitch view={view} onChange={onView} />}
-        </>
-      }
+      sticky
+      controls={<ForSelect area={area} offerings={offerings} show={show} onShow={onShow} />}
+      actions={applies && <ViewSelect view={view} onChange={onView} />}
     >
-      {bonusStatement ? (
-        <BonusStatementTable statement={bonusStatement} />
-      ) : (
-        <Table aria-label="Revenue and expenses">
-          <TableHeader>
-            <TableRow>
-              <TableHead className={cn(pinned, "w-full")}>Account</TableHead>
-              <TableHead className="text-right">Amount</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            <SectionRows title="Revenue" section={statement.revenue} />
-            <SectionRows title="Direct costs" section={statement.direct} />
-            <StatementResult name="Gross margin" cents={gross} />
-            <SectionRows
-              title="Indirect costs"
-              section={statement.indirect}
-              lead={
-                share &&
-                statement.indirect.cents !== 0 && (
-                  <StatementRow
-                    name={<span className="text-muted-foreground">{share.name}</span>}
-                    cents={statement.indirect.cents}
-                    indent={1}
-                    how={share.how}
-                    label="Indirect costs"
-                  />
-                )
-              }
-            />
-          </TableBody>
-          <TableFooter className="bg-transparent">
-            <StatementResult name="Net" cents={gross - statement.indirect.cents} total />
-          </TableFooter>
-        </Table>
-      )}
+      <SplitStatementTable
+        statement={statement}
+        heads={bonusStatement ? ["Excluded", "Included"] : ["Excluded", "MTDC"]}
+        stickyHead
+      />
     </ReportSection>
   );
 }

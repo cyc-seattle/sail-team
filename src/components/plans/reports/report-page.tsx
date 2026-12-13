@@ -1,5 +1,7 @@
 import { Children, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { useScrollLinked } from "@/hooks/use-scroll-linked";
 import type { InForce } from "@/model/financial-plans";
 import { PageHeader } from "../page-header";
 import { PlanStatus, type VersionState } from "../version-badge";
@@ -83,6 +85,7 @@ export function ReportSection({
   controls,
   actions,
   warnings = [],
+  sticky = false,
   children,
 }: {
   id: string;
@@ -92,21 +95,34 @@ export function ReportSection({
   actions?: ReactNode;
   /** The engine's warnings about the whole section, marked beside its title. */
   warnings?: PlanWarning[];
+  /**
+   * Whether, on a laptop, its heading, its controls and its one table's column headings (`stickyHead`) stay at the top
+   * of the window while the table scrolls by.
+   */
+  sticky?: boolean;
   children: ReactNode;
 }) {
+  const phone = useIsMobile();
+  const linked = sticky && !phone;
+  const { frame, stuck, height } = useScrollLinked(linked);
   return (
-    <section aria-labelledby={id} className="grid gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 id={id} className="flex items-center gap-1 text-lg font-medium">
-            {title}
-            <WarningMark warnings={warnings} />
-          </h2>
-          {controls}
+    <section ref={frame} aria-labelledby={id} style={linked ? { height } : undefined}>
+      <div
+        ref={stuck}
+        className={cn("grid gap-3", linked && "sticky top-0 z-30 flex max-h-dvh flex-col bg-background")}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 id={id} className="flex items-center gap-1 text-lg font-medium">
+              {title}
+              <WarningMark warnings={warnings} />
+            </h2>
+            {controls}
+          </div>
+          {actions}
         </div>
-        {actions}
+        {children}
       </div>
-      {children}
     </section>
   );
 }

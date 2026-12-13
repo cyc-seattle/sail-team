@@ -40,10 +40,14 @@ export interface StepsRow {
   label: string;
   /** What it's part of, beside its name in a ranked list, such as its program area. */
   context?: string | undefined;
-  /** In all. */
-  steps: Steps;
+  /** In all. Null where there's nothing to show, such as a program with no bonus in the bonus view. */
+  steps: Steps | null;
+  /** In the bonus view, how its bonus base's bonus is reached, which the base opens to. */
+  bonusHow?: string | null | undefined;
   /** The offerings its money is divided by, and whose targets, capacity and hours it shows; none when it has no participants. */
   offerings: ReportOffering[] | null;
+  /** The offerings its money is divided by, when they're fewer than those it shows, such as only those with a bonus. */
+  divisor?: ReportOffering[] | undefined;
   /** How platform calculated its revenue, which it opens to in all. */
   how?: string | null | undefined;
   /** The offering it is, whose target, capacity and break even it shows. */
@@ -188,9 +192,9 @@ function ShareHead({ of, whole }: { of: string; whole: string }) {
   );
 }
 
-/** Steps divided by `by`, each to the cent, or null when there's nothing to divide by. */
-function dividedBy(steps: Steps, by: number): Steps | null {
-  if (by <= 0) return null;
+/** Steps divided by `by`, each to the cent, or null when there's nothing to divide by or nothing to show. */
+function dividedBy(steps: Steps | null, by: number): Steps | null {
+  if (steps === null || by <= 0) return null;
   return {
     revenue_cents: perUnit(steps.revenue_cents, by)!,
     direct_cents: perUnit(steps.direct_cents, by)!,
@@ -217,6 +221,7 @@ function MoneyCells({
   share,
   tint,
   per,
+  bonusHow,
 }: {
   /** Null when there's nothing to divide by, such as no participants. */
   steps: Steps | null;
@@ -225,6 +230,8 @@ function MoneyCells({
   share: Steps | undefined;
   tint: { gross: TintScale; net: TintScale } | undefined;
   per: Per;
+  /** How the bonus is reached, which the bonus base, in place of net, opens to. */
+  bonusHow: string | null | undefined;
 }) {
   const shares = per === "overall";
   if (steps === null) {
@@ -234,12 +241,18 @@ function MoneyCells({
       </TableCell>
     ));
   }
-  const signed = (cents: number, most: TintScale | undefined) =>
+  const signed = (cents: number, most: TintScale | undefined, how?: string | null, what = "") =>
     most === undefined ? (
-      <Amount cents={cents} colored />
+      <TableCell className="text-right">
+        <Figure how={how} label={`${label} ${what}`}>
+          <Money cents={cents} colored whole />
+        </Figure>
+      </TableCell>
     ) : (
       <TintedCell cents={cents} most={most}>
-        <Money cents={cents} whole />
+        <Figure how={how} label={`${label} ${what}`}>
+          <Money cents={cents} whole />
+        </Figure>
       </TintedCell>
     );
   // A total's share column is empty, so its figures keep the column's right edge.
@@ -258,7 +271,7 @@ function MoneyCells({
       {signed(grossMarginOf(steps), tint?.gross)}
       <Amount cents={steps.indirect_cents} />
       {shareOf(steps.indirect_cents, share?.indirect_cents)}
-      {signed(netOf(steps), tint?.net)}
+      {signed(netOf(steps), tint?.net, bonusHow, "bonus")}
     </>
   );
 }
@@ -279,7 +292,8 @@ function SortHead({
   return (
     <TableHead
       aria-sort={active ? (sort.descending ? "descending" : "ascending") : undefined}
-      className={cn(sortKey === "name" ? pinned : "text-right")}
+      // Fixed, so switching between the net and a bonus base moves nothing.
+      className={cn(sortKey === "name" ? pinned : "w-32 text-right")}
     >
       <button
         type="button"
@@ -320,8 +334,15 @@ export interface StepsTableProps {
   per: Per;
   /** Whether its rows are offerings, with their break even per participant. */
   offerings?: boolean;
+  /** Whether its headings stay in view on a laptop as it scrolls. */
+  stickyHead?: boolean;
   /** Warnings about an offering's numbers, marked beside them. */
   warnings?: PlanWarning[];
+  /**
+   * Whether its money is as a bonus base counts it: shared costs in place of indirect costs, the bonus base in place
+   * of net, then the bonus.
+   */
+  bonus?: boolean;
 }
 
 /**
@@ -340,13 +361,16 @@ export function StepsTable({
   per,
   offerings: listsOfferings = false,
   warnings = [],
+  bonus = false,
+  stickyHead = false,
 }: StepsTableProps) {
   const [sort, setSort] = useState<Sort>(defaultSort);
   const ranked = sort.key !== "name";
   const overall = per === "overall";
   // A row with no participants has nothing to divide by, so shows only in all.
   const shows = (r: StepsRow) => overall || r.offerings !== null;
-  const shown = (r: StepsRow) => dividedBy(r.steps, r.offerings === null ? 1 : divisorOf(r.offerings, per));
+  const shown = (r: StepsRow) =>
+    dividedBy(r.steps, r.offerings === null ? 1 : divisorOf(r.divisor ?? r.offerings, per));
   const leaves = (list: StepsRow[]): StepsRow[] =>
     list.flatMap((r) => (r.rows ? leaves(r.rows) : r.charged ? [] : [r]));
   const rankedRows = sortRows(
@@ -366,6 +390,7 @@ export function StepsTable({
         share={opts.share}
         tint={opts.ranked ? tint : undefined}
         per={per}
+        bonusHow={bonus ? r.bonusHow : null}
       />
     </>
   );
@@ -400,7 +425,7 @@ export function StepsTable({
     </SortHead>
   );
   return (
-    <Table aria-label={label}>
+    <Table aria-label={label} stickyHead={stickyHead}>
       <TableHeader>
         <TableRow>
           {head("name", nameHead)}
@@ -417,9 +442,9 @@ export function StepsTable({
           {head("direct_cents", "Direct costs")}
           {overall && <ShareHead of="Direct costs" whole={whole} />}
           {head("gross_margin_cents", "Gross margin")}
-          {head("indirect_cents", "Indirect costs")}
-          {overall && <ShareHead of="Indirect costs" whole={whole} />}
-          {head("net_cents", "Net")}
+          {head("indirect_cents", bonus ? "Shared costs" : "Indirect costs")}
+          {overall && <ShareHead of={bonus ? "Shared costs" : "Indirect costs"} whole={whole} />}
+          {head("net_cents", bonus ? "Bonus base" : "Net")}
         </TableRow>
       </TableHeader>
       <TableBody>

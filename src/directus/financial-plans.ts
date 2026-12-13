@@ -297,11 +297,20 @@ async function readResults(setId: string, organizationId: string): Promise<Resul
           "bonus_explanation",
         ],
       ).catch(() => []),
-      readAll<Omit<ResultBonusLine, "bonus" | "line"> & { bonus_id: string; line_id: string }>(
-        "plan_result_bonus_lines",
-        bySet,
-        ["bonus_id", "line_id", "counted_cents", "counted_explanation", "left_out_explanation"],
-      ).catch(() => []),
+      readAll<
+        Omit<ResultBonusLine, "bonus" | "line" | "offering"> & {
+          bonus_id: string;
+          line_id: string | null;
+          offering_id: string | null;
+        }
+      >("plan_result_bonus_lines", bySet, [
+        "bonus_id",
+        "line_id",
+        "offering_id",
+        "counted_cents",
+        "counted_explanation",
+        "left_out_explanation",
+      ]).catch(() => []),
     ]);
   if (!totals[0]) {
     return null;
@@ -364,7 +373,12 @@ async function readResults(setId: string, organizationId: string): Promise<Resul
       bonus: bonus_id,
       shared_cost_rate: Number(shared_cost_rate),
     })),
-    bonus_lines: bonusLines.map(({ bonus_id, line_id, ...b }) => ({ ...b, bonus: bonus_id, line: line_id })),
+    bonus_lines: bonusLines.map(({ bonus_id, line_id, offering_id, ...b }) => ({
+      ...b,
+      bonus: bonus_id,
+      line: line_id,
+      offering: offering_id,
+    })),
   };
 }
 
