@@ -46,13 +46,11 @@ const INDENT = ["", "pl-6", "pl-10", "pl-16"];
  */
 export function SublinesName({
   name,
-  label,
   has,
   open,
   onToggle,
 }: {
   name: ReactNode;
-  label: string;
   has: boolean;
   open: boolean;
   onToggle: () => void;
@@ -62,8 +60,8 @@ export function SublinesName({
     <button
       type="button"
       onClick={onToggle}
+      // Named by what it shows, the account, with whether its lines are open in `aria-expanded`.
       aria-expanded={open}
-      aria-label={`${label}, ${open ? "hide" : "show"} its lines`}
       className="-ml-5 inline-flex items-start gap-1 rounded-sm text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       <ChevronRight
@@ -98,13 +96,7 @@ export function StatementRow({
     <>
       <TableRow>
         <TableCell className={cn(pinned, "whitespace-normal", INDENT[indent])}>
-          <SublinesName
-            name={name}
-            label={label ?? ""}
-            has={sublines.length > 0}
-            open={open}
-            onToggle={() => setOpen(!open)}
-          />
+          <SublinesName name={name} has={sublines.length > 0} open={open} onToggle={() => setOpen(!open)} />
         </TableCell>
         <Amount cents={cents} colored={colored} how={how} {...(label !== undefined && { label })} />
       </TableRow>

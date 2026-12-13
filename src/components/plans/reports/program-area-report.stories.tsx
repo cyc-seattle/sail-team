@@ -380,3 +380,15 @@ export const BonusBaseOffering: Story = {
     await expect(within(table).getByText("Share for J-Pod · Spring")).toBeVisible();
   },
 };
+
+/** An account made of more than one kind of line opens to them, one each, merged across offerings. */
+export const Sublines: Story = {
+  play: async ({ canvas }) => {
+    const table = canvas.getByRole("table", { name: "Revenue and expenses" });
+    const wages = within(table).getByRole("button", { name: "7220 Hourly wages" });
+    await expect(wages).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(wages);
+    await expect(wages).toHaveAttribute("aria-expanded", "true");
+    await expect(within(table).getByText("Program director's time")).toBeVisible();
+  },
+};

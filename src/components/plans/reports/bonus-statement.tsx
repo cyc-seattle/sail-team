@@ -47,7 +47,6 @@ function AccountRow({ account, indent, name }: { account: BonusAccount; indent: 
         <TableCell className={cn(pinned, "whitespace-normal", ["", "pl-6", "pl-10"][indent])}>
           <SublinesName
             name={name ?? accountName(account)}
-            label={account.name}
             has={sublines.length > 0}
             open={open}
             onToggle={() => setOpen(!open)}
