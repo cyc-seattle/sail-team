@@ -152,15 +152,15 @@ export const SaveCheckpoint: Story = {
   },
 };
 
-/** A checkpoint never changes: its one button starts a new draft from it, named for its draft and the day. */
+/** A checkpoint never changes: it can only be duplicated, as a draft named for its draft and the day. */
 export const Checkpoint: Story = {
   args: { set: checkpoint },
   play: async ({ args, canvas, canvasElement, userEvent }) => {
     await expect(canvas.getAllByRole("button")).toHaveLength(1);
-    await userEvent.click(canvas.getByRole("button", { name: "Start a draft from this" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Duplicate" }));
     const dialog = within(await within(canvasElement.ownerDocument.body).findByRole("dialog"));
     await expect(dialog.getByLabelText("Name")).toHaveValue("Two coaches from April 1, 2027 checkpoint");
-    await userEvent.click(dialog.getByRole("button", { name: "Start draft" }));
+    await userEvent.click(dialog.getByRole("button", { name: "Duplicate" }));
     await waitFor(() =>
       expect(args.onStart).toHaveBeenCalledWith({ name: "Two coaches from April 1, 2027 checkpoint", note: null }),
     );

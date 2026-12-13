@@ -943,29 +943,29 @@ When("I open that checkpoint", async ({ page }) => {
 });
 
 Then("it's marked a checkpoint, with no way to change it", async ({ page }) => {
-  await expect(page.getByRole("button", { name: "Start a draft from this" })).toBeVisible();
-  for (const name of ["Edit", "Duplicate", "Save checkpoint", "Freeze", "Make active"]) {
+  await expect(page.getByRole("button", { name: "Duplicate" })).toBeVisible();
+  for (const name of ["Edit", "Save checkpoint", "Freeze", "Make active"]) {
     await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
   }
 });
 
-/** Starts a draft from the open checkpoint, with the name it suggests. */
+/** Duplicates the open checkpoint, with the name it suggests. */
 async function startFromCheckpoint(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Start a draft from this" }).click();
+  await page.getByRole("button", { name: "Duplicate" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByLabel("Name")).toHaveValue(/ from .* checkpoint$/);
-  await dialog.getByRole("button", { name: "Start draft" }).click();
+  await dialog.getByRole("button", { name: "Duplicate" }).click();
 }
 
-When("I start a draft from it", async ({ page }) => {
+When("I duplicate it", async ({ page }) => {
   await startFromCheckpoint(page);
   await expect(page.getByRole("dialog")).toBeHidden({ timeout: 30_000 });
 });
 
-When("I start a draft from it, active in place of {string}", async ({ page }, name: string) => {
+When("I duplicate it, active in place of {string}", async ({ page }, name: string) => {
   await startFromCheckpoint(page);
-  const move = page.getByRole("dialog", { name: new RegExp(`active in place of ${name}\\?$`) });
-  await move.getByRole("button", { name: "Move active date" }).click({ timeout: 30_000 });
+  const move = page.getByRole("dialog", { name: new RegExp(`in place of ${name}\\?$`) });
+  await move.getByRole("button", { name: "Make active" }).click({ timeout: 30_000 });
   await expect(move).toBeHidden({ timeout: 30_000 });
 });
 

@@ -10,8 +10,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { FormField } from "@/components/form-field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { formatDate } from "@/model/dates";
 import type { FinancialPlanSummary } from "@/model/financial-plans";
 import { NOTE_LENGTH } from "@/model/notes";
@@ -142,16 +142,14 @@ function CheckpointButton({ name, onCheckpoint }: { name: string; onCheckpoint: 
           <DialogHeader>
             <DialogTitle>Save a checkpoint of {name}</DialogTitle>
           </DialogHeader>
-          <div className="grid gap-2">
-            <Label htmlFor="checkpoint-note">Note</Label>
-            <Input
-              id="checkpoint-note"
-              value={note}
-              maxLength={NOTE_LENGTH}
-              onChange={(e) => setNote(e.target.value)}
-              required
-            />
-          </div>
+          <FormField
+            label="Note"
+            hint={<p className="text-xs text-muted-foreground">{NOTE_LENGTH - note.length} characters left</p>}
+          >
+            {(id) => (
+              <Input id={id} value={note} maxLength={NOTE_LENGTH} onChange={(e) => setNote(e.target.value)} required />
+            )}
+          </FormField>
           {state === "failed" && (
             <p role="alert" className="text-sm text-destructive">
               That didn&apos;t work. Try again.
@@ -171,8 +169,8 @@ function CheckpointButton({ name, onCheckpoint }: { name: string; onCheckpoint: 
 
 /**
  * A Financial Plan's buttons: edit its name and note, duplicate it as a new draft, save a checkpoint of a draft, and,
- * for a Plan Admin, freeze it and make it active from a date. A checkpoint never changes, so it has only the button
- * that starts a draft from it.
+ * for a Plan Admin, freeze it and make it active from a date. A checkpoint never changes, so it can only be
+ * duplicated.
  */
 export function FinancialPlanActions({
   set,
@@ -189,10 +187,10 @@ export function FinancialPlanActions({
     return (
       canCreate && (
         <PlanDetailsDialog
-          trigger="Start a draft from this"
-          title="Start a draft from this checkpoint"
+          trigger="Duplicate"
+          title={`Duplicate ${set.name}`}
           initial={{ name: draftName(set), note: null }}
-          submitLabel="Start draft"
+          submitLabel="Duplicate"
           onSubmit={onStart}
         />
       )

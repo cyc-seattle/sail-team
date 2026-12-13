@@ -26,7 +26,7 @@ Feature: Seeing the Financial Plans
   assumptions on its report: its notes and its programs' notes save as they're written, and its programs' settings,
   fixed costs, staff time, and its offerings' fee, target, capacity and note wait for Save, which calculates the
   numbers again. Anyone who can change a draft saves a checkpoint of it, a copy with a note that never changes, which only
-  the draft lists, to start a new draft from if the draft goes wrong. On a draft's Assumptions, under Staff, Revenue, Resources, Other costs and Calendar, a Plan Admin changes the
+  the draft lists, to duplicate if the draft goes wrong. On a draft's Assumptions, under Staff, Revenue, Resources, Other costs and Calendar, a Plan Admin changes the
   Operations Plan's numbers, staff levels and dates the same way. Everything else about a plan is changed through their AI. Every plan and number here is made up for the run.
 
   Rule: Planning lists every Financial Plan in one table, under its year, newest first
@@ -310,7 +310,7 @@ Feature: Seeing the Financial Plans
       Then I see no way to freeze it or make it active
       And Planning has no way to freeze "Two coaches" or make it active
 
-  Rule: A planner saves a checkpoint of a draft, with a note, and starts a new draft from it if the draft goes wrong
+  Rule: A planner saves a checkpoint of a draft, with a note, and duplicates it if the draft goes wrong
 
     Scenario: Saving a checkpoint and starting again from it
       Given I'm a Plan Writer
@@ -322,7 +322,7 @@ Feature: Seeing the Financial Plans
       And Planning doesn't list the checkpoint
       When I open that checkpoint
       Then it's marked a checkpoint, with no way to change it
-      When I start a draft from it
+      When I duplicate it
       Then I'm on the draft "Two coaches from today's checkpoint"
 
     Scenario: A draft with checkpoints can't be deleted
@@ -343,7 +343,7 @@ Feature: Seeing the Financial Plans
       And I make it active from July 1, 2026
       And I save a checkpoint noted "Before more boats"
       And I open that checkpoint
-      And I start a draft from it, active in place of "Two coaches"
+      And I duplicate it, active in place of "Two coaches"
       Then I'm on the draft "Two coaches from today's checkpoint"
       And it's active since "Jul 1, 2026"
 

@@ -1,13 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { refusalOf } from "@/directus/financial-plans";
 import { formatDay } from "@/model/dates";
 
@@ -18,7 +11,7 @@ export interface MoveActiveDialogProps {
   /** The day `from` is active from, `YYYY-MM-DD`. */
   date: string;
   open: boolean;
-  /** Called with false on Not now, and once the date has moved. */
+  /** Called with false when they keep `from` active, and once the date has moved. */
   onOpenChange: (open: boolean) => void;
   /** Rejects to keep the dialog open and say why platform refused it. */
   onMove: () => Promise<void>;
@@ -50,11 +43,8 @@ export function MoveActiveDialog({ from, to, date, open, onOpenChange, onMove }:
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            Make {to} active in place of {from}?
+            Make {to} active from {formatDay(date)}, in place of {from}?
           </DialogTitle>
-          <DialogDescription>
-            {from} is active from {formatDay(date)}.
-          </DialogDescription>
         </DialogHeader>
         {state.kind === "failed" && (
           <p role="alert" className="text-sm text-destructive">
@@ -63,10 +53,10 @@ export function MoveActiveDialog({ from, to, date, open, onOpenChange, onMove }:
         )}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Not now
+            Keep {from} active
           </Button>
           <Button onClick={move} disabled={state.kind === "saving"}>
-            {state.kind === "saving" ? "Working…" : "Move active date"}
+            {state.kind === "saving" ? "Working…" : "Make active"}
           </Button>
         </DialogFooter>
       </DialogContent>
