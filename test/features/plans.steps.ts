@@ -877,10 +877,6 @@ Then("it shows $10,000 of revenue", async ({ page }) => {
   await expect(statementRow(page, /Total revenue/)).toContainText("$10,000");
 });
 
-When("I save the changes", async ({ page }) => {
-  await page.getByRole("region", { name: "Changes" }).getByRole("button", { name: "Save" }).click();
-});
-
 Then("nothing is marked changed", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Changes" })).not.toContainText("unsaved");
   await expect(await offeringCell(page, FEE)).not.toHaveClass(/bg-changed/);
