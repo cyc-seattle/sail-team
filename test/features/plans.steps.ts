@@ -305,7 +305,7 @@ When("I open Youth Racing's report in {string}", async ({ page, club }, name: st
   await page.goto(`${await app()}/plans/financial/${named.get(name)}/${club.areaId}`);
 });
 
-/** Shows Offerings per participant, where each offering's fee, target and capacity are. */
+/** Shows Offerings per participant, where each offering's target and capacity are. */
 async function perParticipant(page: Page) {
   const show = page.getByRole("combobox", { name: "Show amounts" }).first();
   if ((await show.textContent())?.includes("Per participant")) return;
@@ -381,15 +381,8 @@ Then("it shows $12,000 of revenue, without my reloading the page", async ({ page
 });
 
 // The fee is what the planner entered, read again with the numbers platform works out from it.
-Then("its offering's fee shows $1,200", async ({ page, club }) => {
-  await perParticipant(page);
-  await expect(
-    page
-      .getByRole("table", { name: "Offerings", exact: true })
-      .getByRole("row", { name: `Beginner camp ${club.run} ${OFFERING}` })
-      .getByRole("cell")
-      .nth(1),
-  ).toHaveText("$1,200");
+Then("its offering's fee shows $1,200", async ({ page }) => {
+  await expect(await offeringCell(page, FEE)).toHaveText("$1,200");
 });
 
 // A program area's settings, notes and offerings.
@@ -441,24 +434,23 @@ Then("that day's practice shows no staff or boats", async ({ page, club }) => {
 });
 
 Then("its offering shows a fee of $1,000 and a target of 10 participants", async ({ page, club }) => {
+  await expect(await offeringCell(page, FEE)).toHaveText("$1,000");
   await perParticipant(page);
   // Its row, named for its program and its session (with no program in its name, its own name), not the program's own row above it.
   const cells = page
     .getByRole("table", { name: "Offerings", exact: true })
     .getByRole("row", { name: `Beginner camp ${club.run} ${OFFERING}` })
     .getByRole("cell");
-  await expect(cells.nth(1)).toHaveText("$1,000");
-  await expect(cells.nth(2)).toHaveText("10");
+  await expect(cells.nth(1)).toHaveText("10");
 });
 
 Then(
   "its assumptions show the program's Lead coach, {int} sailors per coach, and the note {string}",
   async ({ page }, sailors: number, note: string) => {
-    await page.locator("summary", { hasText: "Assumptions" }).click();
-    const program = page.getByRole("region", { name: /Beginner camp/ });
-    await expect(program).toContainText("Lead coach");
-    await expect(program).toContainText(String(sailors));
-    await expect(program.getByRole("listitem")).toHaveText(note);
+    const row = await programRow(page);
+    await expect(row.locator("td").nth(STAFF_LEVEL)).toHaveText("Lead coach");
+    await expect(row.locator("td").nth(SAILORS)).toHaveText(String(sailors));
+    await expect((await program(page)).getByRole("listitem")).toHaveText(note);
   },
 );
 
@@ -506,13 +498,13 @@ When("I change the coach's pay to $32 an hour", async ({ page, club }) => {
   await field.press("Enter");
 });
 
-Then("the coach's pay is marked changed, with 1 change to apply", async ({ page, club }) => {
+Then("the coach's pay is marked changed, with 1 unsaved change", async ({ page, club }) => {
   await expect(coachPay(page, club).getByRole("textbox")).toHaveAttribute("title", "Was $30");
-  await expect(page.getByRole("region", { name: "Changes" })).toContainText("1 change to apply.");
+  await expect(page.getByRole("region", { name: "Changes" })).toContainText("1 unsaved change");
 });
 
-Then("the change is applied", async ({ page }) => {
-  await expect(page.getByRole("region", { name: "Changes" })).not.toContainText("to apply");
+Then("the change is saved", async ({ page }) => {
+  await expect(page.getByRole("region", { name: "Changes" })).not.toContainText("unsaved");
 });
 
 Then("the coach's pay is $32 an hour", async ({ page, club }) => {
@@ -793,8 +785,34 @@ async function assumptions(page: Page) {
   return section;
 }
 
-/** The camp's program in the assumptions, named for its product. */
+/** The camp's program's notes in the assumptions, named for its product. */
 const program = async (page: Page) => (await assumptions(page)).getByRole("region", { name: /Beginner camp/ });
+
+/** A table in the assumptions, by its name, whether it can be changed or not. */
+const assumptionsTable = async (page: Page, name: string) =>
+  (await assumptions(page)).locator(`table[aria-label="${name}"]`);
+
+/** The camp's program's settings, in Programs: its staff level, then its sailors per coach. */
+const STAFF_LEVEL = 1;
+const SAILORS = 2;
+const programRow = async (page: Page) =>
+  (await assumptionsTable(page, "Programs")).locator("tbody tr", { hasText: "Beginner camp" });
+
+/** The camp's offering's fee, in the assumptions' offerings. */
+const FEE = 3;
+const offeringCell = async (page: Page, column: number) =>
+  (await assumptionsTable(page, "Offering assumptions"))
+    .locator("tbody tr", { hasText: OFFERING })
+    .locator("td")
+    .nth(column);
+
+/** Changes a cell of an editable table: click it, type, then Enter. */
+async function change(page: Page, cell: Locator, value: string) {
+  await cell.click();
+  const box = page.getByRole("textbox").and(page.locator(":focus"));
+  await box.fill(value);
+  await box.press("Enter");
+}
 
 /** Waits for notes to be saved. */
 const saved = (place: ReturnType<Page["locator"]>) => expect(place.getByRole("status")).toHaveText("Saved");
@@ -846,38 +864,30 @@ Then("the program has no notes", async ({ page }) => {
   await expect(await program(page)).toContainText("No notes.");
 });
 
-/** The offering's fee, in Offerings per participant, where it's changed. */
-const feeField = (page: Page) =>
-  page.getByRole("table", { name: "Offerings", exact: true }).getByRole("textbox", { name: /fee$/ });
-
 When("I change the offering's fee to $1,200", async ({ page }) => {
-  await perParticipant(page);
-  await feeField(page).fill("1200");
-  await feeField(page).press("Enter");
+  await change(page, await offeringCell(page, FEE), "1200");
 });
 
-Then("its fee is marked changed, with 1 change to apply", async ({ page }) => {
-  await expect(feeField(page)).toHaveAttribute("title", "Was $1,000");
-  await expect(page.getByRole("region", { name: "Changes" })).toContainText("1 change to apply.");
+Then("its fee is marked changed, with 1 unsaved change", async ({ page }) => {
+  await expect(await offeringCell(page, FEE)).toHaveClass(/bg-changed/);
+  await expect(page.getByRole("region", { name: "Changes" })).toContainText("1 unsaved change");
 });
 
 Then("it shows $10,000 of revenue", async ({ page }) => {
   await expect(statementRow(page, /Total revenue/)).toContainText("$10,000");
 });
 
-When("I apply the changes", async ({ page }) => {
-  await page.getByRole("region", { name: "Changes" }).getByRole("button", { name: "Apply" }).click();
+When("I save the changes", async ({ page }) => {
+  await page.getByRole("region", { name: "Changes" }).getByRole("button", { name: "Save" }).click();
 });
 
 Then("nothing is marked changed", async ({ page }) => {
-  await expect(page.getByRole("region", { name: "Changes" })).not.toContainText("to apply");
-  await expect(feeField(page)).not.toHaveAttribute("title");
+  await expect(page.getByRole("region", { name: "Changes" })).not.toContainText("unsaved");
+  await expect(await offeringCell(page, FEE)).not.toHaveClass(/bg-changed/);
 });
 
 When("I change the program's sailors per coach to {int}", async ({ page }, sailors: number) => {
-  const field = (await program(page)).getByRole("textbox", { name: /sailors per coach$/ });
-  await field.fill(String(sailors));
-  await field.press("Enter");
+  await change(page, (await programRow(page)).locator("td").nth(SAILORS), String(sailors));
 });
 
 When("I discard the changes", async ({ page }) => {
@@ -885,13 +895,15 @@ When("I discard the changes", async ({ page }) => {
 });
 
 Then("its assumptions show {int} sailors per coach", async ({ page }, sailors: number) => {
-  await expect((await program(page)).getByRole("textbox", { name: /sailors per coach$/ })).toHaveValue(String(sailors));
+  await expect((await programRow(page)).locator("td").nth(SAILORS)).toHaveText(String(sailors));
 });
 
 Then("I see no way to change its notes or settings", async ({ page }) => {
   const section = await assumptions(page);
   await expect(section.getByRole("button", { name: "Add note" })).toHaveCount(0);
   await expect(section.getByRole("textbox")).toHaveCount(0);
+  // A table that can be changed is a grid.
+  await expect(section.getByRole("grid")).toHaveCount(0);
   await perParticipant(page);
   await expect(page.getByRole("table", { name: "Offerings", exact: true }).getByRole("textbox")).toHaveCount(0);
 });

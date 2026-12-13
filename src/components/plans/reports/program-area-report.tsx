@@ -3,142 +3,14 @@ import type { FixedCost, StaffTime } from "@/model/assumptions";
 import type { ScheduleBlock } from "@/model/schedule";
 import type { Explained, Per, PlanWarning, ProgramSettings, ReportOffering, StatementFor } from "@/model/reports";
 import type { PlanLine } from "@/model/financial-plans";
-import { isFleet, programWarnings } from "@/model/warnings";
-import { BudgetLines, StaffTimeTable } from "../assumptions";
-import { HeldNumber, HeldSelect } from "../held-field";
-import { usePlanEditing } from "../plan-editing";
-import { EditableNotes } from "./editable-notes";
-import { CollapsibleSection } from "./collapsible-section";
+import { isFleet } from "@/model/warnings";
 import { PerSelect } from "../report-table";
+import { AreaAssumptions } from "./area-assumptions";
 import { AreaStatement } from "./area-statement";
 import { OfferingsTable } from "./offerings-table";
 import { ReportSection } from "./report-page";
-import { NotesList } from "./notes-list";
-import { WarningMark } from "../warning-mark";
 import { WarningsSection } from "./warnings-section";
 import { PlanCalendar } from "./plan-calendar";
-
-const none = <span className="text-muted-foreground">—</span>;
-
-/**
- * The program area's notes, then each program's settings and notes, closed until someone opens them. The planning
- * agent reads the notes; the engine checks only the settings.
- */
-function AreaAssumptions({
-  area,
-  notes,
-  programs,
-  fixedCosts,
-  staffTime,
-  warnings,
-}: {
-  area: string;
-  notes: string[] | null;
-  warnings: PlanWarning[];
-  programs: ProgramSettings[];
-  fixedCosts: FixedCost[];
-  staffTime: StaffTime[];
-}) {
-  const editing = usePlanEditing();
-  return (
-    <CollapsibleSection title="Assumptions">
-      <div className="grid max-w-3xl gap-6">
-        <section aria-labelledby="area-notes" className="grid gap-2">
-          <h3 id="area-notes" className="text-sm font-medium">
-            {area}
-          </h3>
-          {editing?.saveAreaNotes ? (
-            <EditableNotes notes={notes} label={`${area} notes`} onSave={editing.saveAreaNotes} />
-          ) : (
-            <NotesList notes={notes} label={`${area} notes`} />
-          )}
-        </section>
-        {programs.map((p) => (
-          <section key={p.name} aria-label={p.name} className="grid gap-2 border-t pt-4">
-            <h3 className="flex items-center gap-1 text-sm font-medium">
-              {p.name}
-              <WarningMark warnings={programWarnings(warnings, p.program_id)} />
-            </h3>
-            <ProgramSettingsList program={p} />
-            {editing?.saveProgramNotes && p.id ? (
-              <EditableNotes
-                notes={p.notes}
-                label={`${p.name} notes`}
-                onSave={(next) => editing.saveProgramNotes!(p.id!, next)}
-              />
-            ) : (
-              <NotesList notes={p.notes} label={`${p.name} notes`} />
-            )}
-          </section>
-        ))}
-        {fixedCosts.length > 0 && (
-          <div className="border-t pt-4">
-            <div className="grid gap-6">
-              <BudgetLines costsTitle="Fixed costs" lines={fixedCosts} level={3} warnings={warnings} />
-            </div>
-          </div>
-        )}
-        {staffTime.length > 0 && (
-          <div className="border-t pt-4">
-            <StaffTimeTable lines={staffTime} level={3} warnings={warnings} />
-          </div>
-        )}
-      </div>
-    </CollapsibleSection>
-  );
-}
-
-/** A program's settings, each changed in place, held until Apply, when the report can change it. */
-function ProgramSettingsList({ program: p }: { program: ProgramSettings }) {
-  const editing = usePlanEditing();
-  const row = (field: string) => ({ table: "plan_programs" as const, id: p.id!, field });
-  const settings = !!editing?.can.settings && !!p.id;
-  return (
-    <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1 text-sm">
-      <dt className="text-muted-foreground">Staff level</dt>
-      <dd>
-        {settings ? (
-          <HeldSelect
-            refTo={row("staff_level_id")}
-            was={p.staff_level_id ?? null}
-            options={editing!.staffLevels}
-            label={`${p.name} staff level`}
-          />
-        ) : (
-          (p.staff_level ?? none)
-        )}
-      </dd>
-      <dt className="text-muted-foreground">Sailors per coach</dt>
-      <dd className="tabular-nums">
-        {settings ? (
-          <HeldNumber
-            refTo={row("sailors_per_coach")}
-            was={p.sailors_per_coach}
-            kind="decimal"
-            optional
-            label={`${p.name} sailors per coach`}
-          />
-        ) : (
-          (p.sailors_per_coach ?? none)
-        )}
-      </dd>
-      <dt className="text-muted-foreground">Sailboats per powerboat</dt>
-      <dd className="tabular-nums">
-        {settings ? (
-          <HeldNumber
-            refTo={row("sailboats_per_powerboat")}
-            was={p.sailboats_per_powerboat}
-            kind="decimal"
-            optional
-            label={`${p.name} sailboats per powerboat`}
-          />
-        ) : (
-          (p.sailboats_per_powerboat ?? none)
-        )}
-      </dd>
-    </dl>
-  );
-}
 
 export interface ProgramAreaReportProps {
   /** The program area's name, such as Summer. */
@@ -175,9 +47,9 @@ export interface ProgramAreaReportProps {
 }
 
 /**
- * One program area: its warnings and its assumptions, both closed at first, its calendar, its offerings by term, then
- * program, then its revenue and expenses by account, for the whole area or the program or offering an offering's row
- * links to.
+ * One program area: its warnings, closed at first, and its assumptions, open when the person can change them; its
+ * calendar; its offerings by term, then program; then its revenue and expenses by account, for the whole area or the
+ * program or offering an offering's row links to.
  */
 export function ProgramAreaReport({
   area,
@@ -218,9 +90,11 @@ export function ProgramAreaReport({
           area={area}
           notes={notes}
           programs={programs}
+          offerings={offerings}
           fixedCosts={fixedCosts}
           staffTime={staffTime}
           warnings={warnings}
+          year={year}
         />
       </div>
 

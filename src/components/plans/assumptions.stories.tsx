@@ -55,7 +55,7 @@ export const Operations: Story = {
   },
 };
 
-/** A Plan Admin changes a rate's name, unit and amount in a draft, held until Apply. */
+/** A Plan Admin changes a rate's name, unit and amount in a draft, held until Save. */
 export const EditingRates: Story = {
   decorators: [
     withPlanEditing({ settings: false, fixedCosts: false, staffTime: false, offerings: false, rates: true }),
@@ -67,7 +67,7 @@ export const EditingRates: Story = {
     await userEvent.type(unit, "room nights{Enter}");
     await expect(unit).toHaveValue("room nights");
     await expect(canvas.getByRole("textbox", { name: "Mileage, a mile amount" })).toHaveValue("0.70");
-    await expect(canvas.getByText(/1 change/)).toBeVisible();
+    await expect(canvas.getByText(/1 unsaved change/)).toBeVisible();
   },
 };
 
@@ -87,7 +87,7 @@ export const Bonuses: Story = {
   },
 };
 
-/** A Plan Writer changes each program's bonus rate and shared cost rate in place, held until Apply. */
+/** A Plan Writer changes each program's bonus rate and shared cost rate in place, held until Save. */
 export const EditingBonuses: Story = {
   decorators: [
     withPlanEditing({ settings: false, fixedCosts: false, staffTime: false, offerings: false, bonuses: true }),
@@ -97,12 +97,12 @@ export const EditingBonuses: Story = {
     await expect(shared).toHaveValue("15");
     await userEvent.clear(shared);
     await userEvent.type(shared, "18{Enter}");
-    await expect(canvas.getByText(/1 change/)).toBeVisible();
+    await expect(canvas.getByText(/1 unsaved change/)).toBeVisible();
   },
 };
 
 /**
- * A Plan Writer changes a salaried position's salary and hourly rate in place, held until Apply. */
+ * A Plan Writer changes a salaried position's salary and hourly rate in place, held until Save. */
 export const EditingSalaries: Story = {
   decorators: [
     withPlanEditing({ settings: false, fixedCosts: false, staffTime: false, offerings: false, positions: true }),
@@ -115,7 +115,7 @@ export const EditingSalaries: Story = {
     const hourly = canvas.getByRole("textbox", { name: "Executive Director hourly rate" });
     await expect(hourly).toHaveValue("");
     await userEvent.type(hourly, "28.50{Enter}");
-    await expect(canvas.getByText(/2 changes/)).toBeVisible();
+    await expect(canvas.getByText(/2 unsaved changes/)).toBeVisible();
   },
 };
 
@@ -139,7 +139,7 @@ export const CostsAndDays: Story = {
   },
 };
 
-/** A Plan Admin changes the Operations Plan's numbers, staff levels and dates in a draft, held until Apply. */
+/** A Plan Admin changes the Operations Plan's numbers, staff levels and dates in a draft, held until Save. */
 export const EditingAsPlanAdmin: Story = {
   decorators: [
     withPlanEditing({
@@ -178,7 +178,7 @@ export const EditingAsPlanAdmin: Story = {
     await userEvent.clear(fuel);
     await userEvent.type(fuel, "16{Enter}");
     await expect(fuel).toHaveAttribute("title", "Was $15");
-    await expect(canvas.getByText(/2 changes/)).toBeVisible();
+    await expect(canvas.getByText(/2 unsaved changes/)).toBeVisible();
   },
 };
 
@@ -199,7 +199,7 @@ const salariedHoursEditing = withPlanEditing({
 });
 
 /**
- * A Plan Writer adds salaried hours: a position, what it's charged to, and its hours. Apply waits until all three are
+ * A Plan Writer adds salaried hours: a position, what it's charged to, and its hours. Save waits until all three are
  * chosen, and the new row counts as one change.
  */
 export const AddingSalariedHours: Story = {
@@ -207,24 +207,24 @@ export const AddingSalariedHours: Story = {
   play: async ({ canvas }) => {
     const table = canvas.getByRole("table", { name: "Salaried hours" });
     await userEvent.click(canvas.getByRole("button", { name: "Add salaried hours" }));
-    await expect(canvas.getByText(/1 change/)).toBeVisible();
+    await expect(canvas.getByText(/1 unsaved change/)).toBeVisible();
     await expect(within(table).getByText("Choose a position")).toBeVisible();
     await expect(within(table).getByText("Choose what it's charged to")).toBeVisible();
     await pick(within(table).getByRole("combobox", { name: "New salaried hours: position" }), "Executive Director");
     await pick(within(table).getByRole("combobox", { name: "New salaried hours: charged to" }), "Program admin");
     await userEvent.type(within(table).getByRole("textbox", { name: "New salaried hours: hours" }), "200{Enter}");
     await expect(within(table).queryByText(/^Choose/)).toBeNull();
-    await expect(canvas.getByText(/1 change/)).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Apply" })).toBeEnabled();
-    // Dropped before Apply, it's as if it was never added.
+    await expect(canvas.getByText(/1 unsaved change/)).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Save" })).toBeEnabled();
+    // Dropped before Save, it's as if it was never added.
     await userEvent.click(within(table).getByRole("button", { name: "Remove New salaried hours" }));
-    await expect(canvas.queryByText(/1 change/)).toBeNull();
+    await expect(canvas.queryByText(/1 unsaved change/)).toBeNull();
   },
 };
 
 /**
  * A Plan Writer changes what salaried hours are charged to, from the programs, program areas and pools, and removes a
- * row, held until Apply, struck through until then.
+ * row, held until Save, struck through until then.
  */
 export const ChangingAndRemovingSalariedHours: Story = {
   decorators: [salariedHoursEditing],
@@ -243,17 +243,17 @@ export const ChangingAndRemovingSalariedHours: Story = {
     await userEvent.click(screen.getByRole("option", { name: "Doublehanded" }));
     await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
     await expect(chargedTo).toHaveAttribute("title", "Was J-Pod");
-    await expect(canvas.getByText(/2 changes/)).toBeVisible();
+    await expect(canvas.getByText(/2 unsaved changes/)).toBeVisible();
     await userEvent.click(
       within(table).getByRole("button", { name: "Remove Executive Director hours on Management and general" }),
     );
     const removed = within(table).getByRole("row", { name: /Executive Director/ });
     await expect(within(removed).getByText("Executive Director")).toHaveClass("line-through");
-    await expect(canvas.getByText(/3 changes/)).toBeVisible();
+    await expect(canvas.getByText(/3 unsaved changes/)).toBeVisible();
     await userEvent.click(
       within(table).getByRole("button", { name: "Keep Executive Director hours on Management and general" }),
     );
-    await expect(canvas.getByText(/2 changes/)).toBeVisible();
+    await expect(canvas.getByText(/2 unsaved changes/)).toBeVisible();
   },
 };
 
@@ -269,6 +269,6 @@ export const EditingWhatAChargeAppliesTo: Story = {
     await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
     await expect(kinds).toHaveTextContent("programs, charters, and merchandise");
     await expect(kinds).toHaveAttribute("title", "Was programs and charters");
-    await expect(canvas.getByText(/1 change/)).toBeVisible();
+    await expect(canvas.getByText(/1 unsaved change/)).toBeVisible();
   },
 };

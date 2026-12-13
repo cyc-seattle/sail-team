@@ -48,20 +48,20 @@ export const Changed: Story = {
     await userEvent.clear(sailors);
     await userEvent.type(sailors, "5{Enter}");
     await expect(sailors).toHaveAttribute("title", "Was 6");
-    await expect(canvas.getByRole("region", { name: "Changes" })).toHaveTextContent("1 change to apply.");
+    await expect(canvas.getByRole("region", { name: "Changes" })).toHaveTextContent("1 unsaved change");
     await userEvent.clear(sailors);
     await userEvent.type(sailors, "6{Enter}");
     await waitFor(() => expect(canvas.queryByRole("region", { name: "Changes" })).toBeNull());
   },
 };
 
-/** A wrong value is outlined with what's wrong, and keeps Apply waiting. */
+/** A wrong value is outlined with what's wrong, and keeps Save waiting. */
 export const WrongValue: Story = {
   play: async ({ canvas }) => {
     const fee = canvas.getByRole("textbox", { name: "Fee" });
     await userEvent.clear(fee);
     await userEvent.type(fee, "-5{Enter}");
     await expect(fee).toHaveAccessibleDescription("Can't be below zero");
-    await expect(canvas.getByRole("button", { name: "Apply" })).toBeDisabled();
+    await expect(canvas.getByRole("button", { name: "Save" })).toBeDisabled();
   },
 };

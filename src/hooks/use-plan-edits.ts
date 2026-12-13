@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBlocker } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import type { ApplyStatus } from "@/components/plans/apply-bar";
+import type { ChangesStatus } from "@/components/changes-bar";
 import type { PlanEditing } from "@/components/plans/plan-editing";
 import { canAdminPlans, canUpdateFields, canWrite, type Permissions } from "@/directus/access";
 import { financialPlanQuery, type FinancialPlan } from "@/directus/financial-plans";
@@ -37,14 +37,14 @@ const tableWords: Record<HeldTable, string> = {
   plan_staff_levels: "staff levels",
 };
 
-/** What went wrong applying a table's changes, in words. Directus says why in its first error. */
+/** What went wrong saving a table's changes, in words. Directus says why in its first error. */
 const reasonOf = (table: HeldTable, e: unknown) =>
-  `The changes to ${tableWords[table]} couldn't be applied. ${
+  `The changes to ${tableWords[table]} couldn't be saved. ${
     (e as { errors?: { message?: string }[] })?.errors?.[0]?.message ?? (e instanceof Error ? e.message : "")
   }`.trim();
 
 /**
- * The changes a Plan Writer holds on a draft program area's report, until Apply writes them and platform calculates the
+ * The changes a Plan Writer holds on a draft program area's report, until Save writes them and platform calculates the
  * numbers again. Held changes belong to one report, and leaving it with any asks first.
  */
 export function usePlanEdits(
@@ -56,12 +56,12 @@ export function usePlanEdits(
   const queryClient = useQueryClient();
   const [held, setHeld] = useState<{ report: string; edits: HeldEdits }>({ report, edits: {} });
   const edits = held.report === report ? held.edits : {};
-  const [applied, setStatus] = useState<ApplyStatus>({ kind: "idle" });
+  const [saved, setStatus] = useState<ChangesStatus>({ kind: "idle" });
   const worked =
-    (applied.kind === "recalculating" || applied.kind === "stuck") &&
+    (saved.kind === "recalculating" || saved.kind === "stuck") &&
     !!plan.results &&
-    plan.results.calculated_at !== applied.before;
-  const status: ApplyStatus = worked ? { kind: "idle" } : applied;
+    plan.results.calculated_at !== saved.before;
+  const status: ChangesStatus = worked ? { kind: "idle" } : saved;
   const area = plan.plans.find((p) => p.kind === "program_area" && reportKey(p) === report);
   const operations = plan.plans.find((p) => p.kind === "operations");
   const draft = plan.set.status === "draft";
@@ -82,7 +82,7 @@ export function usePlanEdits(
   useBlocker({
     // Choosing a day on the calendar changes only the address's search, which isn't leaving.
     shouldBlockFn: ({ current, next }) =>
-      current.pathname !== next.pathname && !window.confirm("Leave without applying your changes?"),
+      current.pathname !== next.pathname && !window.confirm("Leave without saving your changes?"),
     enableBeforeUnload: count > 0,
     disabled: count === 0,
   });
@@ -165,9 +165,9 @@ export function usePlanEdits(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft, area, permissions, edits, report, inputs]);
 
-  const apply = async () => {
+  const save = async () => {
     const before = plan.results?.calculated_at;
-    setStatus({ kind: "applying" });
+    setStatus({ kind: "saving" });
     let left = edits;
     for (const { table, rows, added, removed } of batchesOf(edits)) {
       try {
@@ -205,7 +205,7 @@ export function usePlanEdits(
         return;
       }
     }
-    // Show what was applied before letting go of the changes, so nothing flicks back to the old values.
+    // Show what was saved before letting go of the changes, so nothing flicks back to the old values.
     await refreshInputs();
     setHeld({ report, edits: {} });
     setStatus({ kind: "recalculating", before });
@@ -217,7 +217,7 @@ export function usePlanEdits(
       count,
       errors: heldErrors(edits),
       status,
-      onApply: () => void apply(),
+      onSave: () => void save(),
       onDiscard: () => {
         setHeld({ report, edits: {} });
         setStatus({ kind: "idle" });

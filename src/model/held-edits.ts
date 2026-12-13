@@ -1,4 +1,4 @@
-/** The plan tables whose values a report changes, held until Apply: a Program Plan's, or the Operations Plan's. */
+/** The plan tables whose values a report changes, held until Save: a Program Plan's, or the Operations Plan's. */
 export type HeldTable =
   | "plan_programs"
   | "plan_bonus_owner_products"
@@ -31,16 +31,16 @@ export interface FieldRef {
   field: string;
 }
 
-/** A field's change, not applied yet: what it was when first changed, and what it's to be. */
+/** A field's change, not saved yet: what it was when first changed, and what it's to be. */
 export interface Held {
   ref: FieldRef;
   was: HeldValue;
   value: HeldValue;
-  /** What's wrong with the value, which keeps it from being applied. */
+  /** What's wrong with the value, which keeps it from being saved. */
   error?: string;
 }
 
-/** Changes held until Apply, by `heldKey`. */
+/** Changes held until Save, by `heldKey`. */
 export type HeldEdits = Record<string, Held>;
 
 export const heldKey = ({ table, id, field }: FieldRef) => `${table}/${id}/${field}`;
@@ -61,11 +61,11 @@ export function hold(edits: HeldEdits, ref: FieldRef, was: HeldValue, value: Hel
   return next;
 }
 
-/** A row added and not applied yet, whose fields are held under an id of its own until Apply creates it. */
+/** A row added and not saved yet, whose fields are held under an id of its own until Save creates it. */
 export const newRowId = () => `new:${crypto.randomUUID()}`;
 export const isNewRow = (id: string) => id.startsWith("new:");
 
-/** The field held on a row to be removed at Apply. */
+/** The field held on a row to be removed at Save. */
 export const REMOVED = "$removed";
 
 /** The changes held: one for each field changed, and one for each row added or removed, whatever it holds. */
@@ -106,7 +106,7 @@ export function batchesOf(edits: HeldEdits): { table: HeldTable; rows: Row[]; ad
   });
 }
 
-/** `edits` without those on the rows of `table` named by `ids`, once they're applied. */
+/** `edits` without those on the rows of `table` named by `ids`, once they're saved. */
 export function withoutRows(edits: HeldEdits, table: HeldTable, ids: string[]): HeldEdits {
   const gone = new Set(ids);
   return Object.fromEntries(Object.entries(edits).filter(([, h]) => h.ref.table !== table || !gone.has(h.ref.id)));

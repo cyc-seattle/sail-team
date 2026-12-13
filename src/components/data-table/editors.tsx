@@ -6,8 +6,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 /** How a cell is changed. Money is in cents, a day `YYYY-MM-DD`. */
 export type Editor =
-  | { type: "text" }
+  | { type: "text"; maxLength?: number }
   | { type: "money" }
+  | { type: "number" }
   | { type: "date" }
   | { type: "select"; options: { value: string; label: string }[]; required?: boolean };
 
@@ -36,13 +37,19 @@ function keys<V>(e: KeyboardEvent, get: () => V, { commit, cancel }: Pick<Editor
   e.stopPropagation();
 }
 
-export function TextEditor({ value, label, ...p }: EditorProps<string | null>) {
+export function TextEditor({
+  value,
+  label,
+  maxLength,
+  ...p
+}: EditorProps<string | null> & { maxLength?: number | undefined }) {
   const [v, setV] = useState(value ?? "");
   const get = () => v.trim() || null;
   return (
     <Input
       autoFocus
       aria-label={label}
+      maxLength={maxLength}
       value={v}
       onChange={(e) => setV(e.target.value)}
       onKeyDown={(e) => keys(e, get, p)}
@@ -82,6 +89,31 @@ export function MoneyEditor({ value, label, ...p }: EditorProps<number | null>) 
         className="text-right tabular-nums"
       />
     </InputGroup>
+  );
+}
+
+/** A number, blank for none. What isn't a number is kept as typed, so the column's check can say it's wrong. */
+export function NumberEditor({ value, label, ...p }: EditorProps<number | string | null>) {
+  const [v, setV] = useState(value === null ? "" : String(value));
+  const get = () => {
+    const cleaned = v.replace(/[,\s]/g, "");
+    if (cleaned === "") {
+      return null;
+    }
+    const n = Number(cleaned);
+    return Number.isNaN(n) ? v.trim() : n;
+  };
+  return (
+    <Input
+      autoFocus
+      aria-label={label}
+      inputMode="decimal"
+      value={v}
+      onChange={(e) => setV(e.target.value)}
+      onKeyDown={(e) => keys(e, get, p)}
+      onBlur={() => p.commit(get(), null)}
+      className="h-8 min-w-20 bg-card text-right tabular-nums"
+    />
   );
 }
 

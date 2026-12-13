@@ -24,8 +24,8 @@ Feature: Seeing the Financial Plans
   duplicate one, and delete a draft here. A Plan Admin can also freeze a draft, make one active from a date,
   and archive one, from its report or right in Planning's list. In a draft, a Plan Writer also changes a program area's
   assumptions on its report: its notes and its programs' notes save as they're written, and its programs' settings,
-  fixed costs, staff time, and its offerings' capacity, target and fee wait for Apply, which calculates the numbers
-  again. On a draft's Assumptions, under Staff, Revenue, Resources, Other costs and Calendar, a Plan Admin changes the
+  fixed costs, staff time, and its offerings' fee, target, capacity and note wait for Save, which calculates the
+  numbers again. On a draft's Assumptions, under Staff, Revenue, Resources, Other costs and Calendar, a Plan Admin changes the
   Operations Plan's numbers, staff levels and dates the same way. Everything else about a plan is changed through their AI. Every plan and number here is made up for the run.
 
   Rule: Planning lists every Financial Plan in one table, under its year, newest first
@@ -128,7 +128,7 @@ Feature: Seeing the Financial Plans
       Then it shows $12,000 of revenue, without my reloading the page
       And its offering's fee shows $1,200
 
-  Rule: A program area's report shows its programs' settings and notes, and each offering's fee and target
+  Rule: A program area's assumptions show its programs' settings and notes, and each offering's fee and target
 
     Scenario: An offering's target and fee, and its program's settings
       Given I'm a planner who can read plans
@@ -156,15 +156,15 @@ Feature: Seeing the Financial Plans
 
   Rule: A Plan Admin changes a draft's Operations Plan on Assumptions
 
-    Scenario: A change to a coach's pay waits for Apply
+    Scenario: A change to a coach's pay waits for Save
       Given I'm a Plan Admin
       And a draft Financial Plan whose Operations Plan pays coaches $30 an hour and has $1,000 of office costs
       And I've signed in
       When I open the draft's Assumptions
       And I change the coach's pay to $32 an hour
-      Then the coach's pay is marked changed, with 1 change to apply
-      When I apply the changes
-      Then the change is applied
+      Then the coach's pay is marked changed, with 1 unsaved change
+      When I save the changes
+      Then the change is saved
       When I reload the page
       Then the coach's pay is $32 an hour
 
@@ -194,15 +194,15 @@ Feature: Seeing the Financial Plans
       And I reload the page
       Then the program has no notes
 
-    Scenario: A change to a fee waits for Apply, then the numbers are calculated again
+    Scenario: A change to a fee waits for Save, then the numbers are calculated again
       Given I'm a Plan Writer
       And a draft Financial Plan whose Youth Racing plan has one offering of 10 sailors at $1,000 each
       And I've signed in
       When I open Youth Racing's report in the draft
       And I change the offering's fee to $1,200
-      Then its fee is marked changed, with 1 change to apply
+      Then its fee is marked changed, with 1 unsaved change
       And it shows $10,000 of revenue
-      When I apply the changes
+      When I save the changes
       Then nothing is marked changed
       And it shows $12,000 of revenue, without my reloading the page
 

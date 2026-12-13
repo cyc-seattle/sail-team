@@ -17,18 +17,21 @@ have to reach the data directly. Don't assume anyone will use it otherwise.
 
 ## Editing in a table
 
-A list people keep up, such as Inventory's assets, is a Data Table (`src/components/data-table/`), changed in place like
-a spreadsheet. Read-only reports keep plain tables.
+A list people keep up, such as Inventory's assets or a program area's assumptions, is a Data Table
+(`src/components/data-table/`), changed in place like a spreadsheet. Every table people change edits this way, on every
+page. Read-only reports keep plain tables.
 
 - Click a cell, or press Enter or F2 on it, to change it. Arrow keys move between cells, Tab and Shift+Tab move along,
   Enter keeps the change and moves down, and Escape puts the cell back.
-- A change is held, not saved at once. Its cell is tinted, and a bar at the foot of the table says how many changes
-  are unsaved, with Discard and Save. Save is the one way to save them, and leaving the page with any unsaved asks
-  first.
+- A change is held, not saved at once. Its cell is tinted, and one bar at the foot of the window, the same on every page,
+  says how many changes are unsaved across all the page's tables, with Discard and Save (`ChangesBar`). A table has no
+  bar of its own: the page holds its changes. Save is the one way to save them, and leaving the page with any unsaved
+  asks first.
 - A value that fails a check, such as a value below zero, is outlined in red with the reason under it, and Save waits
   until it's fixed.
-- When a save is refused, the bar names the row and says why, and keeps its changes. Rows saved before it stay saved.
-- Ticking rows offers what can be done to all of them at once, such as Move to…, held like any other change.
+- When a save is refused, the bar says why, and keeps the changes not saved yet.
+- Ticking rows offers what can be done to all of them at once, such as Move to…, held like any other change. A table
+  with nothing to do to several rows has no ticks.
 - Changes are kept while a filter or a search hides their rows, and still counted in the bar.
 - Rows are grouped, each group with its count and totals, and a group closes to that line. Headers sort.
 - Edit only what's simple in its cell: text, a choice, an amount, or a day (`DatePicker`). What changes which other
@@ -43,13 +46,16 @@ and Calendar (`usePlanEdits` in `src/hooks/use-plan-edits.ts`). Its numbers are 
 
 - Notes save as they're written (`EditableNotes`): click a note to change it, Enter or clicking away saves it, Escape
   puts it back, and a blank note is dropped. Add note, above the list, opens a new one at the top. A note holds 280 characters at most. Delete saves at once, with Undo.
-- A value that changes the numbers, such as a program's sailors per coach or an offering's fee, is held in place
-  (`HeldNumber`, `HeldSelect`, `HeldDate`): tinted like a Data Table's changed cell, with what it was on hover, and
-  outlined in red with the reason when it's wrong. A bar at the foot of the window counts the changes, with Discard and
-  Apply, and says the numbers don't include them yet (`ApplyBar`).
+- A program area's assumptions are Data Tables: its staff time and fixed costs, its programs' settings, and its
+  offerings' fee, target, capacity and note, each held among the report's changes (`useHeldTable`). The Offerings
+  report shows target and capacity, and has no fee.
+- On Assumptions, a value that changes the numbers is held in place (`HeldNumber`, `HeldSelect`, `HeldDate`): tinted
+  like a Data Table's changed cell, with what it was on hover, and outlined in red with the reason when it's wrong.
+- The Changes Bar counts a report's changes, with Discard and Save.
 - A list whose rows a person adds and removes, such as Salaried hours, does it in place too, held like any other change:
   Add, under the table, opens a new row whose fields say what each still needs, and Remove, at a row's end, strikes it
-  through until Apply, with Keep to undo it. A new row and a removed one each count as one change.
-- Apply writes them, one request of each kind per table, then says it's recalculating until platform's new numbers arrive. A refused change stays held with why; the rest stay applied. Leaving the report with changes not applied
-  asks first.
+  through until Save, with Keep to undo it. A new row and a removed one each count as one change.
+- Save writes them, one request of each kind per table, then says it's recalculating until platform's new numbers
+  arrive. A refused change stays held with why; the rest stay saved. Leaving the report with changes not saved asks
+  first.
 - A frozen Financial Plan, and anyone whose permissions don't allow a change, get the same report, read only.

@@ -49,8 +49,9 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
 - `public/` is served as it is. `public/sign-in/` holds the logo and photo on the sign-in page, which platform's
   Authentik links to (`stacks/authentik/index.ts`), so renaming one breaks that page.
 - `src/components/ui/` holds shadcn's components on Base UI, `src/components/` the club's own, each with a story beside
-  it. `src/components/data-table/` holds the Data Table, a table people change in place, on TanStack Table 9, with
-  changes held until Save (`drafts.ts`). It knows nothing of Inventory, the router, TanStack Query or Directus, so the
+  it. `src/components/data-table/` holds the Data Table, a table people change in place, on TanStack Table 9. The
+  page holds its changes (`TableEdits`: `useDrafts`, or a plan's held changes) and saves them with the one Changes Bar
+  at the foot of the window (`src/components/changes-bar.tsx`), the same on every page. It knows nothing of Inventory, the router, TanStack Query or Directus, so the
   website can share it later. `src/components/date-picker.tsx` is the Date Picker, shadcn's Calendar in a Popover. `src/components/plans/` holds Planning's shared parts: Page Header, Money, Assumptions, Version Badge, the
   Financial Plan Actions, and the Plan Details Dialog. `src/components/plans/reports/` holds Planning itself: the
   Planning Page that lists every Financial Plan, and a Financial Plan's reports, each on a Report Page with its Report
@@ -132,8 +133,8 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   `rates` (Assumptions). The Overview's
   Notes, closed at first, show the Financial Plan's note, then the Operations Plan's notes. Storage, on Assumptions, lists the lines on the Storage account, 7351 under 7350 Occupancy/Rent:
   what each program area pays, then what every product pays as indirect costs. A program area's Offerings is each offering's revenue to net, under its program and term,
-  and what's outside its programs; per participant, after its fee, target, capacity and break even, which a Plan
-  Writer changes there. Its rows don't open: each program's and offering's name links to the area's Revenue and
+  and what's outside its programs; per participant, after its target, capacity and break even, which its Assumptions
+  change. Its rows don't open: each program's and offering's name links to the area's Revenue and
   expenses, set to that one. Revenue and expenses is each account under its parent, amount only, from revenue to net
   (`areaStatementOf`), for the whole area, a program or an offering, from a dropdown beside its heading kept in the
   address (`?for=`). An account made of one line opens to platform's explanation; an offering's bonus share adds one
@@ -162,17 +163,19 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   Capital purchases, and are marked on Cash's Capital purchases row (`isCapital`). The count beside a plan's status on every
   report links there. Each report's header is where a
   Plan Writer renames it, changes its note, or duplicates it, and a Plan Admin freezes a draft or makes it active
-  from a date. On a draft's program area report, a Plan Writer changes its assumptions in place
-  (`src/hooks/use-plan-edits.ts`, `src/directus/plan-edits.ts`): its notes and its programs' notes save as they're
-  written, and its programs' settings, fixed costs, staff time, and its offerings' capacity, target and fee are held
-  until Apply, which writes each table's rows in one request and waits for platform's new numbers. A draft's
+  from a date. A program area's Assumptions, open at first for whoever can change them, are the area's notes, staff time
+  and fixed costs, then Programs (each program's settings, with its notes), then each offering's fee, target, capacity
+  and note, by program (`area-assumptions.tsx`), each a Data Table. On a draft, a Plan Writer changes them in place
+  (`src/hooks/use-plan-edits.ts`, `src/directus/plan-edits.ts`): notes save as they're written, and the rest are held
+  (`useHeldTable`) until the Changes Bar's Save, which writes each table's rows in one request and waits for platform's
+  new numbers. A draft's
   Assumptions groups the Operations Plan's inputs under Staff, Revenue, Resources, Other costs and Calendar, and a Plan
-  Admin changes its numbers, staff levels and dates there, held until Apply the same way, a salaried position's salary
+  Admin changes its numbers, staff levels and dates there, held until Save the same way, a salaried position's salary
   and hourly rate included; names stay as they are, except the rates', and a
   charge's kinds of product, a payroll tax's kind, and Storage, which is a result, don't change. A salary is set, never
   worked out from hours, and split over the hours charged to it (cyc-seattle/platform#512): its Salaried hours, which
   whoever Directus lets add, change and remove `plan_salaried_bookings` does there, each row's position, what it's
-  charged to (a program, a program area or a pool, `bookingTargets`), and its hours, held until Apply, which creates,
+  charged to (a program, a program area or a pool, `bookingTargets`), and its hours, held until Save, which creates,
   updates and deletes each table's rows in a request of each kind (`batchesOf` in `src/model/held-edits.ts`), and a bonus with no term is paid for each term its programs run in. Whether a cost
   counts in MTDC is its account's (`included_in_mtdc`), so it shows but doesn't change there. A club plan's
   old address, `/plans/club/<set>`, sends people to its

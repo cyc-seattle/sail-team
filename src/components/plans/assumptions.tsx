@@ -243,7 +243,7 @@ function Part({ title, shown, children }: { title: string; shown: boolean; child
 
 /**
  * The Operations Plan's inputs for the year, which every plan's numbers come from, in parts: Staff, Revenue,
- * Resources, Other costs and Calendar. A Plan Admin changes them in a draft, held until Apply.
+ * Resources, Other costs and Calendar. A Plan Admin changes them in a draft, held until Save.
  */
 export function OperationsAssumptionsView({
   assumptions: a,
@@ -354,7 +354,7 @@ const kindNames: Record<BookingTarget["kind"], string> = {
   pool: "Pools",
 };
 
-/** Holds a new row of salaried hours, with what it still needs, so Apply waits until it's chosen. */
+/** Holds a new row of salaried hours, with what it still needs, so Save waits until it's chosen. */
 function addBooking(editing: PlanEditing) {
   const id = newRowId();
   const ref = (field: string) => ({ table: BOOKINGS, id, field });
@@ -364,7 +364,7 @@ function addBooking(editing: PlanEditing) {
 }
 
 /**
- * One row of salaried hours: its position, what it's charged to, and its hours. Each is held until Apply where the
+ * One row of salaried hours: its position, what it's charged to, and its hours. Each is held until Save where the
  * person may change it, and a row is removed, or a new one dropped, from its last column.
  */
 function BookingRow({
@@ -490,7 +490,7 @@ function BookingRow({
 /**
  * The hours of each salaried position charged to a program, a program area, or a pool such as Management and general.
  * Its salary is split over these and the hours it coaches on salary. A position with none is charged to no program,
- * so where the person may, they add, change and remove them here, held until Apply.
+ * so where the person may, they add, change and remove them here, held until Save.
  */
 function SalariedHoursTable({ a, warnings }: { a: OperationsAssumptions; warnings: PlanWarning[] }) {
   const editing = usePlanEditing();
