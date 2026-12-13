@@ -7,6 +7,7 @@ import { addRows, removeRows } from "../src/directus/plan-edits.ts";
 import { handlers } from "../src/mocks/handlers.ts";
 import { ids } from "../src/mocks/plans.ts";
 import type { ListedPlan, PlanLine } from "../src/model/financial-plans.ts";
+import { bonusStatementOf, hasBonus, type BonusLevel, type BonusSection } from "../src/model/bonus-base.ts";
 import {
   changeInNetAssetsOf,
   nonProgramOf,
@@ -21,6 +22,7 @@ import {
   overviewRows,
   planWarnings,
   areaStatementOf,
+  operating,
   stepsOf,
   storageOf,
   totalOf,
@@ -470,5 +472,63 @@ describe("salaried hours added and removed on a draft's Inputs", () => {
     expect(added).toMatchObject({ hours: 100, target: { kind: "pool", id: admin.id } });
     await removeRows("plan_salaried_bookings", [added!.key]);
     expect((await inputs(ids.twoCoaches)).operations!.salariedHours).toEqual(before.salariedHours);
+  });
+});
+
+describe("every row of Revenue and expenses explained (cyc-seattle/sail-team#215)", () => {
+  /** Each account's and parent's amount that isn't a heading or a subtotal, with whether it opens to how. */
+  const unexplained = (section: ReturnType<typeof areaStatementOf>["revenue"]) =>
+    section.groups.flatMap((g) => [
+      ...(g.own !== undefined && g.own !== 0 && !g.ownExplanation ? [`${g.parent?.name} (own)`] : []),
+      ...g.accounts.filter((a) => a.cents !== 0 && !a.explanation).map((a) => a.name),
+    ]);
+  const bonusUnexplained = (section: BonusSection) =>
+    section.groups.flatMap((g) =>
+      [...(g.own ? [g.own] : []), ...g.accounts].flatMap((a) => [
+        ...(a.excluded !== 0 && !a.excludedHow ? [`${a.name} excluded`] : []),
+        ...(a.included !== 0 && !a.includedHow ? [`${a.name} included`] : []),
+      ]),
+    );
+
+  it("at the area, each program and each offering, in the net and the bonus base", async () => {
+    const { results } = await plan(ids.budget);
+    const { offerings } = await inputs(ids.budget);
+    const own = offerings[ids.summer] ?? [];
+    const lines = results!.lines.filter((l) => l.plan === ids.summerBudget);
+    const levels: [string, typeof own, BonusLevel][] = [
+      ["area", own, { kind: "area" }],
+      ...[...new Set(own.map((o) => o.program))].map((program): [string, typeof own, BonusLevel] => [
+        program,
+        own.filter((o) => o.program === program),
+        { kind: "program", program },
+      ]),
+      ...own.map((o): [string, typeof own, BonusLevel] => [o.key, [o], { kind: "offering", offering: o }]),
+    ];
+    let bonusViews = 0;
+    for (const [name, listed, level] of levels) {
+      const statement = areaStatementOf(lines, new Set(listed.map((o) => o.key)));
+      const missing = [statement.revenue, statement.direct, statement.indirect].flatMap(unexplained);
+      expect(missing, `${name}, net`).toEqual([]);
+      if (!hasBonus(listed, results!)) continue;
+      const bonus = bonusStatementOf(operating(lines), listed, level, results!)!;
+      bonusViews += 1;
+      const bonusMissing = [bonus.revenue, bonus.direct, bonus.shared].flatMap(bonusUnexplained);
+      expect(bonusMissing, `${name}, bonus base`).toEqual([]);
+      expect(bonus.shared.head.how, `${name}, shared costs`).toBeTruthy();
+      expect(
+        bonus.foot.filter((r) => r.cents !== undefined && r.kind !== "total" && !r.how).map((r) => r.name),
+        `${name}, bonus`,
+      ).toEqual([]);
+    }
+    expect(bonusViews).toBeGreaterThan(0);
+  });
+
+  it("in the whole plan's Statement of activity", async () => {
+    const { results } = await plan(ids.budget);
+    const activity = activityOf(results!.lines);
+    const missing = [activity.operating, activity.variable, activity.administrative, activity.outside].flatMap(
+      unexplained,
+    );
+    expect(missing).toEqual([]);
   });
 });

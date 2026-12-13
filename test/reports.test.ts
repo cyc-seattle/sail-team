@@ -431,7 +431,10 @@ describe("activityOf", () => {
   it("puts the 6000s and cost of goods sold in variable costs, and every other cost in general and administrative", () => {
     expect(activity.variable.cents).toBe(90);
     expect(activity.administrative.groups).toEqual([
-      { parent: { number: "7200", name: "Payroll" }, accounts: [{ number: "7220", name: "Hourly wages", cents: 130 }] },
+      {
+        parent: { number: "7200", name: "Payroll" },
+        accounts: [{ number: "7220", name: "Hourly wages", cents: 130, explanation: null }],
+      },
     ]);
   });
 
@@ -450,7 +453,8 @@ describe("activityOf", () => {
         {
           parent: { number: "7350", name: "Occupancy/Rent" },
           own: 300,
-          accounts: [{ number: "7351", name: "Storage", cents: 40 }],
+          ownExplanation: null,
+          accounts: [{ number: "7351", name: "Storage", cents: 40, explanation: null }],
         },
       ],
       cents: 340,

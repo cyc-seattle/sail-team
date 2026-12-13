@@ -1,6 +1,7 @@
 // The shapes the Planning reports show, and how they're made from a Financial Plan's results and inputs.
 import { offeringNames, type OfferingInPlan, type PlanActivity } from "@cyc-seattle/platform/planning";
 import type { Plan, PlanLine, PnlRow, ResultWarning, Results } from "./financial-plans.ts";
+import { explainLines, sublinesOf, type Subline } from "./explain.ts";
 import { formatCents } from "./money.ts";
 
 /** Lines that are calculated the same way, added up, such as every offering's coach wages. */
@@ -360,8 +361,10 @@ export interface ActivityAccount {
   number: string | null;
   name: string;
   cents: number;
-  /** How platform calculated it, when it's one line's amount. */
+  /** How platform calculated it: its lines' sum by name, then each one's steps. */
   explanation?: string | null;
+  /** Its lines by kind, merged across offerings, when it's more than one kind. */
+  sublines?: Subline[];
 }
 
 /** Accounts under one parent in the chart of accounts, or on their own when they name none. */
@@ -369,6 +372,10 @@ export interface ActivityGroup {
   parent: { number: string | null; name: string } | null;
   /** What's on the parent account itself, such as rent on 7350 Occupancy/Rent above 7351 Storage. */
   own?: number;
+  /** How the parent's own amount is calculated. */
+  ownExplanation?: string | null;
+  /** The parent's own lines by kind. */
+  ownSublines?: Subline[];
   accounts: ActivityAccount[];
 }
 
@@ -396,24 +403,28 @@ const byAccountNumber = (a: { number: string | null; name: string }, b: { number
 
 /** Lines added up by account, under each account's parent, in the chart's order. `sign` turns a line's amount. */
 function sectionOf(lines: Line[], sign: (line: Line) => number): ActivitySection {
-  const accounts = new Map<string, ActivityAccount & { parent: ActivityGroup["parent"] }>();
+  const accounts = new Map<string, ActivityAccount & { parent: ActivityGroup["parent"]; lines: Line[] }>();
   for (const line of lines) {
     const id = `${line.account_number ?? ""} ${line.account_name}`;
-    const found = accounts.get(id);
-    const account: ActivityAccount & { parent: ActivityGroup["parent"] } = found ?? {
+    const account = accounts.get(id) ?? {
       number: line.account_number,
       name: line.account_name,
       parent: line.account_parent ?? null,
       cents: 0,
-      ...(line.explanation && { explanation: line.explanation }),
+      lines: [],
     };
-    // Only one line's explanation is its account's amount.
-    if (found) delete account.explanation;
     account.cents += sign(line) * line.amount_cents;
+    account.lines.push(line);
     accounts.set(id, account);
   }
+  for (const account of accounts.values()) {
+    account.explanation = explainLines(account.lines);
+    const sublines = sublinesOf(account.lines, (l) => sign(l as Line));
+    if (sublines.length > 0) account.sublines = sublines;
+  }
   const groups = new Map<string, ActivityGroup>();
-  for (const { parent, ...account } of [...accounts.values()].sort(byAccountNumber)) {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  for (const { parent, lines: _, ...account } of [...accounts.values()].sort(byAccountNumber)) {
     // An account with no parent is a group of its own, so it keeps its place in the chart's order.
     const key = parent ? `${parent.number ?? ""} ${parent.name}` : `own ${account.number ?? ""} ${account.name}`;
     const group = groups.get(key) ?? { parent, accounts: [] };
@@ -426,6 +437,8 @@ function sectionOf(lines: Line[], sign: (line: Line) => number): ActivitySection
     const under = account && [...groups.values()].find((g) => g.parent?.number === account.number);
     if (account && under) {
       under.own = (under.own ?? 0) + account.cents;
+      under.ownExplanation = account.explanation ?? null;
+      if (account.sublines) under.ownSublines = account.sublines;
       groups.delete(key);
     }
   }

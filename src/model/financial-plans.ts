@@ -184,6 +184,8 @@ export interface Plan {
  * charged in.
  */
 export interface PlanLine {
+  /** Its row's id, which a bonus base's lines name. */
+  id?: string;
   /** The engine's key for it, such as `pool:<pool key>:<the line's key>` for an offering's indirect costs. */
   key: string;
   name: string;
@@ -278,8 +280,14 @@ export interface ResultWarning {
 
 /** A bonus owner's bonus for one term, such as the Performance Director's in Spring. */
 export interface ResultBonus {
+  /** Its row's id, which its programs and lines name. */
+  id?: string;
   /** Its owner, whose share each offering's `bonus:<owner>` line is. */
   owner: string;
+  /** The owner's role, such as Performance Director. */
+  name?: string;
+  /** Its term's name, such as Spring, or null for the year. */
+  term_name?: string | null;
   /** The term it's paid on, or null for the offerings in no term, whose bonus is worked out on the year. */
   term_id: string | null;
   bonus_cents: number;
@@ -291,7 +299,37 @@ export interface ResultBonus {
   explanation: string | null;
 }
 
-/** A Financial Plan's P&L, as platform last calculated it: for a draft, after its latest change; for a frozen one, once. */
+/** One program's part of a bonus: its bonus base, its shared costs, and its part of the bonus (cyc-seattle/platform#552). */
+export interface ResultBonusProgram {
+  /** Its bonus's id. */
+  bonus: string;
+  product_id: string;
+  revenue_cents: number;
+  /** As its bonus base counts them: no scholarships, none of the owner's own salary or its taxes, and no bonus. */
+  direct_cents: number;
+  /** Its MTDC less the owner's own salary and its taxes, which its shared costs are a rate of. */
+  bonus_mtdc_cents: number;
+  /** 0.35 is 35%. */
+  shared_cost_rate: number;
+  shared_cents: number;
+  base_cents: number;
+  bonus_cents: number;
+  shared_explanation: string | null;
+  bonus_explanation: string | null;
+}
+
+/** What a bonus base counts of one line on its offerings, and why it leaves out the rest. */
+export interface ResultBonusLine {
+  /** Its bonus's id. */
+  bonus: string;
+  /** The line's id. */
+  line: string;
+  /** For an indirect cost, its part of the shared costs, which the base takes in its place. */
+  counted_cents: number;
+  counted_explanation: string | null;
+  left_out_explanation: string | null;
+}
+
 /** One planned capital purchase, in the order platform ranks them, with how far the year's money goes. */
 export interface CapitalResult {
   rank: number;
@@ -319,6 +357,9 @@ export interface Results {
   capital: CapitalResult[];
   /** None in results calculated before platform stored bonuses. */
   bonuses: ResultBonus[];
+  /** Each bonus's programs, and what its base counts of each line. None in results from before cyc-seattle/platform#552. */
+  bonus_programs: ResultBonusProgram[];
+  bonus_lines: ResultBonusLine[];
 }
 
 /**

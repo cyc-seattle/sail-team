@@ -8,6 +8,7 @@ import {
   doublehandedPrograms,
   doublehandedNotes,
   doublehandedLines,
+  doublehandedBonus,
   summerLines,
   summerOfferings,
   summerPrograms,
@@ -335,5 +336,59 @@ export const WrongValue: Story = {
     await change(within(week1).getAllByRole("gridcell")[5]!, "Target of Guppies Week 1", "6.5");
     await expect(within(week1).getByText("Enter a whole number")).toBeVisible();
     await expect(canvas.getByRole("button", { name: "Save" })).toBeDisabled();
+  },
+};
+
+/** A program's offering, every account opening on hover to how platform calculated it, and the MTDC share. */
+export const ExplainedOnHover: Story = {
+  args: { show: "offering:J-Pod-Spring" },
+  play: async ({ canvas }) => {
+    const table = canvas.getByRole("table", { name: "Revenue and expenses" });
+    await userEvent.hover(within(table).getAllByRole("button", { name: /how it's calculated/ })[0]!);
+    const how = await within(document.body).findByRole("dialog", { name: /How .+ is calculated/ });
+    // The popover fades in.
+    await waitFor(() => expect(how).toBeVisible());
+  },
+};
+
+/** Where a program has a bonus, Offerings and Revenue and expenses switch to its bonus base. */
+export const BonusBase: Story = {
+  args: { bonus: doublehandedBonus, view: "bonus" },
+  play: async ({ canvas }) => {
+    await expect(headsOf(canvas.getByRole("table", { name: "Offerings" }))).toEqual([
+      "Offering",
+      "Revenue",
+      "Direct costs",
+      "Gross margin",
+      "Shared costs",
+      "Bonus base",
+      "Bonus",
+    ]);
+    await expect(headsOf(canvas.getByRole("table", { name: "Revenue and expenses" }))).toEqual([
+      "Account",
+      "Excluded",
+      "Included",
+    ]);
+  },
+};
+
+/** One offering's bonus base: its program's base in the term, the term's bonus, and the offering's share. */
+export const BonusBaseOffering: Story = {
+  args: { bonus: doublehandedBonus, view: "bonus", show: "offering:J-Pod-Spring" },
+  play: async ({ canvas }) => {
+    const table = canvas.getByRole("table", { name: "Revenue and expenses" });
+    await expect(within(table).getByText("Share for J-Pod · Spring")).toBeVisible();
+  },
+};
+
+/** An account made of more than one kind of line opens to them, one each, merged across offerings. */
+export const Sublines: Story = {
+  play: async ({ canvas }) => {
+    const table = canvas.getByRole("table", { name: "Revenue and expenses" });
+    const wages = within(table).getByRole("button", { name: "7220 Hourly wages" });
+    await expect(wages).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(wages);
+    await expect(wages).toHaveAttribute("aria-expanded", "true");
+    await expect(within(table).getByText("Program director's time")).toBeVisible();
   },
 };
