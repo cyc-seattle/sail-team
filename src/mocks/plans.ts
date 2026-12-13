@@ -21,6 +21,8 @@ export const ids = {
   opsTwo: id(212),
   threeCoaches: id(603),
   firstPass: id(604),
+  twoCoachesMarch: id(605),
+  twoCoachesApril: id(606),
   summerThree: id(221),
   opsThree: id(222),
   // Who froze Budget.
@@ -785,6 +787,8 @@ const set = (setId: string, fields: Row) => ({
   parent_id: null,
   archived_at: null,
   effective_from: null,
+  user_created: null,
+  date_created: null,
   ...fields,
 });
 const budget = set(ids.budget, {
@@ -1189,3 +1193,68 @@ function recalculate(sets: Set<Row>) {
     }
   }
 }
+
+/**
+ * A new Financial Plan with its parent's plans and their rows copied in, as platform's hook copies them. A checkpoint
+ * gets its draft's numbers too, as platform works them out once when it's saved.
+ */
+export function addFinancialPlan(fields: Row): Row {
+  const parent = tables["financial_plans"]!.find((s) => s["id"] === fields["parent_id"]);
+  const row: Row = {
+    frozen_at: null,
+    frozen_by: null,
+    effective_from: null,
+    archived_at: null,
+    user_created: ids.saver,
+    date_created: new Date().toISOString(),
+    status: "draft",
+    ...fields,
+    parent_id: parent ? { id: parent["id"], name: parent["name"] } : null,
+  };
+  tables["financial_plans"]!.push(row);
+  const copied = new Map<unknown, string>();
+  const plans = tables["plans"]!;
+  for (const plan of plans.filter((p) => (p["financial_plan_id"] as Row)["id"] === parent?.["id"])) {
+    const copy = { ...plan, id: crypto.randomUUID(), financial_plan_id: row };
+    copied.set(plan["id"], copy.id);
+    plans.push(copy);
+    for (const [table, rows] of Object.entries(tables)) {
+      if (table.startsWith("plan_") && !table.startsWith("plan_result")) {
+        for (const r of rows.filter((r) => r["plan_id"] === plan["id"])) {
+          const id = crypto.randomUUID();
+          copied.set(r["id"], id);
+          rows.push({ ...r, id, plan_id: copy.id });
+        }
+      }
+    }
+  }
+  if (row["status"] === "checkpoint") {
+    for (const table of Object.keys(resultTables)) {
+      const rows = tables[table]!;
+      for (const r of rows.filter((r) => r["financial_plan_id"] === parent?.["id"])) {
+        // Results name the copied plans and rows by their new ids.
+        const ids = Object.entries(r).map(([field, value]) => [field, copied.get(value) ?? value]);
+        rows.push({ ...Object.fromEntries(ids), financial_plan_id: row["id"] });
+      }
+    }
+  }
+  return row;
+}
+
+// Two coaches' checkpoints, saved before its bigger changes.
+addFinancialPlan({
+  id: ids.twoCoachesMarch,
+  name: "Two coaches",
+  status: "checkpoint",
+  parent_id: ids.twoCoaches,
+  note: "Before adding a fourth summer instructor",
+  date_created: "2027-03-18T17:20:00Z",
+});
+addFinancialPlan({
+  id: ids.twoCoachesApril,
+  name: "Two coaches",
+  status: "checkpoint",
+  parent_id: ids.twoCoaches,
+  note: "Before **Summer** staffing changes",
+  date_created: "2027-04-01T21:45:00Z",
+});

@@ -354,14 +354,20 @@ export class Club {
    */
   async cleanUp(): Promise<void> {
     const made = this.made.filter((m) => m.collection === "financial_plans").map((m) => m.id);
-    const all: { id: string }[] = this.organizationId
+    const all: { id: string; parent_id: string | null }[] = this.organizationId
       ? await asAdmin(
           "GET",
-          `/items/financial_plans?filter[organization_id][_eq]=${this.organizationId}&fields=id&limit=-1`,
+          `/items/financial_plans?filter[organization_id][_eq]=${this.organizationId}&fields=id,parent_id&limit=-1`,
         )
       : [];
     const existing = all.map((s) => s.id);
-    const started = existing.filter((id) => !made.includes(id));
+    // Those started from another before it, such as a draft started from a checkpoint before the checkpoint, and a
+    // checkpoint before its draft.
+    const depth = (id: string): number => {
+      const parent = all.find((s) => s.id === id)?.parent_id;
+      return parent ? 1 + depth(parent) : 0;
+    };
+    const started = existing.filter((id) => !made.includes(id)).sort((a, b) => depth(b) - depth(a));
     // A visitor may have deleted one the scenario made.
     for (const set of [...started, ...made.reverse().filter((id) => existing.includes(id))]) {
       await asAdmin("DELETE", `/items/financial_plans/${set}`);
