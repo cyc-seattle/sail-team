@@ -37,9 +37,8 @@ export interface PlanEditing {
     providerRates: boolean;
     closedDays: boolean;
   };
-  /** Saves the area's notes, or a program's by its row's id, as soon as they're written; absent when they can't be. */
+  /** Saves the area's notes as soon as they're written; absent when they can't be. */
   saveAreaNotes?: ((notes: string[]) => Promise<void>) | undefined;
-  saveProgramNotes?: ((id: string, notes: string[]) => Promise<void>) | undefined;
 }
 
 const EditingContext = createContext<PlanEditing | null>(null);

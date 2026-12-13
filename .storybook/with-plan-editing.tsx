@@ -45,7 +45,6 @@ export function withPlanEditing(can: Partial<PlanEditing["can"]> = {}): Decorato
         ...can,
       },
       saveAreaNotes: async () => {},
-      saveProgramNotes: async () => {},
     };
     return (
       <PlanEditingProvider value={editing}>

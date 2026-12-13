@@ -123,17 +123,14 @@ export const summerPrograms: ProgramSettings[] = [
     staff_level: "Instructor",
     sailors_per_coach: 10,
     sailboats_per_powerboat: 3,
-    notes: [
-      "If there are more than 12 Guppies, add a **Junior Instructor**.",
-      "Guppies sail Sailqubes. The Harpoon can take up to 10 instead.",
-    ],
+    note: "If there are more than 12 Guppies, add a **Junior Instructor**. Guppies sail Sailqubes.",
   },
   {
     name: "Opti Camp",
     staff_level: "Senior Instructor",
     sailors_per_coach: 8,
     sailboats_per_powerboat: 6,
-    notes: ["About a third bring their own Optis.", "Never fewer than 2 coaches on the water."],
+    note: "About a third bring their own Optis; never fewer than 2 coaches on the water.",
   },
   {
     name: "Race Camp",
@@ -141,7 +138,7 @@ export const summerPrograms: ProgramSettings[] = [
     staff_level: "Coach",
     sailors_per_coach: 10,
     sailboats_per_powerboat: null,
-    notes: null,
+    note: null,
   },
 ];
 
@@ -420,15 +417,15 @@ export const doublehandedPrograms: ProgramSettings[] = [
     staff_level: "Coach",
     sailors_per_coach: 8,
     sailboats_per_powerboat: 8,
-    notes: ["Travel regattas take two coaches."],
+    note: "Travel regattas take two coaches.",
   },
-  { name: "K-Pod", staff_level: "Coach", sailors_per_coach: 10, sailboats_per_powerboat: 8, notes: null },
+  { name: "K-Pod", staff_level: "Coach", sailors_per_coach: 10, sailboats_per_powerboat: 8, note: null },
   {
     name: "L-Pod",
     staff_level: "Head Coach",
     sailors_per_coach: 12,
     sailboats_per_powerboat: 10,
-    notes: ["Most sailors bring their own 420s."],
+    note: "Most sailors bring their own 420s.",
   },
 ];
 

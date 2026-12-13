@@ -148,19 +148,13 @@ export function usePlanEdits(
       saveAreaNotes:
         area && can("plans", ["notes"])
           ? async (notes) => {
-              await saveNotes("plans", area.id, notes);
+              await saveNotes(area.id, notes);
               await refreshInputs();
             }
           : undefined,
-      saveProgramNotes: can("plan_programs", ["notes"])
-        ? async (id, notes) => {
-            await saveNotes("plan_programs", id, notes);
-            await refreshInputs();
-          }
-        : undefined,
     };
-    const { can: allowed, saveAreaNotes, saveProgramNotes } = editing;
-    return Object.values(allowed).some(Boolean) || saveAreaNotes || saveProgramNotes ? editing : null;
+    const { can: allowed, saveAreaNotes } = editing;
+    return Object.values(allowed).some(Boolean) || saveAreaNotes ? editing : null;
     // refreshInputs only names the plan's id.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft, area, permissions, edits, report, inputs]);

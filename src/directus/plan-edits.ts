@@ -4,9 +4,9 @@ import { appDirectus } from "./app.ts";
 
 const client = () => appDirectus().client;
 
-/** A Program Plan's notes, or one of its programs', saved as soon as they're written. */
-export async function saveNotes(table: "plans" | "plan_programs", id: string, notes: string[]): Promise<void> {
-  await client().request(updateItem(table, id, { notes: notes.length > 0 ? notes : null }));
+/** A Program Plan's notes, saved as soon as they're written. */
+export async function saveNotes(id: string, notes: string[]): Promise<void> {
+  await client().request(updateItem("plans", id, { notes: notes.length > 0 ? notes : null }));
 }
 
 /** Changed rows of one table, in one request, so they're applied together or not at all. */

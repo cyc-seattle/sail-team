@@ -12,7 +12,8 @@ Feature: Seeing the Financial Plans
 
   A plan's activities are grouped into activity blocks, one date each, and each activity block is given its staff,
   powerboats and sailboats. Each program has its settings: the staff level that leads it, and how many sailors one of
-  them can take. Short notes, in the planner's own words, say what the settings can't, for the planner's AI to follow.
+  them can take. Short notes, in the planner's own words, say what the settings can't, for the planner's AI to follow:
+  a program area's list of notes, and a note on each program.
   The engine costs what the activity blocks are given, and warns where they break a limit, such as a practice on a day
   CSC is closed.
 
@@ -23,7 +24,7 @@ Feature: Seeing the Financial Plans
   costs, such as the office: its offerings' share of every program's MTDC, times the year's indirect costs. A Plan Writer can rename any Financial Plan, change its note,
   duplicate one, and delete a draft here. A Plan Admin can also freeze a draft, make one active from a date,
   and archive one, from its report or right in Planning's list. In a draft, a Plan Writer also changes a program area's
-  assumptions on its report: its notes and its programs' notes save as they're written, and its programs' settings,
+  assumptions on its report: its notes save as they're written, and its programs' settings and note,
   fixed costs, staff time, and its offerings' fee, target, capacity and note wait for Save, which calculates the
   numbers again. Anyone who can change a draft saves a checkpoint of it, a copy with a note that never changes, which only
   the draft lists, to duplicate if the draft goes wrong. On a draft's Assumptions, under Staff, Revenue, Resources, Other costs and Calendar, a Plan Admin changes the
@@ -179,7 +180,7 @@ Feature: Seeing the Financial Plans
 
   Rule: A Plan Writer changes a draft program area's assumptions on its report
 
-    Scenario: Notes save as they're written
+    Scenario: The area's notes save as they're written, and a program's note waits for Save
       Given I'm a Plan Writer
       And a draft Financial Plan whose Youth Racing plan has one offering of 10 sailors at $1,000 each
       And its program is led by a Lead coach, at 5 sailors per coach, with the note "Sail in pairs"
@@ -187,13 +188,15 @@ Feature: Seeing the Financial Plans
       When I open Youth Racing's report in the draft
       And I open its assumptions
       And I add the note "No sailing in lightning" to Youth Racing
-      And I change the program's note "Sail in pairs" to "Sail in threes"
+      And I change the program's note to "Sail in threes"
+      And I save the changes
       And I reload the page
       Then Youth Racing's notes show "No sailing in lightning"
-      And the program's notes show "Sail in threes"
-      When I delete the program's note "Sail in threes"
+      And the program's note shows "Sail in threes"
+      When I clear the program's note
+      And I save the changes
       And I reload the page
-      Then the program has no notes
+      Then the program has no note
 
     Scenario: A change to a fee waits for Save, then the numbers are calculated again
       Given I'm a Plan Writer
