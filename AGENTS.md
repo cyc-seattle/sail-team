@@ -98,8 +98,8 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   settings, each offering with its activities, and the Operations Plan's rates, with each bonus's bonus rate and
   shared cost rate for each program (`plan_bonus_owner_products`). `src/model/reports.ts` makes each report from those and the results: an offering's part of a pool (`pool:`
   lines) is a plan's indirect costs, under the pool its line names in `pool_id`, and everything else of its own is
-  direct. Nothing is read from a line's name. The Overview is for the board: its Revenue and expenses, then its
-  Statement of activity, then Programs. Revenue and expenses is the year as Form 990 groups it: revenue by source, by
+  direct. Nothing is read from a line's name. The Overview is for the board: Programs, then its Revenue and expenses,
+  then its Statement of activity, in the order of a program area's report. Revenue and expenses is the year as Form 990 groups it: revenue by source, by
   the top line of each revenue account's Form 990 line, platform's `revenueSource`, with cost of goods sold netted from
   other revenue, beside expenses by function (`yearOf`). Program service revenue and program services split by
   program area (`yearByReport`), both tables list their lines in the same order as the reports that hold them, and
@@ -108,15 +108,18 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   operating revenue, variable costs (the 6000 accounts, cost of goods sold among them) and general and administrative
   (every other cost) to the net operating income, then outside support (contributions and grants less fundraising) to
   the change in net assets, and capital purchases to the net change in cash. Each account sits under its parent in the
-  chart of accounts. Programs is each program from revenue to net under its area (`programRows`), then other revenue
-  and what's not charged to a program (the Operations Plan's lines on no offering, `operationsSplit`) to the same net
-  operating income; revenue and each cost have their share of every program's in a narrow column of their own, and
-  sorted by a figure it's one ranked list, with gross margin and net tinted green or red by size
-  (`src/components/plans/report-table.tsx`). Programs and each program area's Offerings show their money Overall, Per
-  participant or Per hour, from a dropdown beside the heading (`PerSelect`, kept in the address as `?per=`): each row's
-  own figures over its own target, with target and capacity beside them, or over its activity hours, platform's
-  `plan_result_pnl.activity_hours`, with its hours beside them (`divisorOf`); shares and the rows with no participants
-  show only Overall.
+  chart of accounts, its rows the same as a program area's Revenue and expenses' (`statement-rows.tsx`). Programs is
+  each program from revenue to net under its area (`programRows`), then other revenue and what's not charged to a
+  program (the Operations Plan's lines on no offering, `operationsSplit`) to the same net operating income. An area's
+  name opens its report at its Revenue and expenses, and a program's sets it to that program (`?for=`), both keeping
+  `?per=`. Programs and each program area's Offerings are the same Steps Table (`steps-table.tsx`), differing only in
+  their rows: revenue and each cost have their share of the whole in a narrow column of their own, and sorted by a
+  figure it's one ranked list, with gross margin and net tinted green or red by size
+  (`src/components/plans/report-table.tsx`). Both show their money Overall, Per participant or Per hour, from a
+  dropdown beside the heading (`PerSelect`, kept in the address as `?per=`): every row's own figures Overall over its
+  own offerings' target, with target and capacity beside them, or over their activity hours, platform's
+  `plan_result_pnl.activity_hours`, with its hours beside them (`divisorOf`). What's outside an area's programs is
+  over all its offerings; shares and the rows with no participants show only Overall.
   `/plans` lists every Financial Plan under its year,
   newest first, with the day each is active from: a plan is active from its `effective_from`, and the one in force on a day is its year's
   with the latest date on or before it (`inForce` in `src/model/financial-plans.ts`, cyc-seattle/platform#251). Its
@@ -148,7 +151,7 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   water after ≋. On hover or focus it grows in place, over its neighbours and kept on the screen, to show all of it. A block's warnings, which platform names by the block's id
   (cyc-seattle/platform#535), are marked after its name and open on hover. Those about the organization's boats, which
   every area's blocks share (`isFleet` in `src/model/warnings.ts`), name no block, so the Calendar marks them beside the
-  day's date, with any other day warning on no block drawn; they're listed on the Overview, each linked to its day, and
+  day's date, with any other day warning on no block drawn; they're listed on the Overview, each date linked to its day, and
   left out of an area's report and its count. A Calendar day shows the light at CSC, by Shilshole Bay Marina, which suncalc works out in the browser
   for the day in Seattle's time (`src/model/daylight.ts`): a strip beside its hours, over the hour lines, fading
   from daylight through civil twilight to night at nautical dawn and dusk, with a line and an icon at sunrise and sunset,

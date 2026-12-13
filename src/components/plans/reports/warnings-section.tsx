@@ -10,17 +10,20 @@ const day = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short",
 
 /**
  * The engine's warnings as a table, one row for each kind, errors first, then the biggest: what it is, its dates, and
- * how many. A row of several opens to each one's date and the engine's detail. Given a way to show a day, each date
- * opens that day on the calendar, and given where a warning is fixed, its detail links there. Nothing when there are
+ * how many. A row of several opens to each one's date and the engine's detail. Given a way to show a day, or a link to
+ * one, each date opens that day on the calendar, and given where a warning is fixed, its detail links there. Nothing when there are
  * none.
  */
 export function WarningsSection({
   warnings,
   onDay,
+  dayLink,
   linkOf,
 }: {
   warnings: PlanWarning[];
   onDay?: ((date: string) => void) | undefined;
+  /** A link to a day on another report's calendar, given the date and its text. */
+  dayLink?: ((date: string, text: string) => ReactNode) | undefined;
   /** A link to where a warning is fixed, such as the position it's about on Assumptions, or null. */
   linkOf?: ((warning: PlanWarning) => ReactNode) | undefined;
 }) {
@@ -44,7 +47,7 @@ export function WarningsSection({
         </TableHeader>
         <TableBody>
           {groups.map((g) => (
-            <GroupRows key={g.key} group={g} dated={dated} onDay={onDay} linkOf={linkOf} />
+            <GroupRows key={g.key} group={g} dated={dated} days={{ onDay, dayLink }} linkOf={linkOf} />
           ))}
         </TableBody>
       </Table>
@@ -55,12 +58,12 @@ export function WarningsSection({
 function GroupRows({
   group,
   dated,
-  onDay,
+  days,
   linkOf,
 }: {
   group: WarningGroup;
   dated: boolean;
-  onDay?: ((date: string) => void) | undefined;
+  days: Days;
   linkOf?: ((warning: PlanWarning) => ReactNode) | undefined;
 }) {
   const [open, setOpen] = useState(false);
@@ -89,7 +92,7 @@ function GroupRows({
         </TableCell>
         {dated && (
           <TableCell className="align-top whitespace-normal">
-            {only?.date ? <DayLink date={only.date} onDay={onDay} /> : datesOf(group.warnings)}
+            {only?.date ? <DayLink date={only.date} {...days} /> : datesOf(group.warnings)}
           </TableCell>
         )}
         <TableCell className="text-right align-top tabular-nums">{group.warnings.length}</TableCell>
@@ -103,7 +106,7 @@ function GroupRows({
             </TableCell>
             {dated && (
               <TableCell className="align-top whitespace-nowrap tabular-nums">
-                {w.date && <DayLink date={w.date} onDay={onDay} />}
+                {w.date && <DayLink date={w.date} {...days} />}
               </TableCell>
             )}
             <TableCell />
@@ -113,9 +116,15 @@ function GroupRows({
   );
 }
 
+interface Days {
+  onDay?: ((date: string) => void) | undefined;
+  dayLink?: ((date: string, text: string) => ReactNode) | undefined;
+}
+
 /** A date, which opens that day on the calendar when there's one to open. */
-function DayLink({ date, onDay }: { date: string; onDay?: ((date: string) => void) | undefined }) {
+function DayLink({ date, onDay, dayLink }: Days & { date: string }) {
   const text = day.format(new Date(`${date}T00:00:00Z`));
+  if (dayLink) return dayLink(date, text);
   return onDay ? (
     <button
       type="button"

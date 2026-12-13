@@ -1,101 +1,17 @@
 import { Fragment, type ReactNode } from "react";
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   areaStatementOf,
   numberedOfferings,
   offeringsFor,
-  type ActivitySection,
   type ReportOffering,
   type StatementFor,
 } from "@/model/reports";
 import type { PlanLine } from "@/model/financial-plans";
 import { cn } from "@/lib/utils";
-import { Figure } from "../figure";
-import { Money } from "../money";
-import { SubtotalRow } from "../report-table";
 import { ReportSection } from "./report-page";
-
-const pinned = "sticky left-0 z-10 bg-background";
-
-function Amount({
-  cents,
-  colored = false,
-  how,
-  label,
-}: {
-  cents: number;
-  colored?: boolean;
-  how?: string | null | undefined;
-  label?: string;
-}) {
-  return (
-    <TableCell className="text-right">
-      <Figure how={how} label={label ?? ""}>
-        <Money cents={cents} colored={colored} whole />
-      </Figure>
-    </TableCell>
-  );
-}
-
-const accountName = (a: { number: string | null; name: string }) => (
-  <>
-    {a.number && <span className="text-muted-foreground tabular-nums">{a.number}</span>} {a.name}
-  </>
-);
-
-/** A section's heading, each account under its parent, and its total. */
-function SectionRows({ title, section }: { title: string; section: ActivitySection }) {
-  return (
-    <>
-      <TableRow highlight={false}>
-        <TableCell colSpan={2} className={cn(pinned, "pt-5 font-semibold")}>
-          {title}
-        </TableCell>
-      </TableRow>
-      {section.groups.map((g) => (
-        <Fragment
-          key={g.parent ? `${g.parent.number} ${g.parent.name}` : `${g.accounts[0]?.number} ${g.accounts[0]?.name}`}
-        >
-          {g.parent &&
-            (g.own === undefined ? (
-              <TableRow highlight={false}>
-                <TableCell colSpan={2} className={cn(pinned, "pl-6 text-muted-foreground")}>
-                  {accountName(g.parent)}
-                </TableCell>
-              </TableRow>
-            ) : (
-              <TableRow>
-                <TableCell className={cn(pinned, "pl-6")}>{accountName(g.parent)}</TableCell>
-                <Amount cents={g.own} />
-              </TableRow>
-            ))}
-          {g.accounts.map((a) => (
-            <TableRow key={`${a.number} ${a.name}`}>
-              <TableCell className={cn(pinned, "whitespace-normal", g.parent ? "pl-10" : "pl-6")}>
-                {accountName(a)}
-              </TableCell>
-              <Amount cents={a.cents} how={a.explanation} label={a.name} />
-            </TableRow>
-          ))}
-        </Fragment>
-      ))}
-      <SubtotalRow>
-        <TableCell className={pinned}>Total {title.toLowerCase()}</TableCell>
-        <Amount cents={section.cents} />
-      </SubtotalRow>
-    </>
-  );
-}
-
-function Result({ name, cents, total = false }: { name: string; cents: number; total?: boolean }) {
-  return (
-    <SubtotalRow total={total}>
-      <TableCell className={pinned}>{name}</TableCell>
-      <Amount cents={cents} colored />
-    </SubtotalRow>
-  );
-}
+import { pinned, SectionRows, StatementResult } from "./statement-rows";
 
 /**
  * Chooses what the statement shows, as a tree: the whole area, then each program, then its offerings under it by their
@@ -181,11 +97,11 @@ export function AreaStatement({
         <TableBody>
           <SectionRows title="Revenue" section={statement.revenue} />
           <SectionRows title="Direct costs" section={statement.direct} />
-          <Result name="Gross margin" cents={gross} />
+          <StatementResult name="Gross margin" cents={gross} />
           <SectionRows title="Indirect costs" section={statement.indirect} />
         </TableBody>
         <TableFooter className="bg-transparent">
-          <Result name="Net" cents={gross - statement.indirect.cents} total />
+          <StatementResult name="Net" cents={gross - statement.indirect.cents} total />
         </TableFooter>
       </Table>
     </ReportSection>

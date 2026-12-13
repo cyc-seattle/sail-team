@@ -116,7 +116,7 @@ export function Form990({ setId, year, areas }: { setId: string; year: YearTotal
             Non-program
           </ReportLink>
         ) : (
-          <ReportLink setId={setId} report={a.key}>
+          <ReportLink setId={setId} report={a.key} hash="revenue-and-expenses">
             {a.name}
           </ReportLink>
         ),

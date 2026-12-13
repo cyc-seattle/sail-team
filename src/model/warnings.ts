@@ -161,6 +161,10 @@ export function warningCount(warnings: PlanWarning[]): string {
 export const about = (warnings: PlanWarning[], key: string | null | undefined) =>
   key ? warnings.filter((w) => w.subject === key) : [];
 
+/** The warnings shown on a program: about its settings or its product. */
+export const programWarnings = (warnings: PlanWarning[], programId: string | null | undefined) =>
+  programId ? warnings.filter((w) => placeOf(w) === "program" && w.subject === programId) : [];
+
 /** A warning about a capital purchase, which shows on its row in Capital purchases, not in a list of warnings. */
 export const isCapital = (w: Pick<PlanWarning, "code">) => w.code.startsWith("capital_");
 
