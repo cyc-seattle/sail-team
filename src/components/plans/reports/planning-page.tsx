@@ -35,10 +35,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { refusalOf } from "@/directus/financial-plans";
 import { cn } from "@/lib/utils";
-import { formatDate, formatDay } from "@/model/dates";
-import { today, type ListedPlan } from "@/model/financial-plans";
+import { formatDate, formatDay, formatStamp } from "@/model/dates";
+import { today, type Checkpoint, type ListedPlan } from "@/model/financial-plans";
+import { Opener } from "../account-table";
 import { Money } from "../money";
 import { PageHeader } from "../page-header";
+import { VersionBadge } from "../version-badge";
 
 export interface PlanningActions {
   /**
@@ -362,7 +364,7 @@ function PlanMenu({ plan, actions }: { plan: ListedPlan; actions: PlanningAction
         }}
       >
         <DialogContent>
-          {pending === "delete" && plan.checkpoints > 0 ? (
+          {pending === "delete" && plan.checkpoints.length > 0 ? (
             <Undeletable plan={plan} actions={actions} onDone={() => setConfirming(false)} />
           ) : (
             <>
@@ -447,11 +449,99 @@ function Amount({ cents, colored = false }: { cents: number | null; colored?: bo
   );
 }
 
+/** A plan's row, then, for a draft, its checkpoints, under it once opened. */
+function PlanRows({ plan, actions }: { plan: ListedPlan; actions: PlanningActions }) {
+  const [open, setOpen] = useState(false);
+  const count = plan.checkpoints.length;
+  return (
+    <>
+      <TableRow className={cn(plan.archived && "text-muted-foreground")}>
+        <TableCell>
+          <span className="flex items-center gap-1">
+            <StatusIcon plan={plan} />
+            <PlanDetails plan={plan} />
+            <Warnings count={plan.warnings} />
+          </span>
+        </TableCell>
+        <TableCell>
+          <ActiveCell plan={plan} actions={actions} />
+        </TableCell>
+        <TableCell>
+          <span className="flex flex-wrap items-center gap-x-3">
+            <Link to="/plans/financial/$setId" params={{ setId: plan.id }} className="font-medium text-link underline">
+              {plan.name}
+            </Link>
+            {count > 0 && (
+              <Opener open={open} onToggle={() => setOpen(!open)}>
+                {count === 1 ? "1 checkpoint" : `${count} checkpoints`}
+              </Opener>
+            )}
+          </span>
+        </TableCell>
+        <Amount cents={plan.revenue_cents} />
+        <Amount cents={plan.expense_cents} />
+        <Amount cents={plan.cash_cents} colored />
+        <TableCell className="text-right">
+          <PlanMenu plan={plan} actions={actions} />
+        </TableCell>
+      </TableRow>
+      {open &&
+        plan.checkpoints.map((c) => (
+          <CheckpointRow key={c.id} checkpoint={c} draft={plan.name} archived={plan.archived} />
+        ))}
+    </>
+  );
+}
+
+/** A checkpoint, under its draft: when it was saved, by whom, and its note, which tell one from the next. */
+function CheckpointRow({
+  checkpoint: c,
+  draft,
+  archived,
+}: {
+  checkpoint: Checkpoint;
+  draft: string;
+  archived: boolean;
+}) {
+  return (
+    <TableRow className={cn(archived && "text-muted-foreground")}>
+      <TableCell>
+        <span className="flex items-center gap-1">
+          <span aria-hidden className="size-6" />
+          <span aria-hidden className="size-tap md:size-6" />
+          <Warnings count={c.warnings} />
+        </span>
+      </TableCell>
+      <TableCell />
+      <TableCell className="whitespace-normal">
+        <div className="grid gap-1 pl-5">
+          <span className="flex flex-wrap items-center gap-x-2">
+            <Link to="/plans/financial/$setId" params={{ setId: c.id }} className="font-medium text-link underline">
+              {c.saved_at ? formatStamp(c.saved_at) : draft}
+            </Link>
+            <VersionBadge state="checkpoint" />
+          </span>
+          {c.saved_by && <span className="text-sm">Saved by {c.saved_by}</span>}
+          {c.note && (
+            <span className="text-sm">
+              <InlineMarkdown text={c.note} />
+            </span>
+          )}
+        </div>
+      </TableCell>
+      <Amount cents={c.revenue_cents} />
+      <Amount cents={c.expense_cents} />
+      <Amount cents={c.cash_cents} colored />
+      <TableCell />
+    </TableRow>
+  );
+}
+
 /**
  * Planning's first page: every Financial Plan in one table, under its year, newest first. One line a plan: its status,
  * details, and warnings as icons in fixed places, so they line up, and the date it's active from, which a Plan Admin
- * changes in place. Freezing, archiving, and deleting are in its ⋯ menu. Drafts show unless turned off, and
- * archived plans only when turned on.
+ * changes in place. Freezing, archiving, and deleting are in its ⋯ menu. A draft opens to its checkpoints. Drafts show
+ * unless turned off, and archived plans only when turned on.
  */
 export function PlanningPage({ plans, actions }: { plans: ListedPlan[]; actions: PlanningActions }) {
   const [showDrafts, setShowDrafts] = useState(true);
@@ -494,33 +584,7 @@ export function PlanningPage({ plans, actions }: { plans: ListedPlan[]; actions:
               {shown
                 .filter((p) => p.year === year)
                 .map((p) => (
-                  <TableRow key={p.id} className={cn(p.archived && "text-muted-foreground")}>
-                    <TableCell>
-                      <span className="flex items-center gap-1">
-                        <StatusIcon plan={p} />
-                        <PlanDetails plan={p} />
-                        <Warnings count={p.warnings} />
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <ActiveCell plan={p} actions={actions} />
-                    </TableCell>
-                    <TableCell>
-                      <Link
-                        to="/plans/financial/$setId"
-                        params={{ setId: p.id }}
-                        className="font-medium text-link underline"
-                      >
-                        {p.name}
-                      </Link>
-                    </TableCell>
-                    <Amount cents={p.revenue_cents} />
-                    <Amount cents={p.expense_cents} />
-                    <Amount cents={p.cash_cents} colored />
-                    <TableCell className="text-right">
-                      <PlanMenu plan={p} actions={actions} />
-                    </TableCell>
-                  </TableRow>
+                  <PlanRows key={p.id} plan={p} actions={actions} />
                 ))}
             </TableBody>
           ))}

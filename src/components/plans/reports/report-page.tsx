@@ -20,8 +20,6 @@ export interface ReportPageProps {
   inForce?: InForce | null;
   /** When a checkpoint was saved. */
   saved?: { at: string | null; by: string | null } | null;
-  /** Where its back link goes, Planning unless it's a checkpoint, whose link goes to its draft. */
-  back?: { to: string; label: string } | undefined;
   reports: Report[];
   current: string;
   /** The plan's buttons, on the right. */
@@ -42,7 +40,6 @@ export function ReportPage({
   status,
   inForce = null,
   saved = null,
-  back = { to: "/plans", label: "Planning" },
   reports,
   current,
   actions,
@@ -61,7 +58,7 @@ export function ReportPage({
             <WarningsBadge setId={setId} warnings={warnings} />
           </span>
         }
-        back={back}
+        back={{ to: "/plans", label: "Planning" }}
         actions={
           release || actions ? (
             <>

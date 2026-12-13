@@ -115,8 +115,8 @@ export interface ListedPlan {
   frozen_by: string | null;
   parent: { id: string; name: string } | null;
   archived: boolean;
-  /** How many checkpoints of it there are, which keep a draft from being deleted. */
-  checkpoints: number;
+  /** Its checkpoints, newest first, which keep a draft from being deleted. */
+  checkpoints: Checkpoint[];
   /** Its note, a one-line comment such as "Reviewed with the board", in inline Markdown, so it can link. */
   note: string | null;
   /** The release that calculated its results, draft or frozen, such as "3.0.0". Null until it has some that record one. */
@@ -136,6 +136,7 @@ export interface Checkpoint {
   saved_at: string | null;
   /** Who saved it, by name. Null when the person looking can't read it. */
   saved_by: string | null;
+  warnings: number;
   /** Null until platform has calculated them. */
   revenue_cents: number | null;
   expense_cents: number | null;
