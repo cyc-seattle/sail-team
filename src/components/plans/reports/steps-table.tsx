@@ -199,7 +199,8 @@ function InputCells({
       </>
     );
   }
-  const all = row.offerings;
+  // What's outside an area's programs is divided by all its offerings, but their targets and hours are the area's.
+  const all = row.charged ? null : row.offerings;
   if (all === null) return heads.map((h) => <TableCell key={h} />);
   if (per === "hour") return <Num>{hoursText(hoursOf(all))}</Num>;
   return (

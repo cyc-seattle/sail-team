@@ -207,12 +207,12 @@ export const PerParticipant: Story = {
     await expect(rows[0]?.slice(0, 5)).toEqual(["Spring", "", "34", "48", ""]);
     // $93,000 over a target of 86.
     await expect(rows.at(-1)?.slice(0, 6)).toEqual(["Total", "", "86", "128", "", "$1,081"]);
-    // What's outside its programs, over every offering's target: $7,000 over 86.
+    // What's outside its programs, over every offering's target, $7,000 over 86, with no target of its own.
     await expect(rows.find((r) => r[0] === "Outside its programs")?.slice(0, 7)).toEqual([
       "Outside its programs",
       "",
-      "86",
-      "128",
+      "",
+      "",
       "",
       "$0",
       "$81",
@@ -230,10 +230,10 @@ export const PerHour: Story = {
     await expect(rows[0]?.slice(0, 2)).toEqual(["Spring", "165"]);
     // $93,000 over 440 hours.
     await expect(rows.at(-1)?.slice(0, 3)).toEqual(["Total", "440", "$211"]);
-    // What's outside its programs, over every offering's hours: $7,000 over 440.
+    // What's outside its programs, over every offering's hours, $7,000 over 440, with no hours of its own.
     await expect(rows.find((r) => r[0] === "Outside its programs")?.slice(0, 4)).toEqual([
       "Outside its programs",
-      "440",
+      "",
       "$0",
       "$16",
     ]);
