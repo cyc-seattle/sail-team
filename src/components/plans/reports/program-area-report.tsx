@@ -1,11 +1,11 @@
 import { useState } from "react";
-import type { FixedCost, StaffTime } from "@/model/assumptions";
+import type { FixedCost, StaffTime } from "@/model/inputs";
 import type { ScheduleBlock } from "@/model/schedule";
 import type { Explained, Per, PlanWarning, ProgramSettings, ReportOffering, StatementFor } from "@/model/reports";
 import type { PlanLine } from "@/model/financial-plans";
 import { isFleet } from "@/model/warnings";
 import { PerSelect } from "../report-table";
-import { AreaAssumptions } from "./area-assumptions";
+import { AreaInputs } from "./area-inputs";
 import { AreaStatement } from "./area-statement";
 import { OfferingsTable } from "./offerings-table";
 import { ReportSection } from "./report-page";
@@ -47,9 +47,8 @@ export interface ProgramAreaReportProps {
 }
 
 /**
- * One program area: its warnings, closed at first, and its assumptions, open when the person can change them; its
- * calendar; its offerings by term, then program; then its revenue and expenses by account, for the whole area or the
- * program or offering an offering's row links to.
+ * One program area: its inputs, closed at first, and its warnings; its calendar; its offerings by term, then program;
+ * then its revenue and expenses by account, for the whole area or the program or offering an offering's row links to.
  */
 export function ProgramAreaReport({
   area,
@@ -79,14 +78,8 @@ export function ProgramAreaReport({
   const own = warnings.filter((w) => w.area === areaKey);
   return (
     <>
-      <WarningsSection
-        // The organization's boats are looked into on the plan's Calendar, beside every area's blocks, though its own
-        // calendar still marks them on its blocks.
-        warnings={own.filter((w) => !isFleet(w))}
-        onDay={(d) => (onDayChange ?? setOwnDay)(d)}
-      />
       <div className="grid gap-2">
-        <AreaAssumptions
+        <AreaInputs
           area={area}
           notes={notes}
           programs={programs}
@@ -97,6 +90,12 @@ export function ProgramAreaReport({
           year={year}
         />
       </div>
+      <WarningsSection
+        // The organization's boats are looked into on the plan's Calendar, beside every area's blocks, though its own
+        // calendar still marks them on its blocks.
+        warnings={own.filter((w) => !isFleet(w))}
+        onDay={(d) => (onDayChange ?? setOwnDay)(d)}
+      />
 
       <ReportSection id="calendar" title="Calendar">
         <PlanCalendar

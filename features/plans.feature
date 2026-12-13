@@ -19,15 +19,15 @@ Feature: Seeing the Financial Plans
 
   Planning is where planners, and anyone else who can read plans, see the Financial Plans as a set of reports: an
   Overview, for the board, of whether the year ends with more cash or less, where the money comes from and goes, and
-  what each program takes in and costs; a Calendar; the Assumptions; one for each program area; Non-program, with other
+  what each program takes in and costs; a Calendar; the Inputs; one for each program area; Non-program, with other
   revenue and management and general; and Fundraising and capital, with contributions and grants and capital purchases. A program area's report includes its coaches' wages, its powerboats, and its indirect
   costs, such as the office: its offerings' share of every program's MTDC, times the year's indirect costs. A Plan Writer can rename any Financial Plan, change its note,
   duplicate one, and delete a draft here. A Plan Admin can also freeze a draft, make one active from a date,
   and archive one, from its report or right in Planning's list. In a draft, a Plan Writer also changes a program area's
-  assumptions on its report: its notes save as they're written, and its programs' settings and note,
+  inputs on its report: its notes save as they're written, and its programs' settings and note,
   fixed costs, staff time, and its offerings' fee, target, capacity and note wait for Save, which calculates the
   numbers again. Anyone who can change a draft saves a checkpoint of it, a copy with a note that never changes, which Planning
-  lists under the draft, to duplicate if the draft goes wrong. On a draft's Assumptions, under Staff, Revenue, Resources, Other costs and Calendar, a Plan Admin changes the
+  lists under the draft, to duplicate if the draft goes wrong. On a draft's Inputs, under Staff, Revenue, Resources, Other costs and Calendar, a Plan Admin changes the
   Operations Plan's numbers, staff levels and dates the same way. Everything else about a plan is changed through their AI. Every plan and number here is made up for the run.
 
   Rule: Planning lists every Financial Plan in one table, under its year, newest first
@@ -78,7 +78,7 @@ Feature: Seeing the Financial Plans
       And the camp's row shows revenue of $10,000 and net of $5,000
       And per participant, the camp takes in $1,000 and nets $500
       And its revenue by source shows $10,000 of program service revenue, all of it Youth Racing's
-      And I can switch to Calendar, Assumptions, Youth Racing, Adult Sailing, Non-program, and Fundraising and capital
+      And I can switch to Calendar, Inputs, Youth Racing, Adult Sailing, Non-program, and Fundraising and capital
 
   Rule: A program area's report shows its revenue and expenses, with its wages and its indirect costs
 
@@ -130,7 +130,7 @@ Feature: Seeing the Financial Plans
       Then it shows $12,000 of revenue, without my reloading the page
       And its offering's fee shows $1,200
 
-  Rule: A program area's assumptions show its programs' settings and notes, and each offering's fee and target
+  Rule: A program area's inputs show its programs' settings and notes, and each offering's fee and target
 
     Scenario: An offering's target and fee, and its program's settings
       Given I'm a planner who can read plans
@@ -139,9 +139,9 @@ Feature: Seeing the Financial Plans
       And I've signed in
       When I open Youth Racing's report in the draft
       Then its offering shows a fee of $1,000 and a target of 10 participants
-      And its assumptions show the program's Lead coach, 5 sailors per coach, and the note "Sail in pairs"
+      And its inputs show the program's Lead coach, 5 sailors per coach, and the note "Sail in pairs"
 
-  Rule: The Overview shows the Financial Plan's note and the notes every program follows, and Assumptions the rates every plan uses
+  Rule: The Overview shows the Financial Plan's note and the notes every program follows, and Inputs the rates every plan uses
 
     Scenario: The notes, and a coach's pay
       Given I'm a planner who can read plans
@@ -153,16 +153,16 @@ Feature: Seeing the Financial Plans
       And I open its notes
       Then I see the Financial Plan's note "Two coaches on summer mornings"
       And I see the note "No more than 4 powerboats on the water"
-      When I open the draft's Assumptions
+      When I open the draft's Inputs
       Then I see the coach's pay of $30.00 an hour
 
-  Rule: A Plan Admin changes a draft's Operations Plan on Assumptions
+  Rule: A Plan Admin changes a draft's Operations Plan on Inputs
 
     Scenario: A change to a coach's pay waits for Save
       Given I'm a Plan Admin
       And a draft Financial Plan whose Operations Plan pays coaches $30 an hour and has $1,000 of office costs
       And I've signed in
-      When I open the draft's Assumptions
+      When I open the draft's Inputs
       And I change the coach's pay to $32 an hour
       Then the coach's pay is marked changed, with 1 unsaved change
       When I save the changes
@@ -174,11 +174,11 @@ Feature: Seeing the Financial Plans
       Given I'm a Plan Writer
       And a draft Financial Plan whose Operations Plan pays coaches $30 an hour and has $1,000 of office costs
       And I've signed in
-      When I open the draft's Assumptions
+      When I open the draft's Inputs
       Then I see the coach's pay of $30.00 an hour
-      And I see no way to change the Assumptions
+      And I see no way to change the Inputs
 
-  Rule: A Plan Writer changes a draft program area's assumptions on its report
+  Rule: A Plan Writer changes a draft program area's inputs on its report
 
     Scenario: The area's notes save as they're written, and a program's note waits for Save
       Given I'm a Plan Writer
@@ -186,7 +186,7 @@ Feature: Seeing the Financial Plans
       And its program is led by a Lead coach, at 5 sailors per coach, with the note "Sail in pairs"
       And I've signed in
       When I open Youth Racing's report in the draft
-      And I open its assumptions
+      And I open its inputs
       And I add the note "No sailing in lightning" to Youth Racing
       And I change the program's note to "Sail in threes"
       And I save the changes
@@ -216,25 +216,25 @@ Feature: Seeing the Financial Plans
       And its program is led by a Lead coach, at 5 sailors per coach, with the note "Sail in pairs"
       And I've signed in
       When I open Youth Racing's report in the draft
-      And I open its assumptions
+      And I open its inputs
       And I change the program's sailors per coach to 4
       And I discard the changes
-      Then its assumptions show 5 sailors per coach
+      Then its inputs show 5 sailors per coach
 
-    Scenario: A frozen Financial Plan's assumptions can't be changed
+    Scenario: A frozen Financial Plan's inputs can't be changed
       Given I'm a Plan Writer
       And a frozen Financial Plan whose Youth Racing offering took in $10,000, paid $3,000 of coaches' wages, and has the office's $1,500 to itself
       And I've signed in
       When I open Youth Racing's report in that Financial Plan
-      And I open its assumptions
+      And I open its inputs
       Then I see no way to change its notes or settings
 
-    Scenario: A planner who can only read plans can't change a draft's assumptions
+    Scenario: A planner who can only read plans can't change a draft's inputs
       Given I'm a planner who can read plans
       And a draft Financial Plan whose Youth Racing plan has one offering of 10 sailors at $1,000 each
       And I've signed in
       When I open Youth Racing's report in the draft
-      And I open its assumptions
+      And I open its inputs
       Then I see no way to change its notes or settings
 
   Rule: A program area's calendar shows its offerings over the year, then a day's activities at their times, with their staff and boats

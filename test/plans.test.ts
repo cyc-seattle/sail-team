@@ -455,7 +455,7 @@ describe("the indirect costs", () => {
   });
 });
 
-describe("salaried hours added and removed on a draft's Assumptions", () => {
+describe("salaried hours added and removed on a draft's Inputs", () => {
   it("offers the programs, program areas and pools, and adds and removes a row", async () => {
     const before = (await inputs(ids.twoCoaches)).operations!;
     expect(new Set(before.bookingTargets.map((t) => t.kind))).toEqual(new Set(["product", "program_area", "pool"]));

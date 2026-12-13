@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ratesOf } from "@/model/assumptions";
+import { ratesOf } from "@/model/inputs";
 
 describe("ratesOf", () => {
   it("lists a row for each price", () => {

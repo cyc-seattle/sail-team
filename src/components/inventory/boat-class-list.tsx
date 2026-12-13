@@ -26,7 +26,7 @@ const byNumber = new Intl.Collator("en-US", { numeric: true });
 /**
  * Every boat class, under the account its boats' fuel and upkeep are booked to: how many sailors one boat takes, the dry
  * storage one takes, and how many CSC has now. A Catalog Writer adds and edits classes here. Rates belong to each plan,
- * so they're on its Assumptions, not here.
+ * so they're on its Inputs, not here.
  */
 export function BoatClassList({
   classes,

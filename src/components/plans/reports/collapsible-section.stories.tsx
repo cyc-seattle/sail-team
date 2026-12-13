@@ -4,7 +4,7 @@ import { CollapsibleSection } from "./collapsible-section";
 
 const meta = {
   component: CollapsibleSection,
-  args: { title: "Assumptions", children: <p className="text-sm">Guppies: 10 sailors per coach.</p> },
+  args: { title: "Inputs", children: <p className="text-sm">Guppies: 10 sailors per coach.</p> },
 } satisfies Meta<typeof CollapsibleSection>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -17,7 +17,7 @@ export const Closed: Story = {
 
 export const Open: Story = {
   play: async ({ canvas }) => {
-    await userEvent.click(canvas.getByText("Assumptions", { selector: "h2" }));
+    await userEvent.click(canvas.getByText("Inputs", { selector: "h2" }));
     await expect(canvas.getByText(/10 sailors per coach/)).toBeVisible();
   },
 };

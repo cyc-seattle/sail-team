@@ -2,7 +2,7 @@ import { createContext, useContext } from "react";
 import type { FieldRef, HeldEdits, HeldTable, HeldValue } from "@/model/held-edits";
 
 /**
- * What a report may change, a Program Plan's or Assumptions, and the changes held until Save. Without it, the report
+ * What a report may change, a Program Plan's or Inputs, and the changes held until Save. Without it, the report
  * is read only.
  */
 export interface PlanEditing {
@@ -18,13 +18,13 @@ export interface PlanEditing {
     fixedCosts: boolean;
     staffTime: boolean;
     offerings: boolean;
-    /** The Operations Plan's rates, on Assumptions. */
+    /** The Operations Plan's rates, on Inputs. */
     rates: boolean;
-    /** Each bonus's rates for each program, on Assumptions. */
+    /** Each bonus's rates for each program, on Inputs. */
     bonuses: boolean;
-    /** Each salaried position's pay, on Assumptions. */
+    /** Each salaried position's pay, on Inputs. */
     positions: boolean;
-    /** The rest of the Operations Plan's inputs, on Assumptions. */
+    /** The rest of the Operations Plan's inputs, on Inputs. */
     levelRates: boolean;
     /** Each salaried position's hours, what they're charged to, and the position. */
     salariedHours: boolean;

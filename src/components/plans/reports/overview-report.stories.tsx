@@ -222,7 +222,7 @@ export const PerHour: Story = {
   },
 };
 
-/** A warning about a salaried position links to Salaried staff on Assumptions, where it's fixed. */
+/** A warning about a salaried position links to Salaried staff on Inputs, where it's fixed. */
 export const PositionWarning: Story = {
   args: { warnings: [...warnings, ...rowWarnings.filter((w) => w.subject === "pd")], positions: ["pd"] },
   play: async ({ canvas }) => {
