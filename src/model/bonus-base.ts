@@ -96,11 +96,13 @@ interface Split {
 }
 
 function splitOf(line: Line, counted: ResultBonusLine | undefined, program: string | undefined): Split {
-  const at = (amount_cents: number, explanation: string | null | undefined): ExplainedLine => ({
+  // Only a part reached by the line's own steps carries its key, so a fixed cost's isn't explained.
+  const at = (amount_cents: number, explanation: string | null | undefined, key?: string): ExplainedLine => ({
     name: line.name,
     amount_cents,
     explanation,
     cost_center_id: line.cost_center_id,
+    key,
   });
   const amount = line.amount_cents;
   if (!counted) {
@@ -112,7 +114,7 @@ function splitOf(line: Line, counted: ResultBonusLine | undefined, program: stri
   return {
     line,
     excluded: at(pooled(line) ? amount : amount - included, counted.left_out_explanation),
-    included: at(included, full ? line.explanation : counted.counted_explanation),
+    included: full ? at(included, line.explanation, line.key) : at(included, counted.counted_explanation),
   };
 }
 
@@ -142,8 +144,6 @@ function sectionOf(splits: Split[]): BonusSection {
     accounts.set(id, entry);
   }
   for (const { account, splits: own } of accounts.values()) {
-    account.excludedHow = explainLines(own.map((s) => s.excluded));
-    account.includedHow = explainLines(own.map((s) => s.included));
     const byName = new Map<string, Split[]>();
     for (const s of own) byName.set(s.line.name, [...(byName.get(s.line.name) ?? []), s]);
     if (byName.size > 1) {
@@ -158,6 +158,9 @@ function sectionOf(splits: Split[]): BonusSection {
         .filter((l) => l.excluded !== 0 || l.included !== 0)
         .sort((a, b) => b.excluded + b.included - (a.excluded + a.included) || a.name.localeCompare(b.name));
     }
+    // An account with sublines is only their sum, so they're explained and it isn't.
+    account.excludedHow = account.sublines ? null : explainLines(own.map((s) => s.excluded));
+    account.includedHow = account.sublines ? null : explainLines(own.map((s) => s.included));
   }
   const groups = new Map<string, BonusGroup>();
   for (const { account, parent } of [...accounts.values()].sort((a, b) => byNumber(a.account, b.account))) {

@@ -1,7 +1,7 @@
 // The shapes the Planning reports show, and how they're made from a Financial Plan's results and inputs.
 import { offeringNames, type OfferingInPlan, type PlanActivity } from "@cyc-seattle/platform/planning";
 import type { Plan, PlanLine, PnlRow, ResultWarning, Results } from "./financial-plans.ts";
-import { explainLines, sublinesOf, type Subline } from "./explain.ts";
+import { explainLines, isFixed, sublinesOf, type Subline } from "./explain.ts";
 import { formatCents } from "./money.ts";
 
 /** Lines that are calculated the same way, added up, such as every offering's coach wages. */
@@ -361,7 +361,7 @@ export interface ActivityAccount {
   number: string | null;
   name: string;
   cents: number;
-  /** How platform calculated it: its lines' sum by name, then each one's steps. */
+  /** How platform calculated it, when it's one kind of line. */
   explanation?: string | null;
   /** Its lines by kind, merged across offerings, when it's more than one kind. */
   sublines?: Subline[];
@@ -418,9 +418,10 @@ function sectionOf(lines: Line[], sign: (line: Line) => number): ActivitySection
     accounts.set(id, account);
   }
   for (const account of accounts.values()) {
-    account.explanation = explainLines(account.lines);
+    // An account with sublines is only their sum, so they're explained and it isn't.
     const sublines = sublinesOf(account.lines, (l) => sign(l as Line));
     if (sublines.length > 0) account.sublines = sublines;
+    account.explanation = sublines.length > 0 ? null : explainLines(account.lines);
   }
   const groups = new Map<string, ActivityGroup>();
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -869,7 +870,7 @@ function grouped(lines: Line[]): LineAmount[] {
   }
   return [...groups.values()].map((own) => ({
     name: own[0]!.name,
-    explanation: own[0]!.explanation ?? null,
+    explanation: own.every(isFixed) ? null : (own[0]!.explanation ?? null),
     cents: sum(own),
   }));
 }
