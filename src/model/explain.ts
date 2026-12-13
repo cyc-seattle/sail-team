@@ -89,3 +89,24 @@ export function mtdcShareOf(expense: string | null | undefined): { name: string;
   if (!share) return null;
   return { name: `MTDC share: ${share[1]} MTDC ÷ ${share[2]} programs' MTDC`, how: steps.slice(1).join("\n") };
 }
+
+/** One kind of line in an account: every line of one name, merged across offerings, with how it's calculated. */
+export interface Subline {
+  name: string;
+  cents: number;
+  explanation: string | null;
+}
+
+/** An account's lines by kind, merged across offerings, largest first. None when it's one kind of line. */
+export function sublinesOf(lines: ExplainedLine[], sign: (line: ExplainedLine) => number = () => 1): Subline[] {
+  const byName = new Map<string, ExplainedLine[]>();
+  for (const l of lines.filter((l) => l.amount_cents !== 0)) byName.set(l.name, [...(byName.get(l.name) ?? []), l]);
+  if (byName.size < 2) return [];
+  return [...byName]
+    .map(([name, own]) => ({
+      name,
+      cents: own.reduce((t, l) => t + sign(l) * l.amount_cents, 0),
+      explanation: explainLines(own),
+    }))
+    .sort((a, b) => Math.abs(b.cents) - Math.abs(a.cents) || a.name.localeCompare(b.name));
+}

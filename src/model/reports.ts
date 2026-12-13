@@ -1,7 +1,7 @@
 // The shapes the Planning reports show, and how they're made from a Financial Plan's results and inputs.
 import { offeringNames, type OfferingInPlan, type PlanActivity } from "@cyc-seattle/platform/planning";
 import type { Plan, PlanLine, PnlRow, ResultWarning, Results } from "./financial-plans.ts";
-import { explainLines } from "./explain.ts";
+import { explainLines, sublinesOf, type Subline } from "./explain.ts";
 import { formatCents } from "./money.ts";
 
 /** Lines that are calculated the same way, added up, such as every offering's coach wages. */
@@ -363,6 +363,8 @@ export interface ActivityAccount {
   cents: number;
   /** How platform calculated it: its lines' sum by name, then each one's steps. */
   explanation?: string | null;
+  /** Its lines by kind, merged across offerings, when it's more than one kind. */
+  sublines?: Subline[];
 }
 
 /** Accounts under one parent in the chart of accounts, or on their own when they name none. */
@@ -372,6 +374,8 @@ export interface ActivityGroup {
   own?: number;
   /** How the parent's own amount is calculated. */
   ownExplanation?: string | null;
+  /** The parent's own lines by kind. */
+  ownSublines?: Subline[];
   accounts: ActivityAccount[];
 }
 
@@ -413,8 +417,11 @@ function sectionOf(lines: Line[], sign: (line: Line) => number): ActivitySection
     account.lines.push(line);
     accounts.set(id, account);
   }
-  for (const account of accounts.values()) account.explanation = explainLines(account.lines);
-  const linesOf = new Map([...accounts.values()].map((a) => [`${a.number ?? ""} ${a.name}`, a.lines]));
+  for (const account of accounts.values()) {
+    account.explanation = explainLines(account.lines);
+    const sublines = sublinesOf(account.lines, (l) => sign(l as Line));
+    if (sublines.length > 0) account.sublines = sublines;
+  }
   const groups = new Map<string, ActivityGroup>();
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   for (const { parent, lines: _, ...account } of [...accounts.values()].sort(byAccountNumber)) {
@@ -430,7 +437,8 @@ function sectionOf(lines: Line[], sign: (line: Line) => number): ActivitySection
     const under = account && [...groups.values()].find((g) => g.parent?.number === account.number);
     if (account && under) {
       under.own = (under.own ?? 0) + account.cents;
-      under.ownExplanation = explainLines(linesOf.get(`${account.number ?? ""} ${account.name}`) ?? []);
+      under.ownExplanation = account.explanation ?? null;
+      if (account.sublines) under.ownSublines = account.sublines;
       groups.delete(key);
     }
   }

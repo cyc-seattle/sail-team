@@ -19,7 +19,12 @@ export interface BonusAccount {
   included: number;
   excludedHow: string | null;
   includedHow: string | null;
+  /** Its lines by kind, merged across offerings, when it's more than one kind. */
+  sublines?: BonusSubline[];
 }
+
+/** One kind of line in an account, as the bonus base splits it. */
+export type BonusSubline = Omit<BonusAccount, "number" | "sublines">;
 
 export interface BonusGroup {
   parent: { number: string | null; name: string } | null;
@@ -139,6 +144,20 @@ function sectionOf(splits: Split[]): BonusSection {
   for (const { account, splits: own } of accounts.values()) {
     account.excludedHow = explainLines(own.map((s) => s.excluded));
     account.includedHow = explainLines(own.map((s) => s.included));
+    const byName = new Map<string, Split[]>();
+    for (const s of own) byName.set(s.line.name, [...(byName.get(s.line.name) ?? []), s]);
+    if (byName.size > 1) {
+      account.sublines = [...byName]
+        .map(([name, list]) => ({
+          name,
+          excluded: list.reduce((t, s) => t + s.excluded.amount_cents, 0),
+          included: list.reduce((t, s) => t + s.included.amount_cents, 0),
+          excludedHow: explainLines(list.map((s) => s.excluded)),
+          includedHow: explainLines(list.map((s) => s.included)),
+        }))
+        .filter((l) => l.excluded !== 0 || l.included !== 0)
+        .sort((a, b) => b.excluded + b.included - (a.excluded + a.included) || a.name.localeCompare(b.name));
+    }
   }
   const groups = new Map<string, BonusGroup>();
   for (const { account, parent } of [...accounts.values()].sort((a, b) => byNumber(a.account, b.account))) {

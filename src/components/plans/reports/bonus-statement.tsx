@@ -1,11 +1,11 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { BonusAccount, BonusSection, BonusStatement as Statement } from "@/model/bonus-base";
 import { cn } from "@/lib/utils";
 import { Figure } from "../figure";
 import { Money } from "../money";
 import { SubtotalRow } from "../report-table";
-import { pinned } from "./statement-rows";
+import { pinned, SublinesName } from "./statement-rows";
 
 const accountName = (a: { number: string | null; name: string }) => (
   <>
@@ -39,14 +39,36 @@ function Amount({
 }
 
 function AccountRow({ account, indent, name }: { account: BonusAccount; indent: number; name?: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const sublines = account.sublines ?? [];
   return (
-    <TableRow>
-      <TableCell className={cn(pinned, "whitespace-normal", ["", "pl-6", "pl-10"][indent])}>
-        {name ?? accountName(account)}
-      </TableCell>
-      <Amount cents={account.excluded} how={account.excludedHow} label={`${account.name} left out`} muted />
-      <Amount cents={account.included} how={account.includedHow} label={`${account.name} counted`} />
-    </TableRow>
+    <>
+      <TableRow>
+        <TableCell className={cn(pinned, "whitespace-normal", ["", "pl-6", "pl-10"][indent])}>
+          <SublinesName
+            name={name ?? accountName(account)}
+            label={account.name}
+            has={sublines.length > 0}
+            open={open}
+            onToggle={() => setOpen(!open)}
+          />
+        </TableCell>
+        <Amount cents={account.excluded} how={account.excludedHow} label={`${account.name} left out`} muted />
+        <Amount cents={account.included} how={account.includedHow} label={`${account.name} counted`} />
+      </TableRow>
+      {open &&
+        sublines.map((l) => (
+          <TableRow key={l.name}>
+            <TableCell
+              className={cn(pinned, "whitespace-normal text-muted-foreground", ["pl-6", "pl-10", "pl-16"][indent])}
+            >
+              {l.name}
+            </TableCell>
+            <Amount cents={l.excluded} how={l.excludedHow} label={`${l.name} left out`} muted />
+            <Amount cents={l.included} how={l.includedHow} label={`${l.name} counted`} />
+          </TableRow>
+        ))}
+    </>
   );
 }
 
