@@ -11,7 +11,7 @@ import type {
   ResultBonusProgram,
 } from "@/model/financial-plans";
 import type { BonusResults } from "@/model/bonus-base";
-import { withBonusesExplained } from "@/model/reports";
+import type { Values, Whole } from "@/model/explain";
 import type {
   StorageCost,
   AccountAmount,
@@ -565,6 +565,61 @@ const parts = (cents: number, weights: number[]) => {
   });
 };
 
+const noValues: Values = {
+  calculated_as: "entered",
+  quantity: null,
+  quantity_unit: null,
+  unit_rate_cents: null,
+  percent_rate: null,
+  percent_of_cents: null,
+  percent_of: null,
+  share_percent: null,
+  share_basis: null,
+  whole: null,
+  rounding_cents: 0,
+};
+/** `quantity` of `unit` at a rate, as platform stores them: none for a blend, which reads as its average. */
+const atRate = (quantity: number, unit: string, rate: number): Values => ({
+  ...noValues,
+  calculated_as: "quantity_at_rate",
+  quantity: Math.round(quantity * 10_000) / 10_000,
+  quantity_unit: unit,
+  unit_rate_cents: Number.isInteger(rate) ? rate : null,
+});
+/** `rate` of the amount it takes to make `cents`. */
+const percentOf = (rate: number, cents: number, of: string): Values => ({
+  ...noValues,
+  calculated_as: "percent_of_amount",
+  percent_rate: rate,
+  percent_of_cents: Math.round(cents / rate),
+  percent_of: of,
+  rounding_cents: cents - Math.round(rate * Math.round(cents / rate)),
+});
+/** A whole split among offerings by their MTDC, which every program's MTDC is the total of. */
+const mtdcWhole = (id: string, name: string, cents: number): Whole => ({
+  id,
+  name,
+  cents,
+  basis: { money: true, unit: "MTDC", of: "programs' MTDC", mtdc: true },
+  total: 10_000_000,
+  steps: [],
+});
+const insuranceWhole = mtdcWhole("insurance", "Insurance", 2_400_000);
+const directorWhole = mtdcWhole("ed", "Executive Director's salary", 9_000_000);
+/** A share of `whole` that comes to `cents`. */
+const shareOf = (whole: Whole, cents: number): Values => {
+  const percent = cents / whole.cents;
+  return {
+    ...noValues,
+    calculated_as: "share",
+    share_percent: percent,
+    share_basis: Math.round(percent * whole.total),
+    whole,
+    rounding_cents: cents - Math.round(percent * whole.cents),
+  };
+};
+const mtdcShare = shareOf;
+
 /**
  * Each offering's lines, adding up to its revenue and expenses: a fifth of its expenses indirect, and with `bonus`, a
  * tenth of its direct costs its share of the director's bonus. Each term's bonus is its offerings' shares added up, on
@@ -622,42 +677,51 @@ function linesOf(
         o.revenue_cents ?? 0,
         {
           revenue: true,
-          explanation: o.revenue_explanation ?? null,
+          kind: "revenue",
+          values: atRate(o.estimated, "enrollments", (o.revenue_cents ?? 0) / o.estimated),
         },
       ),
       line(o.key, `coach_wages:${o.key}`, "Coach wages", wagesAccount, wages!, {
-        explanation: `${formatCents(wages!)} = ${Math.round(wages! / 2_500)} Senior Coach hours × $25.00`,
+        kind: "coach_wages",
+        values: atRate(wages! / 2_500, "hours", 2_500),
       }),
       line(o.key, `boats:rib:${o.key}`, "Boats: RIB", ["6510", "Powerboat fuel and upkeep", "6500", "Boats"], boats!, {
-        explanation: `${formatCents(boats!)} = ${Math.round(boats! / 1_000)} RIB hours × $10.00 fuel and upkeep`,
+        kind: "boats:rib",
+        values: atRate(boats! / 1_000, "boat hours", 1_000),
       }),
+      // Its share of its program's part of the bonus, which the bonus results link it to.
       ...(bonus
         ? [
             line(o.key, "bonus:director", "Bonus: Director", ["7230", "Bonuses", "7200", "Payroll"], share!, {
-              explanation: `${formatCents(share!)} = bonus × ${formatCents(o.revenue_cents ?? 0)} revenue ÷ the term's revenue`,
+              kind: "bonus",
             }),
           ]
         : []),
       line(o.key, `charge:card:${o.key}`, "Card fees paid", ["6310", "Card fees", "6300", "Fees"], fees!, {
-        explanation: `${formatCents(fees!)} = 3% × ${formatCents(o.revenue_cents ?? 0)} revenue`,
+        kind: "charge:card",
+        values: percentOf(0.03, fees!, "revenue"),
       }),
       line(o.key, "payroll_tax:ss", "Social Security", taxAccount, tax!, {
-        explanation: `${formatCents(tax!)} = 6.2% × ${formatCents(wages!)} wages`,
+        kind: "payroll_tax:ss",
+        values: percentOf(0.062, tax!, "wages"),
       }),
       line(o.key, "pool:mg:insurance", "Insurance", ["6110", "Insurance", "6100", "Insurance"], insurance!, {
         pool,
-        explanation: `${formatCents(insurance!)} = $24,000.00 Insurance × MTDC share`,
+        kind: "pool:mg:insurance",
+        values: mtdcShare(insuranceWhole, insurance!),
       }),
       line(o.key, "pool:mg:ed", "Executive Director's salary", ["7210", "Salaries", "7200", "Payroll"], director!, {
         pool,
-        explanation: `${formatCents(director!)} = $90,000.00 Executive Director's salary × MTDC share`,
+        kind: "pool:mg:ed",
+        values: mtdcShare(directorWhole, director!),
       }),
     );
   }
   if (charged) {
     lines.push({
       ...line("area", "labor:director", "Program director's time", wagesAccount, charged, {
-        explanation: `${formatCents(charged)} = ${charged / 4_000} hours × $40.00 Program Director`,
+        kind: "labor:director",
+        values: atRate(charged / 4_000, "hours", 4_000),
       }),
       cost_center_type: "program_area",
     });
@@ -671,7 +735,6 @@ function linesOf(
     bonus_cents: cents,
     bonus_rate: 0.9,
     net_cents: Math.round(cents / 0.9),
-    explanation: `${formatCents(cents)} = 90% × ${formatCents(Math.round(cents / 0.9))} bonus base`,
   }));
   return { lines, bonuses, bonus: bonusesOf(offerings, lines, bonuses) };
 }
@@ -692,34 +755,74 @@ function bonusesOf(offerings: ReportOffering[], lines: PlanLine[], bonuses: Resu
       const direct = sum((l) => !l.revenue && !l.pool && !l.key.startsWith("bonus:"));
       const shared = Math.round(direct / 7);
       const bonus = sum((l) => l.key.startsWith("bonus:"));
+      const product_name = inTerm.find((o) => o.product_id === product)?.program ?? "Program";
+      const sharedSteps = [`${formatCents(shared)} = 15% shared cost rate × ${formatCents(direct)} bonus direct costs`];
+      const part: Whole = {
+        id: `part:${b.id}:${product}`,
+        name: `${product_name} part of the bonus`,
+        cents: bonus,
+        basis: { money: true, unit: "revenue", of: `${product_name} revenue` },
+        total: revenue,
+        steps: [
+          `${formatCents(b.bonus_cents)} = 90% × ${formatCents(b.net_cents)} bonus base${b.term_name ? ` in ${b.term_name}` : ""}`,
+        ],
+      };
       bonus_programs.push({
         bonus: b.id!,
         product_id: product,
         revenue_cents: revenue,
         direct_cents: direct,
-        bonus_mtdc_cents: direct,
         shared_cost_rate: 0.15,
         shared_cents: shared,
         base_cents: revenue - direct - shared,
         bonus_cents: bonus,
-        shared_explanation: `${formatCents(shared)} shared costs = 15% shared cost rate × ${formatCents(direct)} bonus MTDC`,
-        bonus_explanation: `${formatCents(bonus)} = ${formatCents(b.bonus_cents)} bonus × its share of the bonus bases`,
+        share_percent: bonus === b.bonus_cents ? 1 : bonus / b.bonus_cents,
+        rounding_cents: 0,
+        part,
+        shared: {
+          id: `shared:${b.id}:${product}`,
+          name: `${product_name} shared costs`,
+          cents: shared,
+          basis: { money: true, unit: "bonus direct costs", of: `${product_name} bonus direct costs` },
+          total: direct,
+          steps: sharedSteps,
+        },
       });
       const indirect = sum((l) => !!l.pool);
+      // Each indirect cost line's part of the shared costs, by its share of their indirect costs.
+      const offeringShared: Whole = {
+        id: `offering-shared:${b.id}:${product}`,
+        name: "shared costs",
+        cents: shared,
+        basis: { money: true, unit: null, of: "indirect costs" },
+        total: indirect,
+        steps: sharedSteps,
+      };
       for (const l of own) {
-        const part = l.pool ? Math.round((shared * l.amount_cents) / indirect) : 0;
+        if (l.key.startsWith("bonus:")) {
+          const counted = own.filter((x) => x.revenue && x.cost_center_id === l.cost_center_id);
+          const basis = counted.reduce((t, x) => t + x.amount_cents, 0);
+          l.values = {
+            ...shareOf(part, l.amount_cents),
+            share_percent: basis / revenue,
+            share_basis: basis,
+            rounding_cents: l.amount_cents - Math.round((basis / revenue) * bonus),
+          };
+        }
+        const counted = l.pool ? Math.round((shared * l.amount_cents) / indirect) : 0;
         bonus_lines.push({
           bonus: b.id!,
           line: l.id!,
-          counted_cents: l.pool ? part : l.key.startsWith("bonus:") ? 0 : l.amount_cents,
-          counted_explanation: l.pool
-            ? `${formatCents(part)} = ${formatCents(shared)} shared costs × ${formatCents(l.amount_cents)} ${l.name} ÷ ${formatCents(indirect)} indirect costs\n${formatCents(shared)} shared costs = 15% shared cost rate × ${formatCents(direct)} bonus MTDC`
+          counted_cents: l.pool ? counted : l.key.startsWith("bonus:") ? 0 : l.amount_cents,
+          counted: l.pool
+            ? {
+                ...shareOf(offeringShared, counted),
+                share_percent: l.amount_cents / indirect,
+                share_basis: l.amount_cents,
+                rounding_cents: counted - Math.round((l.amount_cents / indirect) * shared),
+              }
             : null,
-          left_out_explanation: l.pool
-            ? `${formatCents(l.amount_cents)}: indirect costs never count in a bonus base; shared costs take their place`
-            : l.key.startsWith("bonus:")
-              ? `${formatCents(l.amount_cents)}: bonuses and their taxes never count in a bonus base`
-              : null,
+          left_out_reason: l.pool ? "indirect_costs" : l.key.startsWith("bonus:") ? "bonus" : null,
         });
       }
     }
@@ -728,8 +831,8 @@ function bonusesOf(offerings: ReportOffering[], lines: PlanLine[], bonuses: Resu
 }
 
 const doublehanded = linesOf(doublehandedOfferings, 700_000, true);
-/** Doublehanded's lines, each offering with its share of the director's bonus, explained down to its term's. */
-export const doublehandedLines = withBonusesExplained(doublehanded.lines, doublehandedOfferings, doublehanded.bonuses);
+/** Doublehanded's lines, each offering with its share of the director's bonus. */
+export const doublehandedLines = doublehanded.lines;
 /** What Doublehanded's director's bonus bases count. */
 export const doublehandedBonus = doublehanded.bonus;
 

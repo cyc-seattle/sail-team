@@ -2,9 +2,8 @@ import type { ReactNode } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 /**
- * A figure that opens on hover, a click or a tap, as Warning Mark does, to how platform calculated it: its explanation
- * as stored, one step a line, the result first. Just the figure when it has none, as in results from before platform
- * explained them.
+ * A figure that opens on hover, a click or a tap, as Warning Mark does, to how it's calculated, one step a line, the
+ * result first. Just the figure when it has none, such as an entered amount.
  */
 export function Figure({
   how,

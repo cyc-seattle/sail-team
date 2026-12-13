@@ -269,7 +269,7 @@ export const ShowsItsStatement: Story = {
   },
 };
 
-/** One offering's bonus opens to its share, then its term's bonus at its rate of the term's bonus base. */
+/** One offering's bonus opens to its share of its program's part, then its term's bonus at its rate of the bonus base. */
 export const BonusExplained: Story = {
   args: { show: "offering:J-Pod-Spring" },
   play: async ({ canvas }) => {
@@ -277,7 +277,7 @@ export const BonusExplained: Story = {
     const bonus = within(statement).getByRole("row", { name: /7230 Bonuses/ });
     await userEvent.click(within(bonus).getByRole("button"));
     await expect(await screen.findByRole("dialog", { name: "How Bonuses is calculated" })).toHaveTextContent(
-      /Spring bonus = 90% × \$[\d,.]+ bonus base$/,
+      /= 90% × \$[\d,.]+ bonus base in Spring$/,
     );
   },
 };

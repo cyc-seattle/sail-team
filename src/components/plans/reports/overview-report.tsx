@@ -9,7 +9,6 @@ import {
   netOperatingIncomeOf,
   type Activity,
   type YearTotals,
-  type Explained,
   type OverviewRow,
   type Per,
   type PlanWarning,
@@ -97,10 +96,6 @@ function OperationsLink({ setId, hash, children }: { setId: string; hash: string
 // What an area spends outside its programs, such as its director's time, when platform charges it to the area itself.
 const CHARGED = "Outside its programs";
 
-/** A P&L row's revenue explanation, only where the figure is its own, so an explanation never sits beside another number. */
-const howOf = (row: Explained | undefined, steps: Steps) =>
-  row?.revenue_cents === steps.revenue_cents ? row.revenue_explanation : null;
-
 /**
  * Every program from revenue to net, in a Steps Table: by name, each under its area's subtotal, then, in all, other
  * revenue, what's not charged to a program, and the net operating income; by any figure, one ranked list.
@@ -112,7 +107,6 @@ function Programs({
   offerings,
   operations,
   warnings,
-  explained,
   per,
 }: {
   setId: string;
@@ -122,7 +116,6 @@ function Programs({
   offerings: Record<string, ReportOffering[]>;
   operations: { other: Steps; organization: Steps };
   warnings: PlanWarning[];
-  explained: Map<string, Explained>;
   per: Per;
 }) {
   const isCharged = (s: Steps) => s.revenue_cents !== 0 || s.direct_cents !== 0 || s.indirect_cents !== 0;
@@ -144,7 +137,7 @@ function Programs({
         context: area.name,
         steps: p,
         offerings: listed,
-        how: p.product_id ? howOf(explained.get(`product:${p.product_id}`), p) : null,
+        how: p.revenue_how ?? null,
       };
     });
     const add = (field: keyof Steps) => (programs[area.report] ?? []).reduce((t, p) => t + p[field], 0);
@@ -166,7 +159,7 @@ function Programs({
       label: area.name,
       steps: area,
       offerings: all,
-      how: howOf(explained.get(`program_area:${area.report}`), area),
+      how: area.revenue_how ?? null,
       rows: isCharged(charged)
         ? [
             ...own,
@@ -343,8 +336,6 @@ export interface OverviewReportProps {
   activity: Activity;
   /** The year as Form 990 groups it, with each report's part of program service revenue and program services. */
   form990?: { year: YearTotals; areas: Form990Area[] } | null;
-  /** Each program area's and program's P&L row, whose explanations their revenue opens to. */
-  explained?: Map<string, Explained>;
   /** The salaried positions' keys: a warning about one links to Salaried staff on Inputs. */
   positions?: string[];
   /** Whether Programs shows its money in all, or for each participant or hour of activity. Kept by the report when not given. */
@@ -368,7 +359,6 @@ export function OverviewReport({
   warnings,
   activity,
   form990 = null,
-  explained = new Map(),
   positions = [],
   per,
   onPerChange,
@@ -418,7 +408,6 @@ export function OverviewReport({
           offerings={offerings}
           operations={operations}
           warnings={warnings}
-          explained={explained}
           per={per ?? ownPer}
         />
       </ReportSection>

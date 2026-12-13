@@ -3,13 +3,13 @@ import {
   byTermAndProgram,
   operating,
   stepsOf,
-  type Explained,
   type Per,
   type PlanWarning,
   type ReportOffering,
   type Steps,
 } from "@/model/reports";
 import type { PlanLine } from "@/model/financial-plans";
+import { explainLines } from "@/model/explain";
 import { bonusHowOf, bonusStepsOf, type BonusResults } from "@/model/bonus-base";
 import { about, placeOf, programWarnings } from "@/model/warnings";
 import { NoteInfo } from "../note-info";
@@ -24,8 +24,6 @@ export interface OfferingsTableProps {
   offerings: ReportOffering[];
   /** The program area's lines, which each offering's money, and what's outside its programs, add up. */
   lines: PlanLine[];
-  /** Its programs' P&L rows, by `product:<id>`, whose explanations their revenue opens to. */
-  explained: Map<string, Explained>;
   warnings: PlanWarning[];
   /** The Financial Plan's year, which heads the term that covers the whole year. */
   year?: number | undefined;
@@ -42,16 +40,7 @@ export interface OfferingsTableProps {
  * hour, its hours. Each program's and offering's name links to its revenue and expenses. Given `bonus`, the same
  * rows and columns show what their bonus bases count, each base opening to its bonus.
  */
-export function OfferingsTable({
-  offerings,
-  lines,
-  explained,
-  warnings,
-  year,
-  per,
-  bonus,
-  linkTo,
-}: OfferingsTableProps) {
+export function OfferingsTable({ offerings, lines, warnings, year, per, bonus, linkTo }: OfferingsTableProps) {
   const terms = byTermAndProgram(offerings);
   const showTerms = terms.length > 1 || terms.some((t) => t.term !== null);
   const bonusSteps = bonus ? bonusStepsOf(offerings, operating(lines), bonus) : null;
@@ -75,6 +64,11 @@ export function OfferingsTable({
     const keys = new Set(own.map((o) => o.key));
     return { steps: stepsOf(lines.filter((l) => keys.has(l.cost_center_id ?? ""))) };
   };
+  /** How offerings' revenue is calculated, from their revenue lines. */
+  const revenueHow = (own: ReportOffering[]) => {
+    const keys = new Set(own.map((o) => o.key));
+    return explainLines(operating(lines).filter((l) => l.revenue && keys.has(l.cost_center_id ?? "")));
+  };
   const keys = new Set(offerings.map((o) => o.key));
   const charged = stepsOf(lines.filter((l) => !keys.has(l.cost_center_id ?? "")));
   const anyCharged = charged.revenue_cents !== 0 || charged.direct_cents !== 0 || charged.indirect_cents !== 0;
@@ -83,8 +77,6 @@ export function OfferingsTable({
     programs.map(({ program, offerings: listed }): StepsRow => {
       const product = listed.every((o) => o.product_id === listed[0]?.product_id) ? listed[0]?.product_id : null;
       const money = moneyOf(listed);
-      const steps = money.steps;
-      const row = product && !bonus ? explained.get(`product:${product}`) : undefined;
       return {
         key: `${termName ?? ""} ${program}`,
         name: (
@@ -102,7 +94,7 @@ export function OfferingsTable({
         label: program,
         ...money,
         offerings: listed,
-        how: row && row.revenue_cents === steps?.revenue_cents ? row.revenue_explanation : null,
+        how: product && !bonus ? revenueHow(listed) : null,
         rows: listed.map((o): StepsRow => {
           const money = moneyOf([o]);
           return {
@@ -118,7 +110,7 @@ export function OfferingsTable({
             context: termName ? `${program} · ${termName}` : program,
             ...money,
             offerings: [o],
-            how: !bonus && o.revenue_cents === money.steps?.revenue_cents ? o.revenue_explanation : null,
+            how: bonus ? null : revenueHow([o]),
             offering: o,
           };
         }),

@@ -1,7 +1,7 @@
 // The shapes the Planning reports show, and how they're made from a Financial Plan's results and inputs.
 import { offeringNames, type OfferingInPlan, type PlanActivity } from "@cyc-seattle/platform/planning";
 import type { Plan, PlanLine, PnlRow, ResultWarning, Results } from "./financial-plans.ts";
-import { explainLines, isFixed, sublinesOf, type Subline } from "./explain.ts";
+import { explainLines, kindsOf, sublinesOf, type Subline } from "./explain.ts";
 import { formatCents } from "./money.ts";
 
 /** Lines that are calculated the same way, added up, such as every offering's coach wages. */
@@ -54,6 +54,8 @@ export interface OverviewRow extends Steps {
   sailors: number;
   days: number;
   sailor_days: number;
+  /** How its revenue is calculated. */
+  revenue_how?: string | null;
 }
 
 export type SortKey = "name" | "revenue_cents" | "direct_cents" | "gross_margin_cents" | "indirect_cents" | "net_cents";
@@ -162,9 +164,9 @@ export interface ReportOffering {
   expense_cents?: number;
   /** Its MTDC, which its share of indirect costs is by, from the results. */
   mtdc_cents?: number;
-  /** How its revenue, expenses and break even are calculated, from the results. None in older results. */
-  revenue_explanation?: string | null;
-  expense_explanation?: string | null;
+  /** Its MTDC ÷ every program's, which its indirect costs are a share of, from the results. None in older results. */
+  indirect_share_percent?: number | null;
+  /** How its break even is found, from the results. */
   breakeven_explanation?: string | null;
   days: number;
   /**
@@ -272,15 +274,30 @@ export function byTermAndProgram(offerings: ReportOffering[]): TermGroup[] {
   });
 }
 
-export type Explained = Pick<PnlRow, "revenue_cents" | "expense_cents"> &
-  Partial<Pick<PnlRow, "revenue_explanation" | "expense_explanation">>;
+/** A P&L row's MTDC share, which its indirect costs are, with every program's MTDC, which it's out of. */
+export type Explained = Partial<Pick<PnlRow, "mtdc_cents" | "indirect_share_percent">> & {
+  program_mtdc_cents?: number;
+};
 
-/** Each product's and program area's P&L row, by `product:<id>` or `program_area:<id>`, for their explanations. */
-export function pnlRows(pnl: (Pick<PnlRow, "level" | "subject_id"> & Explained)[]): Map<string, Explained> {
+/**
+ * Each offering's, product's and program area's P&L row, by `offering:<id>`, `product:<id>` or `program_area:<id>`,
+ * for its MTDC share of `programMtdc`, every program's.
+ */
+export function pnlRows(
+  pnl: (Pick<PnlRow, "level" | "subject_id"> & Explained)[],
+  programMtdc?: number,
+): Map<string, Explained> {
   return new Map(
     pnl
-      .filter((p) => p.level === "product" || p.level === "program_area")
-      .map((p) => [`${p.level}:${p.subject_id}`, p]),
+      .filter((p) => p.level !== "program_area_term")
+      .map((p) => [
+        `${p.level}:${p.subject_id}`,
+        {
+          mtdc_cents: p.mtdc_cents,
+          indirect_share_percent: p.indirect_share_percent ?? null,
+          ...(programMtdc === undefined ? {} : { program_mtdc_cents: programMtdc }),
+        } as Explained,
+      ]),
   );
 }
 
@@ -327,6 +344,8 @@ export interface ProgramRow extends Steps {
   area_name: string;
   /** Its product's id, whose P&L row explains its figures. */
   product_id: string | null;
+  /** How its revenue is calculated. */
+  revenue_how?: string | null;
 }
 
 /** Each program's revenue, direct costs and indirect costs, from its offerings' lines, A to Z. */
@@ -343,6 +362,7 @@ export function programRows(
       area_name: area.name,
       product_id: own.find((o) => o.product_id)?.product_id ?? null,
       ...stepsOf(lines.filter((l) => keys.has(l.cost_center_id ?? ""))),
+      revenue_how: revenueHowOf(lines.filter((l) => keys.has(l.cost_center_id ?? ""))),
     };
   });
 }
@@ -690,7 +710,15 @@ type Line = Pick<
   Partial<
     Pick<
       PlanLine,
-      "explanation" | "cost_center_id" | "cost_center_type" | "source" | "pool" | "cogs" | "account_parent"
+      | "explanation"
+      | "values"
+      | "kind"
+      | "cost_center_id"
+      | "cost_center_type"
+      | "source"
+      | "pool"
+      | "cogs"
+      | "account_parent"
     >
   >;
 
@@ -707,6 +735,9 @@ export const operating = <T extends Line>(lines: T[]) => lines.filter((l) => !l.
 export const isShare = (line: Pick<PlanLine, "key">) => line.key.startsWith("pool:");
 
 const sum = (lines: Pick<PlanLine, "amount_cents">[]) => lines.reduce((total, l) => total + l.amount_cents, 0);
+
+/** How lines' revenue is calculated, from its values: none when it isn't one kind in one unit. */
+export const revenueHowOf = (lines: Line[]) => explainLines(operating(lines).filter((l) => l.revenue));
 
 /** Lines' revenue, direct costs, and indirect costs. */
 export function stepsOf(lines: Line[]): Steps {
@@ -757,38 +788,6 @@ export function offeringsFor(show: StatementFor, offerings: ReportOffering[]): R
   return null;
 }
 
-const ratePercent = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 2 });
-
-/**
- * Lines with each offering's share of a bonus explained down to its term's bonus, in one more step: the bonus rate ×
- * the term's bonus base, as platform stored them, rather than every program's base. Platform explains the bonus
- * itself from cyc-seattle/platform#508 on, so a share explained in more than one step stays as it is.
- */
-export function withBonusesExplained<T extends Line>(
-  lines: T[],
-  offerings: Pick<ReportOffering, "key" | "term_id" | "term">[],
-  bonuses: Pick<Results["bonuses"][number], "owner" | "term_id" | "bonus_cents" | "bonus_rate" | "net_cents">[],
-): T[] {
-  const termOf = new Map(offerings.map((o) => [o.key, o]));
-  return lines.map((line) => {
-    if (
-      !line.key.startsWith("bonus:") ||
-      !line.cost_center_id ||
-      !line.explanation ||
-      line.explanation.includes("\n")
-    ) {
-      return line;
-    }
-    const offering = termOf.get(line.cost_center_id);
-    const term_id = offering?.term_id ?? null;
-    const bonus = bonuses.find((b) => `bonus:${b.owner}` === line.key && b.term_id === term_id);
-    if (!bonus || bonus.bonus_rate === null) return line;
-    const name = offering?.term ? `${offering.term} bonus` : "bonus";
-    const step = `${formatCents(bonus.bonus_cents)} ${name} = ${ratePercent.format(bonus.bonus_rate)} × ${formatCents(bonus.net_cents)} bonus base`;
-    return { ...line, explanation: `${line.explanation}\n${step}` };
-  });
-}
-
 const byNumber = (a: AccountAmount, b: AccountAmount) =>
   (a.number ?? "\uffff").localeCompare(b.number ?? "\uffff", undefined, { numeric: true }) ||
   a.name.localeCompare(b.name);
@@ -801,7 +800,7 @@ const isEntered = (line: Pick<PlanLine, "key">) => line.key.startsWith("budget:"
 
 /**
  * Lines added up, largest first: each offering's own under one line by name, then by program and offering, so no
- * explanation sums many offerings; and the rest by name and explanation, such as a program cost's shares.
+ * explanation sums many offerings; and the rest by name and kind, such as a program cost's shares.
  */
 export function lineAmounts(lines: Line[], offerings: OfferingNames = new Map()): LineAmount[] {
   const onOffering = (l: Line) =>
@@ -819,7 +818,7 @@ export function lineAmounts(lines: Line[], offerings: OfferingNames = new Map())
         .map((l, i) => ({
           key: `${l.cost_center_id} ${i}`,
           name: offerings.get(l.cost_center_id!)!.name,
-          explanation: l.explanation ?? null,
+          explanation: explainLines([l]),
           cents: l.amount_cents,
         }));
       return leaves.length
@@ -837,17 +836,12 @@ export function lineAmounts(lines: Line[], offerings: OfferingNames = new Map())
   ].sort((a, b) => b.cents - a.cents || a.name.localeCompare(b.name));
 }
 
-/** Lines with the same name and explanation, added up. */
+/** Lines of one kind, added up. */
 function grouped(lines: Line[]): LineAmount[] {
-  const groups = new Map<string, Line[]>();
-  for (const line of lines) {
-    const id = `${line.name}\n${line.explanation ?? ""}`;
-    groups.set(id, [...(groups.get(id) ?? []), line]);
-  }
-  return [...groups.values()].map((own) => ({
-    name: own[0]!.name,
-    explanation: own.every(isFixed) ? null : (own[0]!.explanation ?? null),
-    cents: sum(own),
+  return kindsOf(lines, (l) => l).map(({ name, items }) => ({
+    name,
+    explanation: explainLines(items),
+    cents: sum(items),
   }));
 }
 
@@ -879,6 +873,7 @@ export function overviewRows(
       report: reportKey(plan),
       name: reportName(plan),
       ...stepsOf(lines.filter((l) => l.plan === plan.id)),
+      revenue_how: revenueHowOf(lines.filter((l) => l.plan === plan.id)),
       offerings: own.length,
       sailors: own.reduce((total, o) => total + o.estimated, 0),
       days: own.reduce((total, o) => total + o.days, 0),
@@ -1031,6 +1026,45 @@ export function reportOffering(
   };
 }
 
+/** What `enrollment` brings in, against what it costs: "29 enrollment: $12,180.00 in fees covers $12,132.13 in costs". */
+function feesStep(label: string, revenue: number, costs: number): string {
+  return revenue >= costs
+    ? `${label}: ${formatCents(revenue)} in fees covers ${formatCents(costs)} in costs`
+    : `${label}: ${formatCents(revenue)} in fees is ${formatCents(costs - revenue)} short of ${formatCents(costs)}`;
+}
+
+/**
+ * How an offering's break even is found, from the fees and costs platform stored at it and at one fewer, or at its
+ * capacity when it never breaks even. Platform's own words for results with none.
+ */
+export function breakevenOf(
+  o: Pick<ReportOffering, "capacity">,
+  row: Partial<
+    Pick<
+      PnlRow,
+      | "breakeven_enrollment"
+      | "breakeven_explanation"
+      | "breakeven_revenue_cents"
+      | "breakeven_costs_cents"
+      | "short_revenue_cents"
+      | "short_costs_cents"
+    >
+  >,
+): string | null {
+  if (row.breakeven_revenue_cents == null || row.breakeven_costs_cents == null)
+    return row.breakeven_explanation ?? null;
+  const at = row.breakeven_enrollment;
+  if (at == null) {
+    return feesStep(`${o.capacity} enrollment, its capacity`, row.breakeven_revenue_cents, row.breakeven_costs_cents);
+  }
+  return [
+    feesStep(`${at} enrollment`, row.breakeven_revenue_cents, row.breakeven_costs_cents),
+    ...(row.short_revenue_cents == null || row.short_costs_cents == null
+      ? []
+      : [feesStep(`${at - 1} enrollment`, row.short_revenue_cents, row.short_costs_cents)]),
+  ].join("\n");
+}
+
 /** Offerings with their allocated capacity and the enrollment they need to pay for themselves, from the results. */
 export function withResults(
   offerings: ReportOffering[],
@@ -1041,7 +1075,14 @@ export function withResults(
     Partial<
       Pick<
         PnlRow,
-        "mtdc_cents" | "revenue_explanation" | "expense_explanation" | "breakeven_explanation" | "activity_hours"
+        | "mtdc_cents"
+        | "indirect_share_percent"
+        | "breakeven_explanation"
+        | "breakeven_revenue_cents"
+        | "breakeven_costs_cents"
+        | "short_revenue_cents"
+        | "short_costs_cents"
+        | "activity_hours"
       >
     >)[],
 ): ReportOffering[] {
@@ -1055,9 +1096,8 @@ export function withResults(
       revenue_cents: row?.revenue_cents ?? 0,
       expense_cents: row?.expense_cents ?? 0,
       mtdc_cents: row?.mtdc_cents ?? 0,
-      revenue_explanation: row?.revenue_explanation ?? null,
-      expense_explanation: row?.expense_explanation ?? null,
-      breakeven_explanation: row?.breakeven_explanation ?? null,
+      indirect_share_percent: row?.indirect_share_percent ?? null,
+      breakeven_explanation: row ? breakevenOf(o, row) : null,
       activity_hours: row?.activity_hours ?? null,
     };
   });

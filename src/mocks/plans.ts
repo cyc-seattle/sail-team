@@ -1,6 +1,6 @@
 // A made-up club's 2027 Financial Plans, for local work, stories, and tests. Never real club figures. Their results
 // come from platform's own engine, run on these rows the way platform's hook runs it, so they always add up.
-import { computePlan, type PlanData } from "@cyc-seattle/platform/planning";
+import { computePlan, type How, type PlanData } from "@cyc-seattle/platform/planning";
 
 type Row = Record<string, unknown>;
 
@@ -862,6 +862,9 @@ const rowsOf = (planIds: string[], table: string) => planIds.flatMap((p) => copi
 /** The engine platform runs now. */
 export const engine = "1.39.0+engine.0a1b2c3d4e5f";
 
+/** A decimal, which Directus returns as a string. */
+const decimal = (value: number | null | undefined) => (value == null ? null : String(value));
+
 function results(setRow: Row, calculatedAt: string, platformVersion: string | null): Record<string, Row[]> {
   const own = plans.filter((p) => p.set === setRow);
   const planIds = own.map((p) => p.id);
@@ -907,6 +910,29 @@ function results(setRow: Row, calculatedAt: string, platformVersion: string | nu
     };
   };
   const setId = setRow["id"];
+  // A share's values, linked to its whole, as platform's hook stores them (cyc-seattle/platform#554).
+  const shareFields = (how: How | null) => {
+    const whole = how?.calculated_as === "share" ? how.whole : null;
+    return {
+      shared_cost_id: whole && "shared_cost_index" in whole ? `${setId}-shared-${whole.shared_cost_index}` : null,
+      position_result_id: whole && "position_id" in whole ? `${setId}-position-${whole.position_id}` : null,
+      bonus_program_id:
+        whole && "bonus_program_index" in whole ? `${setId}-bonus-program-${whole.bonus_program_index}` : null,
+      share_percent: decimal(whole ? how!.share_percent : null),
+      share_basis: decimal(whole ? how!.share_basis : null),
+      rounding_cents: how?.rounding_cents || null,
+    };
+  };
+  const howFields = (how: How) => ({
+    calculated_as: how.calculated_as,
+    quantity: decimal(how.quantity),
+    quantity_unit: how.quantity_unit,
+    unit_rate_cents: decimal(how.unit_rate_cents),
+    percent_rate: decimal(how.percent_rate),
+    percent_of_cents: how.percent_of_cents,
+    percent_of: how.percent_of,
+    ...shareFields(how),
+  });
   return {
     plan_results: [
       {
@@ -924,12 +950,32 @@ function results(setRow: Row, calculatedAt: string, platformVersion: string | nu
         indirect_cost_rate: out.organization.indirect.indirect_cost_rate?.toString() ?? null,
       },
     ],
+    plan_result_shared_costs: out.shared_costs.map((c, i) => ({
+      id: `${setId}-shared-${i}`,
+      financial_plan_id: setId,
+      plan_id: ownerOf(c.cost_center_type, c.cost_center_id) ?? null,
+      name: c.name,
+      amount_cents: c.amount_cents,
+      split_by: c.split_by,
+      split_total: String(c.split_total),
+      ...howFields(c.how),
+    })),
+    plan_result_positions: out.positions.map((p) => ({
+      id: `${setId}-position-${p.position_id}`,
+      financial_plan_id: setId,
+      position_id: p.position_id,
+      name: p.name,
+      salary_cents: p.salary_cents,
+      salaried_coaching_hours: String(p.salaried_coaching_hours),
+      booking_hours: String(p.booking_hours),
+    })),
     plan_result_lines: out.lines.map((l, i) => ({
       id: `${setId}-line-${i}`,
       financial_plan_id: setId,
       plan_id: ownerOf(l.cost_center_type, l.cost_center_id) ?? null,
       line: l.line_key,
       line_name: l.line_name,
+      line_kind: l.line_kind,
       cost_center_id: l.cost_center_id,
       cost_center_type: l.cost_center_type,
       amount_cents: l.amount_cents,
@@ -937,13 +983,14 @@ function results(setRow: Row, calculatedAt: string, platformVersion: string | nu
       explanation: l.explanation,
       account_id: accountOf(l.account_id),
       pool_id: l.pool_id,
+      ...howFields(l.how),
     })),
     plan_result_pnl: out.pnl.map((p) => ({
       financial_plan_id: setId,
       plan_id: ownerOf(p.level, p.subject_id) ?? null,
       level: p.level,
       subject_id: p.subject_id,
-      name: p.subject_id,
+      name: catalog.products.find((x) => x.id === p.subject_id)?.name ?? p.subject_id,
       revenue_cents: p.revenue_cents,
       expense_cents: p.expense_cents,
       mtdc_cents: p.mtdc_cents,
@@ -955,6 +1002,11 @@ function results(setRow: Row, calculatedAt: string, platformVersion: string | nu
       revenue_explanation: p.revenue_explanation,
       expense_explanation: p.expense_explanation,
       breakeven_explanation: p.breakeven_explanation,
+      indirect_share_percent: decimal(p.indirect_share_percent),
+      breakeven_revenue_cents: p.breakeven_revenue_cents,
+      breakeven_costs_cents: p.breakeven_costs_cents,
+      short_revenue_cents: p.short_revenue_cents,
+      short_costs_cents: p.short_costs_cents,
       activity_hours: String(p.activity_hours),
       ...resultTerm(p.term_id),
     })),
@@ -970,13 +1022,13 @@ function results(setRow: Row, calculatedAt: string, platformVersion: string | nu
       bonus_explanation: b.bonus_explanation,
       ...resultTerm(b.term_id),
     })),
-    plan_result_bonus_programs: out.bonus_programs.map((p) => ({
+    plan_result_bonus_programs: out.bonus_programs.map((p, i) => ({
+      id: `${setId}-bonus-program-${i}`,
       financial_plan_id: setId,
       bonus_id: `${setId}-bonus-${p.bonus_index}`,
       product_id: p.product_id,
       revenue_cents: p.revenue_cents,
       direct_cents: p.direct_cents,
-      bonus_mtdc_cents: p.bonus_mtdc_cents,
       // A decimal, which Directus returns as a string.
       shared_cost_rate: String(p.shared_cost_rate),
       shared_cents: p.shared_cents,
@@ -984,6 +1036,8 @@ function results(setRow: Row, calculatedAt: string, platformVersion: string | nu
       bonus_cents: p.bonus_cents,
       shared_explanation: p.shared_explanation,
       bonus_explanation: p.bonus_explanation,
+      share_percent: decimal(p.share_percent),
+      rounding_cents: p.rounding_cents || null,
     })),
     plan_result_bonus_lines: out.bonus_lines.map((b) => ({
       financial_plan_id: setId,
@@ -993,6 +1047,8 @@ function results(setRow: Row, calculatedAt: string, platformVersion: string | nu
       counted_cents: b.counted_cents,
       counted_explanation: b.counted_explanation,
       left_out_explanation: b.left_out_explanation,
+      left_out_reason: b.left_out_reason,
+      ...shareFields(b.how),
     })),
     plan_result_capital: out.capital.map((item) => ({
       financial_plan_id: setId,
@@ -1032,6 +1088,8 @@ const resultTables = Object.fromEntries(
     "plan_result_bonuses",
     "plan_result_bonus_programs",
     "plan_result_bonus_lines",
+    "plan_result_shared_costs",
+    "plan_result_positions",
   ].map((table) => [table, worked.flatMap((r) => r[table] ?? [])]),
 );
 resultTables["plan_results"]!.push({

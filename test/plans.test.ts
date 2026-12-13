@@ -7,7 +7,6 @@ import { addRows, removeRows } from "../src/directus/plan-edits.ts";
 import { handlers } from "../src/mocks/handlers.ts";
 import { ids } from "../src/mocks/plans.ts";
 import type { ListedPlan, PlanLine } from "../src/model/financial-plans.ts";
-import { isFixed } from "../src/model/explain.ts";
 import {
   bonusStatementOf,
   bonusStepsOf,
@@ -524,54 +523,52 @@ describe("salaried hours added and removed on a draft's Inputs", () => {
   });
 });
 
-describe("every row of Revenue and expenses explained (cyc-seattle/sail-team#215)", () => {
+describe("every row of Revenue and expenses explained from its values (cyc-seattle/platform#554)", () => {
   type Account = { number: string | null; name: string };
+  const of = (lines: PlanLine[], account: Account) =>
+    lines.filter((l) => l.account_number === account.number && l.account_name === account.name && l.amount_cents !== 0);
   /**
-   * Why a row with these lines may have no explanation: it's a fixed cost, or its lines are merged across offerings,
-   * which platform will store the values of (cyc-seattle/platform#554); that exemption goes when it does.
+   * Why a row with these lines has no explanation: it's an entered amount (a fixed cost, a capital purchase, an amount
+   * for a date, a salary), or every share of one, or it has no single unit: shares of several wholes with no quantity.
    */
-  const exempt = (lines: PlanLine[], account: Account) => {
-    const own = lines.filter(
-      (l) => l.account_number === account.number && l.account_name === account.name && l.amount_cents !== 0,
+  const exempt = (lines: PlanLine[]) => {
+    const values = lines.map((l) => l.values!);
+    const wholes = new Set(values.map((v) => v.whole?.id));
+    return (
+      values.every((v) => v.calculated_as === "entered") ||
+      (values.every((v) => v.calculated_as === "share") &&
+        wholes.size === 1 &&
+        values[0]!.whole!.steps.length === 0 &&
+        lines.reduce((t, l) => t + l.amount_cents, 0) === values[0]!.whole!.cents) ||
+      (values.every((v) => v.calculated_as === "share" && v.quantity === null) && wholes.size > 1)
     );
-    return own.every(isFixed) || new Set(own.map((l) => l.cost_center_id)).size > 1;
   };
-  /** Each account's and parent's amount that isn't a heading, a subtotal or a row with sublines, and opens to nothing. */
   type Section = ReturnType<typeof activityOf>["operating"];
   /** Each account's and parent's amount that isn't a heading, a subtotal or a row with sublines, and opens to nothing. */
   const unexplained = (lines: PlanLine[]) => (section: Section) =>
     section.groups.flatMap((g) => [
-      ...(g.own !== undefined && g.own !== 0 && !g.ownSublines && !g.ownExplanation && !exempt(lines, g.parent!)
+      ...(g.own !== undefined && g.own !== 0 && !g.ownSublines && !g.ownExplanation && !exempt(of(lines, g.parent!))
         ? [`${g.parent?.name} (own)`]
         : []),
       ...g.accounts
-        .filter((a) => a.cents !== 0 && !a.sublines && !a.explanation && !exempt(lines, a))
+        .filter((a) => a.cents !== 0 && !a.sublines && !a.explanation && !exempt(of(lines, a)))
         .map((a) => a.name),
     ]);
-  /** Every explanation in a section: its rows' and their sublines'. */
-  const explanations = (section: Section) =>
-    section.groups.flatMap((g) => [
-      g.ownExplanation,
-      ...(g.ownSublines ?? []).map((l) => l.explanation),
-      ...g.accounts.flatMap((a) => [a.explanation, ...(a.sublines ?? []).map((l) => l.explanation)]),
-    ]);
-  /** Every explanation in a split section: its rows' and their sublines'. */
-  const splitExplanations = (section: SplitSection) =>
-    section.groups.flatMap((g) =>
-      [...(g.own ? [g.own] : []), ...g.accounts].flatMap((a) => [
-        a.excludedHow,
-        a.includedHow,
-        ...(a.sublines ?? []).flatMap((l) => [l.excludedHow, l.includedHow]),
-      ]),
-    );
-  const bonusUnexplained = (lines: PlanLine[]) => (section: SplitSection) =>
+  /**
+   * Each account in a split section whose included amount opens to nothing, unless it's exempt. What a bonus base
+   * counts of an indirect cost is a share of its offering's shared costs, so across offerings it's shares of several.
+   */
+  const splitUnexplained = (lines: PlanLine[], bonus: boolean) => (section: SplitSection, i: number) =>
     section.groups.flatMap((g) =>
       [...(g.own ? [g.own] : []), ...g.accounts]
-        .filter((a) => !a.sublines && !exempt(lines, a))
-        .flatMap((a) => [
-          ...(a.excluded !== 0 && !a.excludedHow ? [`${a.name} excluded`] : []),
-          ...(a.included !== 0 && !a.includedHow ? [`${a.name} included`] : []),
-        ]),
+        .filter((a) => !a.sublines && a.included !== 0 && !a.includedHow)
+        .filter((a) => {
+          // Revenue, direct costs, then indirect costs, which are a pool's lines.
+          const own = of(lines, a).filter((l) => !l.revenue === i > 0 && l.key.startsWith("pool:") === (i === 2));
+          const offerings = new Set(own.map((l) => l.cost_center_id));
+          return !exempt(own) && !(bonus && i === 2 && offerings.size > 1);
+        })
+        .map((a) => a.name),
     );
 
   it("at the area, each program and each offering, in the net and the bonus base", async () => {
@@ -579,6 +576,7 @@ describe("every row of Revenue and expenses explained (cyc-seattle/sail-team#215
     const { offerings } = await inputs(ids.budget);
     const own = offerings[ids.summer] ?? [];
     const lines = results!.lines.filter((l) => l.plan === ids.summerBudget);
+    expect(lines.every((l) => l.values)).toBe(true);
     const levels: [string, typeof own, BonusLevel][] = [
       ["area", own, { kind: "area" }],
       ...[...new Set(own.map((o) => o.program))].map((program): [string, typeof own, BonusLevel] => [
@@ -594,18 +592,14 @@ describe("every row of Revenue and expenses explained (cyc-seattle/sail-team#215
       const shown = lines.filter((l) => keys.has(l.cost_center_id ?? ""));
       const statement = netStatementOf(operating(shown), null);
       const sections = [statement.revenue, statement.direct, statement.indirect];
-      expect(sections.flatMap(bonusUnexplained(shown)), `${name}, net`).toEqual([]);
-      expect(
-        sections.flatMap(splitExplanations).filter((e) => e?.includes(" offerings")),
-        `${name}, net`,
-      ).toEqual([]);
+      expect(sections.flatMap(splitUnexplained(shown, false)), `${name}, net`).toEqual([]);
       if (!hasBonus(listed, results!)) continue;
       const bonus = bonusStatementOf(operating(lines), listed, level, results!)!;
       bonusViews += 1;
-      const bonusMissing = [bonus.revenue, bonus.direct, bonus.indirect].flatMap(bonusUnexplained(shown));
+      const bonusMissing = [bonus.revenue, bonus.direct, bonus.indirect].flatMap(splitUnexplained(shown, true));
       expect(bonusMissing, `${name}, bonus base`).toEqual([]);
-      expect(bonus.indirect.rate?.how, `${name}, shared costs`).toBeTruthy();
       expect(bonus.bottom.how, `${name}, bonus`).toBeTruthy();
+      if (level.kind !== "area") expect(bonus.indirect.rate?.how, `${name}, shared costs`).toBeTruthy();
     }
     expect(bonusViews).toBeGreaterThan(0);
   });
@@ -615,10 +609,9 @@ describe("every row of Revenue and expenses explained (cyc-seattle/sail-team#215
     const activity = activityOf(results!.lines);
     const sections = [activity.operating, activity.variable, activity.administrative, activity.outside];
     expect(sections.flatMap(unexplained(results!.lines))).toEqual([]);
-    expect(sections.flatMap(explanations).filter((e) => e?.includes(" offerings"))).toEqual([]);
   });
 
-  it("but not a row with sublines, which only adds them up, nor a fixed cost", async () => {
+  it("but not a row with sublines, which only adds them up, nor an entered amount", async () => {
     const { results } = await plan(ids.budget);
     const activity = activityOf(results!.lines);
     const accounts = [activity.operating, activity.variable, activity.administrative, activity.outside].flatMap((s) =>
@@ -626,18 +619,26 @@ describe("every row of Revenue and expenses explained (cyc-seattle/sail-team#215
     );
     expect(accounts.some((a) => a.sublines)).toBe(true);
     expect(accounts.filter((a) => a.sublines && a.explanation)).toEqual([]);
-    const fixed = accounts.filter((a) => {
-      const own = results!.lines.filter((l) => l.account_name === a.name && l.amount_cents !== 0);
-      return own.length > 0 && own.every(isFixed);
+    const entered = accounts.filter((a) => {
+      const own = of(results!.lines, a);
+      return own.length > 0 && own.every((l) => l.values?.calculated_as === "entered");
     });
-    expect(fixed.length).toBeGreaterThan(0);
-    expect(fixed.filter((a) => !a.sublines && a.explanation).map((a) => a.name)).toEqual([]);
+    expect(entered.length).toBeGreaterThan(0);
+    expect(entered.filter((a) => !a.sublines && a.explanation).map((a) => a.name)).toEqual([]);
   });
 
-  it("with every rate as a percent of an amount, never an amount times a percent", async () => {
+  it("with every rate as a percent of an amount, and a share's percent on its own step", async () => {
     const { results } = await plan(ids.budget);
-    const steps = results!.lines.flatMap((l) => l.explanation?.split("\n") ?? []);
+    const lines = results!.lines.filter((l) => l.plan === ids.summerBudget);
+    const steps = netStatementOf(operating(lines), null)
+      .direct.groups.flatMap((g) =>
+        g.accounts.flatMap((a) => [a.includedHow, ...(a.sublines ?? []).map((l) => l.includedHow)]),
+      )
+      .flatMap((how) => how?.split("\n") ?? []);
     expect(steps.some((s) => / = [\d.]+% × \$/.test(s))).toBe(true);
+    expect(steps.some((s) => /^[\d.]+% = /.test(s))).toBe(true);
     expect(steps.filter((s) => /\$[\d,.]+[^×\n]* × [\d.]+%/.test(s))).toEqual([]);
+    // Never multiplied and divided by hours in one step.
+    expect(steps.filter((s) => /hours.*÷.*hours/.test(s) && s.includes(" × "))).toEqual([]);
   });
 });

@@ -1,5 +1,7 @@
 import type { Pnl, RevenueSource } from "@cyc-seattle/platform/planning";
 import { formatDay } from "./dates.ts";
+import type { Values, Whole } from "./explain.ts";
+import type { BonusProgramRow } from "./values.ts";
 
 /** A Financial Plan: the organization's plan for a year, a draft, frozen, or a checkpoint of a draft. */
 export interface FinancialPlanSummary {
@@ -219,7 +221,11 @@ export interface PlanLine {
    * the pool is gone. Results calculated before cyc-seattle/platform#478 may have none.
    */
   pool: { id: string; name: string | null } | null;
-  /** How the engine calculated it, such as "Guppies: hours × Instructor's rate". */
+  /** Its kind, the same on every offering, which lines added up across offerings are grouped by. None in older results. */
+  kind?: string | null;
+  /** What its amount is calculated from (cyc-seattle/platform#554). None in results from before platform stored them. */
+  values?: Values | null;
+  /** Platform's words for how it's calculated, shown whole only where it has no values, and never read. */
   explanation: string | null;
   plan: string | null;
 }
@@ -252,13 +258,15 @@ export interface PnlRow extends ResultTerm {
   allocated_capacity: number | null;
   /** The fewest enrollments at which an offering pays for itself. Null when it doesn't even when full. */
   breakeven_enrollment: number | null;
-  /**
-   * How its revenue, expenses and break even are calculated, the result first, one step a line. None in results from
-   * before platform explained them (cyc-seattle/platform#475), and no break even's for a product or program area.
-   */
-  revenue_explanation: string | null;
-  expense_explanation: string | null;
-  breakeven_explanation: string | null;
+  /** Its programs' MTDC ÷ every program's, which its indirect costs are a share of. None in older results. */
+  indirect_share_percent?: number | null;
+  /** Revenue and costs at break even, or at capacity when it never breaks even, and at one enrollment fewer. */
+  breakeven_revenue_cents?: number | null;
+  breakeven_costs_cents?: number | null;
+  short_revenue_cents?: number | null;
+  short_costs_cents?: number | null;
+  /** Platform's words for how its break even is found, shown whole only in results with no values for it. */
+  breakeven_explanation?: string | null;
   /** Its activities' hours, start to end. None in results from before platform stored them (cyc-seattle/platform#538). */
   activity_hours?: number | null;
   plan: string | null;
@@ -295,27 +303,14 @@ export interface ResultBonus {
   bonus_rate: number | null;
   /** The bonus base it's figured on: its programs' net after their shared costs. */
   net_cents: number;
-  /** How the bonus is calculated from each program's bonus base, the result first, one step a line. */
-  explanation: string | null;
 }
 
 /** One program's part of a bonus: its bonus base, its shared costs, and its part of the bonus (cyc-seattle/platform#552). */
-export interface ResultBonusProgram {
-  /** Its bonus's id. */
-  bonus: string;
-  product_id: string;
-  revenue_cents: number;
-  /** As its bonus base counts them: no scholarships, none of the owner's own salary or its taxes, and no bonus. */
-  direct_cents: number;
-  /** Its MTDC less the owner's own salary and its taxes, which its shared costs are a rate of. */
-  bonus_mtdc_cents: number;
-  /** 0.35 is 35%. */
-  shared_cost_rate: number;
-  shared_cents: number;
-  base_cents: number;
-  bonus_cents: number;
-  shared_explanation: string | null;
-  bonus_explanation: string | null;
+export interface ResultBonusProgram extends Omit<BonusProgramRow, "id"> {
+  /** Its part of the bonus, which its offerings' bonus lines are shares of. */
+  part: Whole;
+  /** Its shared costs, which its offerings' are shares of. */
+  shared: Whole;
 }
 
 /** What a bonus base counts of one line on its offerings, and why it leaves out the rest. */
@@ -328,8 +323,10 @@ export interface ResultBonusLine {
   offering?: string | null;
   /** For an indirect cost, its part of the shared costs, which the base takes in its place. */
   counted_cents: number;
-  counted_explanation: string | null;
-  left_out_explanation: string | null;
+  /** For an indirect cost's part, the share of its offering's shared costs it is. */
+  counted?: Values | null;
+  /** Why the base leaves out the rest of the line, when it leaves out any. */
+  left_out_reason?: "scholarship" | "owner_pay" | "owner_pay_taxes" | "indirect_costs" | "bonus" | null;
 }
 
 /** One planned capital purchase, in the order platform ranks them, with how far the year's money goes. */
