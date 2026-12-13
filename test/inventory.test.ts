@@ -172,10 +172,9 @@ describe("storageByArea", () => {
           { key: "motor", label: "Motors", count: 1, sq_ft: null },
         ],
         used_sq_ft: 80,
-        unmeasured: ["RIB"],
       },
-      { area: yard, lines: [], used_sq_ft: 0, unmeasured: [] },
-      { area: null, lines: [{ key: "other", label: "Other", count: 1, sq_ft: null }], used_sq_ft: 0, unmeasured: [] },
+      { area: yard, lines: [], used_sq_ft: 0 },
+      { area: null, lines: [{ key: "other", label: "Other", count: 1, sq_ft: null }], used_sq_ft: 0 },
     ]);
   });
 });

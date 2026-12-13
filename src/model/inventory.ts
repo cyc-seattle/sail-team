@@ -175,8 +175,6 @@ export interface StorageGroup {
   area: StorageArea | null;
   lines: StorageLine[];
   used_sq_ft: number;
-  /** Boat classes kept here with no area set, so they aren't in `used_sq_ft`. */
-  unmeasured: string[];
 }
 
 /**
@@ -217,7 +215,6 @@ export function storageByArea(
       area,
       lines: [...boatLines, ...otherLines],
       used_sq_ft: boatLines.reduce((sum, l) => sum + (l.sq_ft ?? 0), 0),
-      unmeasured: boatLines.filter((l) => l.sq_ft === null).map((l) => l.label),
     };
   };
   const groups = [...areas].sort(areaOrder).map(groupOf);

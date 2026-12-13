@@ -21,9 +21,10 @@ export interface BoatClassActions {
 
 const pinned = "sticky left-0 z-10 bg-background";
 const DEFAULT_ACCOUNT = "default";
+const byNumber = new Intl.Collator("en-US", { numeric: true });
 
 /**
- * Every boat class: the account its boats' fuel and upkeep are booked to, how many sailors one boat takes, the dry
+ * Every boat class, under the account its boats' fuel and upkeep are booked to: how many sailors one boat takes, the dry
  * storage one takes, and how many CSC has now. A Catalog Writer adds and edits classes here. Rates belong to each plan,
  * so they're on its Assumptions, not here.
  */
@@ -45,6 +46,14 @@ export function BoatClassList({
   const [editing, setEditing] = useState<BoatClass | "new" | null>(null);
   const sorted = sortClasses(classes);
   const accountOf = (c: BoatClass) => accounts.find((a) => a.id === (c.account_id ?? defaultAccountId));
+  const groups = [...accounts]
+    .sort((a, b) => byNumber.compare(a.number, b.number))
+    .map((account): { account: Account | undefined; classes: BoatClass[] } => ({
+      account,
+      classes: sorted.filter((c) => accountOf(c) === account),
+    }))
+    .concat({ account: undefined, classes: sorted.filter((c) => !accountOf(c)) })
+    .filter((g) => g.classes.length > 0);
   return (
     <>
       <ReportSection
@@ -77,13 +86,21 @@ export function BoatClassList({
                 )}
               </TableRow>
             </TableHeader>
-            <TableBody>
-              {sorted.map((c) => {
-                const account = accountOf(c);
-                return (
+            {groups.map((g) => (
+              <TableBody key={g.account?.id ?? "none"}>
+                <TableRow highlight={false} className="bg-muted/50">
+                  <TableHead
+                    scope="rowgroup"
+                    colSpan={actions.canUpdate ? 7 : 6}
+                    className={pinned + " bg-transparent"}
+                  >
+                    {g.account ? `${g.account.number} ${g.account.name}` : "No account"}
+                  </TableHead>
+                </TableRow>
+                {g.classes.map((c) => (
                   <TableRow key={c.id}>
                     <TableCell className={pinned + " font-medium"}>{c.name}</TableCell>
-                    <AccountCells account={account} />
+                    <AccountCells account={g.account} />
                     <TableCell className="text-right tabular-nums">{c.max_capacity}</TableCell>
                     <TableCell className="text-right tabular-nums">{c.footprint_sq_ft ?? "—"}</TableCell>
                     <TableCell className="text-right tabular-nums">{counts.get(c.id) ?? 0}</TableCell>
@@ -108,9 +125,9 @@ export function BoatClassList({
                       </TableCell>
                     )}
                   </TableRow>
-                );
-              })}
-            </TableBody>
+                ))}
+              </TableBody>
+            ))}
           </Table>
         )}
       </ReportSection>

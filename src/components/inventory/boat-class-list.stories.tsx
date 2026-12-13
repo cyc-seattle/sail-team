@@ -22,10 +22,14 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Each class with its account, capacity, area, and the boats CSC has. */
+/** Each class under its account, with its capacity, area, and the boats CSC has. */
 export const Default: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByRole("table", { name: "Boat classes" })).toHaveTextContent("Boat upkeep");
+    await expect(canvas.getAllByRole("rowheader").map((h) => h.textContent)).toEqual([
+      "5110 Powerboats",
+      "5130 Boat upkeep",
+    ]);
   },
 };
 
