@@ -61,7 +61,7 @@ export interface Sort {
   descending: boolean;
 }
 
-/** The Overview's Programs open by name: each program under its area. */
+/** A Steps Table opens by name: each row under the one it is part of. */
 export const defaultSort: Sort = { key: "name", descending: false };
 
 const valueOf = (row: Steps & { name: string }, key: SortKey): number | string =>

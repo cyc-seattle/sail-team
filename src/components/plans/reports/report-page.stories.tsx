@@ -173,13 +173,16 @@ export const WarningsCounted: Story = {
     );
     const listed = canvas.getByRole("table", { name: "Warnings" });
     await expect(listed).toHaveTextContent("More boats than there are");
-    await expect(within(listed).getByRole("link", { name: "Calendar" })).toHaveAttribute(
+    // Each date opens that day on the Calendar.
+    await expect(within(listed).getAllByRole("link", { name: "Mon, Jul 12" })[0]).toHaveAttribute(
       "href",
       "/plans/financial/budget/calendar?day=2027-07-12",
     );
     // The one about capital is marked on Cash's Capital purchases row, not listed.
     await expect(listed).not.toHaveTextContent("Capital");
-    await expect(canvas.getByRole("button", { name: "1 warning" })).toBeVisible();
+    await expect(
+      within(canvas.getByRole("table", { name: "Statement of activity" })).getByRole("button", { name: "1 warning" }),
+    ).toBeVisible();
   },
 };
 

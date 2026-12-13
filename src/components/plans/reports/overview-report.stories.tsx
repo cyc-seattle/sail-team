@@ -38,7 +38,7 @@ type Story = StoryObj<typeof meta>;
 
 const money = (text: string | null) => Number((text ?? "").replace(/[^\d-−]/g, "").replace("−", "-"));
 
-/** Revenue and expenses, as Form 990 groups them, come first, linking to the reports that hold each line. */
+/** Revenue and expenses, as Form 990 groups them, come before the Statement of activity, linking to the reports that hold each line. */
 export const RevenueAndExpensesFirst: Story = {
   play: async ({ canvas }) => {
     const headings = canvas.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
@@ -57,7 +57,9 @@ export const StatementOfActivity: Story = {
   play: async ({ canvas }) => {
     const statement = canvas.getByRole("table", { name: "Statement of activity" });
     const headings = canvas.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    await expect(headings.indexOf("Statement of activity")).toBeLessThan(headings.indexOf("Programs"));
+    // In the order of a program area's report: its programs, then its revenue and expenses.
+    await expect(headings.indexOf("Programs")).toBeLessThan(headings.indexOf("Revenue and expenses"));
+    await expect(headings.indexOf("Revenue and expenses")).toBeLessThan(headings.indexOf("Statement of activity"));
     const amount = (table: HTMLElement, name: string, cell: number) =>
       money(
         within(table)
@@ -101,6 +103,25 @@ export const Programs: Story = {
     // Every share in a column of its own, and no tint among subtotal rows.
     await expect(within(table).getByRole("columnheader", { name: "Revenue, share of all programs" })).toBeVisible();
     await expect([...table.querySelectorAll<HTMLElement>("td")].some((c) => c.style.background)).toBe(false);
+  },
+};
+
+/**
+ * An area's name opens its report at its revenue and expenses, and a program's opens them set to that program, with its
+ * offerings per participant when Programs is.
+ */
+export const ProgramsLinkToTheirStatement: Story = {
+  args: { per: "participant" },
+  play: async ({ canvas }) => {
+    const table = canvas.getByRole("table", { name: "Programs" });
+    await expect(within(table).getByRole("link", { name: "Summer" })).toHaveAttribute(
+      "href",
+      "/plans/financial/budget/summer?per=participant#revenue-and-expenses",
+    );
+    await expect(within(table).getByRole("link", { name: "Guppies" })).toHaveAttribute(
+      "href",
+      "/plans/financial/budget/summer?for=program%3AGuppies&per=participant#revenue-and-expenses",
+    );
   },
 };
 

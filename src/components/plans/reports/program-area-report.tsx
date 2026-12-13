@@ -3,7 +3,7 @@ import type { FixedCost, StaffTime } from "@/model/assumptions";
 import type { ScheduleBlock } from "@/model/schedule";
 import type { Explained, Per, PlanWarning, ProgramSettings, ReportOffering, StatementFor } from "@/model/reports";
 import type { PlanLine } from "@/model/financial-plans";
-import { isFleet, placeOf } from "@/model/warnings";
+import { isFleet, programWarnings } from "@/model/warnings";
 import { BudgetLines, StaffTimeTable } from "../assumptions";
 import { HeldNumber, HeldSelect } from "../held-field";
 import { usePlanEditing } from "../plan-editing";
@@ -139,10 +139,6 @@ function ProgramSettingsList({ program: p }: { program: ProgramSettings }) {
     </dl>
   );
 }
-
-/** The warnings shown on a program: about its settings or its product. */
-const programWarnings = (warnings: PlanWarning[], programId: string | null | undefined) =>
-  programId ? warnings.filter((w) => placeOf(w) === "program" && w.subject === programId) : [];
 
 export interface ProgramAreaReportProps {
   /** The program area's name, such as Summer. */

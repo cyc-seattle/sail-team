@@ -43,7 +43,7 @@ type Story = StoryObj<typeof meta>;
 
 /** Rows of a table, as the cells' text. */
 const rowsOf = (table: HTMLElement) =>
-  [...table.querySelectorAll("tbody tr")].map((r) => [...r.querySelectorAll("td")].map((c) => c.textContent));
+  [...table.querySelectorAll("tbody tr, tfoot tr")].map((r) => [...r.querySelectorAll("td")].map((c) => c.textContent));
 
 /** Offerings run term by term, in the order the terms start, whatever order they were planned in. */
 export const Doublehanded: Story = {
@@ -61,6 +61,18 @@ export const Doublehanded: Story = {
 
 const headsOf = (table: HTMLElement) => [...table.querySelectorAll("thead th")].map((h) => h.textContent);
 const money = ["Revenue", "Direct costs", "Gross margin", "Indirect costs", "Net"];
+const share = (of: string) => `%${of}, share of the program area`;
+/** In all, revenue and each cost have their share beside them. */
+const overall = [
+  "Revenue",
+  share("Revenue"),
+  "Direct costs",
+  share("Direct costs"),
+  "Gross margin",
+  "Indirect costs",
+  share("Indirect costs"),
+  "Net",
+];
 
 /** Choosing how the money shows, from the dropdown beside the heading. */
 const show = async (as: string) => {
@@ -71,13 +83,13 @@ const show = async (as: string) => {
 };
 
 /**
- * In all, just the money; per participant, each offering's fee, target, capacity and break even first. Break even
+ * In all, just the money and its shares; per participant, each offering's fee, target, capacity and break even first. Break even
  * says what it means on hover.
  */
 export const Columns: Story = {
   play: async ({ canvas }) => {
     const table = canvas.getByRole("table", { name: "Offerings" });
-    await expect(headsOf(table)).toEqual(["Offering", ...money]);
+    await expect(headsOf(table)).toEqual(["Offering", ...overall]);
     await show("Per participant");
     await expect(headsOf(table)).toEqual(["Offering", "Fee", "Target", "Capacity", "Break even", ...money]);
     await userEvent.hover(within(table).getByRole("button", { name: "What Break even means" }));
@@ -149,11 +161,41 @@ export const Offerings: Story = {
     ]);
     // Summer's coaches cost more than its sailors pay.
     await expect(rows.find((r) => r[0] === "Summer")?.at(-1)).toMatch(/^−/);
-    await expect(rows.at(-2)).toEqual(["Outside its programs", "$0", "$7,000", "−$7,000", "$0", "−$7,000"]);
+    await expect(rows.at(-2)).toEqual([
+      "Outside its programs",
+      "$0",
+      "0%",
+      "$7,000",
+      "10%",
+      "−$7,000",
+      "$0",
+      "0%",
+      "−$7,000",
+    ]);
     // The same as the revenue and expenses under it.
-    await expect(rows.at(-1)).toEqual(["Total", "$93,000", "$69,400", "$23,600", "$15,600", "$8,000"]);
+    await expect(rows.at(-1)).toEqual(["Total", "$93,000", "", "$69,400", "", "$23,600", "$15,600", "", "$8,000"]);
     const statement = rowsOf(canvas.getByRole("table", { name: "Revenue and expenses" }));
     await expect(statement.find((r) => r[0] === "Total revenue")?.[1]).toBe("$93,000");
+  },
+};
+
+/**
+ * Sorting by Net ranks every offering, highest first, each with its program and term beside it, gross margin and net
+ * tinted by size; pressing it again turns it around.
+ */
+export const OfferingsByNet: Story = {
+  play: async ({ canvas }) => {
+    const table = canvas.getByRole("table", { name: "Offerings" });
+    await userEvent.click(within(table).getByRole("button", { name: "Net" }));
+    await expect(within(table).getByRole("columnheader", { name: "Net" })).toHaveAttribute("aria-sort", "descending");
+    const rows = rowsOf(table);
+    await expect(rows.some((r) => r[0] === "Spring" || r[0] === "Outside its programs")).toBe(false);
+    await expect(rows[0]?.[0]).toMatch(/-Pod · /);
+    const nets = [...table.querySelectorAll("tbody tr")].map((r) =>
+      Number((r.querySelectorAll("td")[8]!.textContent ?? "").replace(/[^\d−]/g, "").replace("−", "-")),
+    );
+    await expect(nets).toEqual([...nets].sort((a, b) => b - a));
+    await expect([...table.querySelectorAll<HTMLElement>("tbody td")].some((c) => c.style.background)).toBe(true);
   },
 };
 
@@ -163,9 +205,18 @@ export const PerParticipant: Story = {
   play: async ({ canvas }) => {
     const rows = rowsOf(canvas.getByRole("table", { name: "Offerings" }));
     await expect(rows[0]?.slice(0, 5)).toEqual(["Spring", "", "34", "48", ""]);
-    // Only offerings, $93,000 over a target of 86; what's outside its programs has no participants.
+    // $93,000 over a target of 86.
     await expect(rows.at(-1)?.slice(0, 6)).toEqual(["Total", "", "86", "128", "", "$1,081"]);
-    await expect(rows.some((r) => r[0] === "Outside its programs")).toBe(false);
+    // What's outside its programs, over every offering's target, $7,000 over 86, with no target of its own.
+    await expect(rows.find((r) => r[0] === "Outside its programs")?.slice(0, 7)).toEqual([
+      "Outside its programs",
+      "",
+      "",
+      "",
+      "",
+      "$0",
+      "$81",
+    ]);
   },
 };
 
@@ -179,7 +230,13 @@ export const PerHour: Story = {
     await expect(rows[0]?.slice(0, 2)).toEqual(["Spring", "165"]);
     // $93,000 over 440 hours.
     await expect(rows.at(-1)?.slice(0, 3)).toEqual(["Total", "440", "$211"]);
-    await expect(rows.some((r) => r[0] === "Outside its programs")).toBe(false);
+    // What's outside its programs, over every offering's hours, $7,000 over 440, with no hours of its own.
+    await expect(rows.find((r) => r[0] === "Outside its programs")?.slice(0, 4)).toEqual([
+      "Outside its programs",
+      "",
+      "$0",
+      "$16",
+    ]);
   },
 };
 

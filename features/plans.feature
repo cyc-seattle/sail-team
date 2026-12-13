@@ -64,7 +64,7 @@ Feature: Seeing the Financial Plans
       Then Planning lists "Budget"
       And Planning no longer lists "Two coaches"
 
-  Rule: A Financial Plan's Overview shows its revenue and expenses as Form 990 groups them, its Statement of activity, and each program from revenue to net
+  Rule: A Financial Plan's Overview shows each program from revenue to net, its revenue and expenses as Form 990 groups them, and its Statement of activity
 
     Scenario: A Financial Plan with an Operations Plan and two Program Plans
       Given I'm a planner who can read plans
