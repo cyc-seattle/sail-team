@@ -23,7 +23,6 @@ import {
   pnlRows,
   divisorOf,
   perUnit,
-  withBonusesExplained,
 } from "../src/model/reports.ts";
 
 const row = (name: string, revenue: number, offerings = 1): OverviewRow => ({
@@ -347,6 +346,7 @@ describe("programRows", () => {
         revenue_cents: 0,
         direct_cents: 80,
         indirect_cents: 0,
+        revenue_how: null,
       },
       {
         name: "K-Pod",
@@ -356,6 +356,7 @@ describe("programRows", () => {
         revenue_cents: 500,
         direct_cents: 200,
         indirect_cents: 50,
+        revenue_how: null,
       },
     ]);
   });
@@ -577,43 +578,42 @@ describe("withResults", () => {
     ]);
   });
 
-  it("gives each offering its row's explanations as stored, and none in results from before platform explained them", () => {
+  it("writes each offering's break even from the fees and costs stored at it, or platform's own words in older results", () => {
+    const row = (subject_id: string, fields: object) => ({
+      level: "offering" as const,
+      subject_id,
+      allocated_capacity: null,
+      revenue_cents: 0,
+      expense_cents: 0,
+      breakeven_enrollment: null,
+      ...fields,
+    });
     const pnl = [
-      {
-        level: "offering" as const,
-        subject_id: "w1",
-        allocated_capacity: null,
+      row("w1", {
         breakeven_enrollment: 9,
-        revenue_cents: 504_000,
-        expense_cents: 300_000,
-        revenue_explanation: "$5,040.00 = $420.00 fee × 12 target enrollment",
-        expense_explanation:
-          "$3,000.00 = $2,500.00 direct costs + $500.00 indirect costs\n$500.00 = 20% × $2,500.00 MTDC",
-        breakeven_explanation: "9 enrollment: $3,780.00 in fees covers $3,000.00 in costs",
-      },
-      {
-        level: "offering" as const,
-        subject_id: "w2",
-        allocated_capacity: null,
-        breakeven_enrollment: null,
-        revenue_cents: 0,
-        expense_cents: 0,
-      },
+        breakeven_revenue_cents: 378_000,
+        breakeven_costs_cents: 300_000,
+        short_revenue_cents: 336_000,
+        short_costs_cents: 345_000,
+      }),
+      row("w2", { breakeven_revenue_cents: 420_000, breakeven_costs_cents: 500_000 }),
+      row("w3", { breakeven_explanation: "9 enrollment: as platform wrote it" }),
     ];
-    expect(withResults([offering("w1"), offering("w2")], pnl)).toMatchObject([
-      {
-        revenue_explanation: "$5,040.00 = $420.00 fee × 12 target enrollment",
-        expense_explanation:
-          "$3,000.00 = $2,500.00 direct costs + $500.00 indirect costs\n$500.00 = 20% × $2,500.00 MTDC",
-        breakeven_explanation: "9 enrollment: $3,780.00 in fees covers $3,000.00 in costs",
-      },
-      { revenue_explanation: null, expense_explanation: null, breakeven_explanation: null },
+    expect(
+      withResults([offering("w1"), offering("w2"), offering("w3"), offering("w4")], pnl).map(
+        (o) => o.breakeven_explanation,
+      ),
+    ).toEqual([
+      "9 enrollment: $3,780.00 in fees covers $3,000.00 in costs\n8 enrollment: $3,360.00 in fees is $90.00 short of $3,450.00",
+      `${offering("w2").capacity} enrollment, its capacity: $4,200.00 in fees is $800.00 short of $5,000.00`,
+      "9 enrollment: as platform wrote it",
+      null,
     ]);
   });
 });
 
 describe("pnlRows", () => {
-  it("finds each program's and program area's row", () => {
+  it("finds each offering's, program's and program area's row", () => {
     const pnl = [
       { level: "offering" as const, subject_id: "w1", revenue_cents: 1, expense_cents: 1 },
       {
@@ -621,25 +621,39 @@ describe("pnlRows", () => {
         subject_id: "guppies",
         revenue_cents: 2,
         expense_cents: 2,
-        revenue_explanation: "p",
       },
       {
         level: "program_area" as const,
         subject_id: "summer",
         revenue_cents: 3,
         expense_cents: 3,
-        revenue_explanation: "a",
       },
     ];
     const rows = pnlRows(pnl);
-    expect([...rows.keys()]).toEqual(["product:guppies", "program_area:summer"]);
+    expect([...rows.keys()]).toEqual(["offering:w1", "product:guppies", "program_area:summer"]);
   });
 });
 
+/** Values for `quantity` of `unit` at `rate`. */
+const atRate = (quantity: number, unit: string, rate: number) => ({
+  calculated_as: "quantity_at_rate" as const,
+  quantity,
+  quantity_unit: unit,
+  unit_rate_cents: rate,
+  percent_rate: null,
+  percent_of_cents: null,
+  percent_of: null,
+  share_percent: null,
+  share_basis: null,
+  whole: null,
+  rounding_cents: 0,
+});
+
 describe("lineAmounts", () => {
-  const line = (name: string, explanation: string | null, center: string, cents: number) => ({
+  const line = (name: string, values: ReturnType<typeof atRate>, center: string, cents: number) => ({
     key: name,
     name,
+    kind: name,
     account_number: null,
     account_name: "Coach wages",
     cost_center_id: center,
@@ -648,19 +662,20 @@ describe("lineAmounts", () => {
     revenue: false,
     capital: false,
     function: null,
-    explanation,
+    values,
+    explanation: null,
   });
 
-  it("adds up lines with the same name and explanation, largest first", () => {
+  it("adds up lines of one kind, largest first, each explained from its values", () => {
     expect(
       lineAmounts([
-        line("Coach wages", "hours × rate", "week-1", 100),
-        line("Coach wages", "hours × rate", "week-2", 150),
-        line("Coaching", "salary", "week-1", 400),
+        line("Coach wages", atRate(5, "hours", 20), "week-1", 100),
+        line("Coach wages", atRate(5, "hours", 30), "week-2", 150),
+        line("Coaching", atRate(4, "hours", 100), "week-1", 400),
       ]),
     ).toEqual([
-      { name: "Coaching", explanation: "salary", cents: 400 },
-      { name: "Coach wages", explanation: "hours × rate", cents: 250 },
+      { name: "Coaching", explanation: "$4.00 = 4 hours at $1.00 an hour", cents: 400 },
+      { name: "Coach wages", explanation: "$2.50 = 10 hours at $0.25 an hour (avg.)", cents: 250 },
     ]);
   });
 });
@@ -671,9 +686,10 @@ describe("lineAmounts on offerings", () => {
     ["g2", { program: "Guppies Sailing", name: "Week 2" }],
     ["y1", { program: "Youth Beginner", name: "Week 1" }],
   ]);
-  const line = (key: string, name: string, explanation: string, center: string, cents: number) => ({
+  const line = (key: string, name: string, values: object, center: string, cents: number) => ({
     key,
     name,
+    kind: key.split(":")[0]!,
     account_number: "5010",
     account_name: "Coach wages",
     cost_center_id: center,
@@ -682,15 +698,16 @@ describe("lineAmounts on offerings", () => {
     revenue: false,
     capital: false,
     function: null,
-    explanation,
+    values: values as ReturnType<typeof atRate>,
+    explanation: null,
   });
 
   it("opens a line on offerings to each program's part, then each offering's, even when two say the same", () => {
     const [wages] = lineAmounts(
       [
-        line("coach_wages:g2", "Coach wages", "$280.00 = 14 Instructor hours × $20.00", "g2", 28_000),
-        line("coach_wages:g1", "Coach wages", "$280.00 = 14 Instructor hours × $20.00", "g1", 28_000),
-        line("coach_wages:y1", "Coach wages", "$500.00 = 25 Instructor hours × $20.00", "y1", 50_000),
+        line("coach_wages:g2", "Coach wages", atRate(14, "hours", 2_000), "g2", 28_000),
+        line("coach_wages:g1", "Coach wages", atRate(14, "hours", 2_000), "g1", 28_000),
+        line("coach_wages:y1", "Coach wages", atRate(25, "hours", 2_000), "y1", 50_000),
       ],
       names,
     );
@@ -703,29 +720,43 @@ describe("lineAmounts on offerings", () => {
           name: "Guppies Sailing",
           cents: 56_000,
           offerings: [
-            { key: "g1 0", name: "Week 1", explanation: "$280.00 = 14 Instructor hours × $20.00", cents: 28_000 },
-            { key: "g2 1", name: "Week 2", explanation: "$280.00 = 14 Instructor hours × $20.00", cents: 28_000 },
+            { key: "g1 0", name: "Week 1", explanation: "$280.00 = 14 hours at $20.00 an hour", cents: 28_000 },
+            { key: "g2 1", name: "Week 2", explanation: "$280.00 = 14 hours at $20.00 an hour", cents: 28_000 },
           ],
         },
         {
           name: "Youth Beginner",
           cents: 50_000,
           offerings: [
-            { key: "y1 0", name: "Week 1", explanation: "$500.00 = 25 Instructor hours × $20.00", cents: 50_000 },
+            { key: "y1 0", name: "Week 1", explanation: "$500.00 = 25 hours at $20.00 an hour", cents: 50_000 },
           ],
         },
       ],
     });
   });
 
-  it("keeps a program cost one line, its shares adding up to the whole cost its explanation states", () => {
-    const whole = "$1,560.00 = 60 hours × $26.00 Senior Instructor";
+  it("keeps a program cost one line, its shares adding up to the whole cost it explains", () => {
+    const whole = {
+      id: "prep",
+      name: "Camp prep",
+      cents: 156_000,
+      basis: { money: true, unit: "own MTDC", of: "offerings' own MTDC" },
+      total: 200_000,
+      steps: ["$1,560.00 = 60 hours at $26.00 an hour"],
+    };
+    const share = {
+      ...atRate(30, "hours", 2_600),
+      calculated_as: "share",
+      share_percent: 0.5,
+      share_basis: 100_000,
+      whole,
+    };
     expect(
       lineAmounts(
-        [line("labor:prep", "Camp prep", whole, "g1", 78_000), line("labor:prep", "Camp prep", whole, "g2", 78_000)],
+        [line("labor:prep", "Camp prep", share, "g1", 78_000), line("labor:prep", "Camp prep", share, "g2", 78_000)],
         names,
       ),
-    ).toEqual([{ name: "Camp prep", explanation: whole, cents: 156_000 }]);
+    ).toEqual([{ name: "Camp prep", explanation: "$1,560.00 = 60 hours at $26.00 an hour", cents: 156_000 }]);
   });
 });
 
@@ -823,60 +854,6 @@ describe("byTermAndProgram", () => {
         ],
       ],
     ]);
-  });
-});
-
-describe("withBonusesExplained", () => {
-  const line = (key: string, cents: number, explanation: string | null, cost_center_id = "spring") => ({
-    key,
-    name: key,
-    account_number: null,
-    account_name: "Account",
-    amount_cents: cents,
-    revenue: false,
-    capital: false,
-    function: "program" as const,
-    cost_center_id,
-    explanation,
-  });
-  const offerings = [
-    { key: "spring", term_id: "t-spring", term: "Spring" },
-    { key: "year", term_id: null, term: null },
-  ];
-  const bonuses = [
-    { owner: "pd", term_id: "t-spring", bonus_cents: 900_000, bonus_rate: 0.9, net_cents: 1_000_000 },
-    { owner: "pd", term_id: null, bonus_cents: 9_000, bonus_rate: 0.9, net_cents: 10_000 },
-  ];
-
-  it("adds one step to a bonus share: its term's bonus, at its rate, of the term's bonus base", () => {
-    const [share, wages] = withBonusesExplained(
-      [
-        line("bonus:pd", 225_000, "$2,250.00 = $9,000.00 bonus × $1,000.00 revenue ÷ $4,000.00 revenue"),
-        line("coach_wages:spring", 100, "x"),
-      ],
-      offerings,
-      bonuses,
-    );
-    expect(share!.explanation).toBe(
-      "$2,250.00 = $9,000.00 bonus × $1,000.00 revenue ÷ $4,000.00 revenue\n$9,000.00 Spring bonus = 90% × $10,000.00 bonus base",
-    );
-    expect(wages!.explanation).toBe("x");
-  });
-
-  it("names no term for offerings in none, and leaves a bonus whose programs' rates differ as it is", () => {
-    const [year] = withBonusesExplained([line("bonus:pd", 100, "a", "year")], offerings, bonuses);
-    expect(year!.explanation).toBe("a\n$90.00 bonus = 90% × $100.00 bonus base");
-    const [mixed] = withBonusesExplained([line("bonus:pd", 100, "a")], offerings, [
-      { ...bonuses[0]!, bonus_rate: null },
-    ]);
-    expect(mixed!.explanation).toBe("a");
-  });
-
-  it("leaves a share platform already explains down to the bonus as it is", () => {
-    const explained =
-      "$2,250.00 = $9,000.00 bonus × $1,000.00 revenue ÷ $4,000.00 revenue\n$9,000.00 = 90% × $10,000.00 bonus base in Spring";
-    const [share] = withBonusesExplained([line("bonus:pd", 225_000, explained)], offerings, bonuses);
-    expect(share!.explanation).toBe(explained);
   });
 });
 

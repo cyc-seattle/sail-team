@@ -211,15 +211,18 @@ export const OfferingExplained: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByText("Calculated by release 22.2.0")).toBeVisible();
     const offerings = canvas.getByRole("table", { name: "Offerings" });
-    const [revenue] = within(offerings).getAllByRole("button", { name: /^\$.*how it's calculated/ });
+    const row = within(offerings)
+      .getAllByRole("row")
+      .find((r) => within(r).queryByRole("link", { name: "J-Pod Spring" }))!;
+    const [revenue] = within(row).getAllByRole("button", { name: /^\$.*how it's calculated/ });
     await userEvent.click(revenue!);
     await expect(await screen.findByRole("dialog", { name: /^How J-Pod · Spring revenue/ })).toHaveTextContent(
-      "fee × 12 target enrollment",
+      /^\$[\d,.]+ = 12 enrollments at \$[\d,.]+ an enrollment/,
     );
   },
 };
 
-/** Shown for one offering, an account made of one line opens to how platform calculated it. */
+/** Shown for one offering, an account made of one line opens to how it's calculated, from its values. */
 export const StatementLineExplained: Story = {
   args: { ...Doublehanded.args },
   play: async ({ canvas }) => {
@@ -229,7 +232,7 @@ export const StatementLineExplained: Story = {
     const wages = within(statement).getByRole("row", { name: /7220 Hourly wages/ });
     await userEvent.click(within(wages).getByRole("button"));
     await expect(await screen.findByRole("dialog", { name: "How Hourly wages is calculated" })).toHaveTextContent(
-      /Senior Coach hours × \$25\.00$/,
+      /hours at \$25\.00 an hour$/,
     );
   },
 };

@@ -104,17 +104,17 @@ export function AreaStatement({
       : { kind: "area" };
   const applies = !!onView && hasBonus(listed, bonus) && listed.length > 0;
   const bonusStatement = applies && view === "bonus" ? bonusStatementOf(operating(lines), listed, level, bonus!) : null;
-  const expense =
+  const row =
     level.kind === "offering"
-      ? level.offering.expense_explanation
+      ? explained.get(`offering:${level.offering.key}`)
       : level.kind === "program"
-        ? explained.get(`product:${listed[0]?.product_id}`)?.expense_explanation
-        : explained.get(`program_area:${areaKey}`)?.expense_explanation;
+        ? explained.get(`product:${listed[0]?.product_id}`)
+        : explained.get(`program_area:${areaKey}`);
   const statement =
     bonusStatement ??
     netStatementOf(
       operating(lines).filter((l) => !keys || keys.has(l.cost_center_id ?? "")),
-      mtdcShareOf(expense),
+      mtdcShareOf(row),
     );
   return (
     <ReportSection

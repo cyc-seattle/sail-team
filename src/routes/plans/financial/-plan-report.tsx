@@ -46,7 +46,6 @@ import {
   reportName,
   reportsOf,
   withResults,
-  withBonusesExplained,
   storageOf,
   yearOf,
   yearByReport,
@@ -190,7 +189,6 @@ function Report({ plan, inputs, report }: { plan: FinancialPlan; inputs: PlanInp
         operations={operationsSplit(operationsLines)}
         offerings={offerings}
         warnings={warnings}
-        explained={pnlRows(results.pnl)}
         activity={activityOf(results.lines)}
         form990={{
           year: yearOf(results.lines),
@@ -256,10 +254,10 @@ function Report({ plan, inputs, report }: { plan: FinancialPlan; inputs: PlanInp
   return (
     <AreaReport
       area={reportName(area)}
-      explained={pnlRows(results.pnl)}
+      explained={pnlRows(results.pnl, results.indirect?.program_mtdc_cents)}
       notes={area.notes ?? null}
       warnings={warnings}
-      lines={withBonusesExplained(areaLines, own, results.bonuses)}
+      lines={areaLines}
       bonus={results}
       programs={inputs.programs[report] ?? []}
       offerings={own}

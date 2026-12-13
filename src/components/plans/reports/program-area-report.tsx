@@ -130,7 +130,6 @@ export function ProgramAreaReport({
         <OfferingsTable
           offerings={offerings}
           lines={lines}
-          explained={explained}
           warnings={warnings}
           year={year}
           per={per ?? ownPer}

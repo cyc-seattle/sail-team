@@ -139,12 +139,17 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   expenses, set to that one. Revenue and expenses is each account under its parent, from revenue to net, in two
   columns: Excluded, the direct costs on an account outside MTDC (`included_in_mtdc`), and MTDC, everything else
   (`netStatementOf`), for the whole area, a program or an offering, from a dropdown beside its heading kept in the
-  address (`?for=`). An amount opens on hover to how platform calculated it: a line's steps, and a cost split over
-  offerings once, at its whole amount, where all its shares are there (`explainLines` in `src/model/explain.ts`). An
-  account with sublines leaves it to them, and a fixed cost (`isFixed`, by its line's key) and lines merged across
-  offerings open to nothing, these until platform stores what they're calculated from (cyc-seattle/platform#554). Indirect costs' heading gives the MTDC share they're by, which their P&L
-  row states once (cyc-seattle/platform#552), and opens to it; each indirect line says only "× MTDC share". An offering's bonus share
-  in older results adds one step, its term's bonus at its rate of the term's bonus base (`withBonusesExplained`).
+  address (`?for=`). An amount opens on hover to how it's calculated, which the app writes from the values platform
+  stores for each result, never from its words (`calculated_as`, `quantity`, `share_percent` and the rest,
+  cyc-seattle/platform#554, `src/model/explain.ts`): a quantity at its rate, a rate as % × $, a share as its percent
+  of the whole with the percent on its own step, then the whole's own steps (each share linked to its whole, a
+  `plan_result_shared_costs` row, a position's salary or a program's part of a bonus, `src/model/values.ts`). Lines
+  added up across offerings read as one share of their whole, the whole itself where all its shares are there, or one
+  quantity at its average rate, by account, `line_kind` and unit; with no single unit, nothing. An account with
+  sublines leaves it to them, and an entered amount (a fixed cost, a capital purchase, an amount for a date, a
+  salary) opens to nothing. A row from before platform stored values shows platform's own words whole, alone. An
+  indirect line reads "Z% MTDC share × $Y Insurance", and Indirect costs' heading gives that MTDC share, from its P&L
+  row's `indirect_share_percent`, and opens to it.
   Where a program has a bonus (`plan_result_bonus_programs`), Offerings and Revenue and expenses switch together
   between Net and Bonus (`?view=bonus`, `src/model/bonus-base.ts`), from a dropdown at each one's right, in the same
   rows and columns, so switching moves amounts and nothing else. Revenue and expenses shows each account's Excluded
