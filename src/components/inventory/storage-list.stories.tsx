@@ -25,7 +25,6 @@ export const ByArea: Story = {
       "Yard Arm",
       "No location",
     ]);
-    await expect(canvas.getByRole("alert")).toHaveTextContent("Keelboat has no area");
   },
 };
 

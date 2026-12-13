@@ -1,9 +1,7 @@
-import { Link } from "@tanstack/react-router";
 import { PencilIcon, PlusIcon } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { FormField } from "@/components/form-field";
 import { NoteInfo } from "@/components/plans/note-info";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -22,10 +20,6 @@ export interface StorageActions {
 const pinned = "sticky left-0 z-10 bg-background";
 const ft2 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 const NOTE_LENGTH = 280;
-const list = new Intl.ListFormat("en-US", { type: "conjunction" });
-
-/** "Keelboat", "Keelboat and RIB", "420, Keelboat, and RIB". */
-const listed = (names: string[]) => list.format(names);
 
 /**
  * What CSC keeps in each storage area, areas by name: boats by class, with the area they take, then
@@ -34,7 +28,6 @@ const listed = (names: string[]) => list.format(names);
  */
 export function StorageList({ groups, actions }: { groups: StorageGroup[]; actions: StorageActions }) {
   const [editing, setEditing] = useState<StorageArea | "new" | null>(null);
-  const unmeasured = [...new Set(groups.flatMap((g) => g.unmeasured))];
   return (
     <section aria-label="Storage" className="grid gap-4">
       {actions.canCreate && (
@@ -119,18 +112,6 @@ export function StorageList({ groups, actions }: { groups: StorageGroup[]; actio
             </TableBody>
           ))}
         </Table>
-      )}
-      {unmeasured.length > 0 && (
-        <Alert>
-          <AlertDescription>
-            {listed(unmeasured)} {unmeasured.length === 1 ? "has" : "have"} no area, so{" "}
-            {unmeasured.length === 1 ? "it's" : "they're"} left out of the area used. Set it on{" "}
-            <Link to="/inventory/classes" className="text-link underline">
-              Boat classes
-            </Link>
-            .
-          </AlertDescription>
-        </Alert>
       )}
       <StorageAreaDialog
         area={editing}
