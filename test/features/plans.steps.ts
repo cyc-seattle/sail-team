@@ -927,12 +927,6 @@ async function checkpointsOf(page: Page, name: string) {
   return page.getByRole("table", { name: "Financial Plans" }).getByRole("row").filter({ hasText: "Checkpoint" });
 }
 
-/** Today as a checkpoint's link starts: "December 12". */
-const todayShort = () =>
-  new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "America/Los_Angeles" }).format(
-    new Date(),
-  );
-
 When("I save a checkpoint noted {string}", async ({ page }, note: string) => {
   const draft = page.getByRole("heading", { level: 1 });
   const name = (await draft.textContent())!;
@@ -951,7 +945,7 @@ Then(
   "Planning lists a checkpoint from today under {string}, noted {string}",
   async ({ page }, name: string, note: string) => {
     const row = (await checkpointsOf(page, name)).filter({ hasText: note });
-    await expect(row.getByRole("link", { name: new RegExp(`^${todayShort()} at `) })).toBeVisible();
+    await expect(row.getByRole("link", { name: new RegExp(`^${todayWritten()} at `) })).toBeVisible();
   },
 );
 

@@ -83,12 +83,12 @@ export const WithoutDrafts: Story = {
  */
 export const Checkpoints: Story = {
   play: async ({ canvas }) => {
-    await expect(canvas.queryByRole("link", { name: "April 1 at 2:45 PM" })).toBeNull();
+    await expect(canvas.queryByRole("link", { name: "April 1, 2027 at 2:45 PM" })).toBeNull();
     const opener = within(rowFor(canvas, "Fall re-plan")).getByRole("button", { name: "2 checkpoints" });
     await expect(opener).toHaveAttribute("aria-expanded", "false");
     await userEvent.click(opener);
     const links = canvas.getAllByRole("link", { name: /^(April|March) / });
-    await expect(links.map((a) => a.textContent)).toEqual(["April 1 at 2:45 PM", "March 18 at 10:20 AM"]);
+    await expect(links.map((a) => a.textContent)).toEqual(["April 1, 2027 at 2:45 PM", "March 18, 2027 at 10:20 AM"]);
     await expect(links[0]).toHaveAttribute("href", "/plans/financial/april");
     const april = links[0]!.closest("tr")!;
     await expect(april).toHaveTextContent("Checkpoint");

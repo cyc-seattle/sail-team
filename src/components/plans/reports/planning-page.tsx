@@ -35,7 +35,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { refusalOf } from "@/directus/financial-plans";
 import { cn } from "@/lib/utils";
-import { formatDate, formatDay, formatMoment } from "@/model/dates";
+import { formatDate, formatDay, formatStamp } from "@/model/dates";
 import { today, type Checkpoint, type ListedPlan } from "@/model/financial-plans";
 import { Opener } from "../account-table";
 import { Money } from "../money";
@@ -485,13 +485,24 @@ function PlanRows({ plan, actions }: { plan: ListedPlan; actions: PlanningAction
           <PlanMenu plan={plan} actions={actions} />
         </TableCell>
       </TableRow>
-      {open && plan.checkpoints.map((c) => <CheckpointRow key={c.id} checkpoint={c} archived={plan.archived} />)}
+      {open &&
+        plan.checkpoints.map((c) => (
+          <CheckpointRow key={c.id} checkpoint={c} draft={plan.name} archived={plan.archived} />
+        ))}
     </>
   );
 }
 
 /** A checkpoint, under its draft: when it was saved, by whom, and its note, which tell one from the next. */
-function CheckpointRow({ checkpoint: c, archived }: { checkpoint: Checkpoint; archived: boolean }) {
+function CheckpointRow({
+  checkpoint: c,
+  draft,
+  archived,
+}: {
+  checkpoint: Checkpoint;
+  draft: string;
+  archived: boolean;
+}) {
   return (
     <TableRow className={cn(archived && "text-muted-foreground")}>
       <TableCell>
@@ -506,7 +517,7 @@ function CheckpointRow({ checkpoint: c, archived }: { checkpoint: Checkpoint; ar
         <div className="grid gap-1 pl-5">
           <span className="flex flex-wrap items-center gap-x-2">
             <Link to="/plans/financial/$setId" params={{ setId: c.id }} className="font-medium text-link underline">
-              {c.saved_at ? formatMoment(c.saved_at) : "Checkpoint"}
+              {c.saved_at ? formatStamp(c.saved_at) : draft}
             </Link>
             <VersionBadge state="checkpoint" />
           </span>

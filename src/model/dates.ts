@@ -18,6 +18,20 @@ const moment = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/Los_Angeles",
 });
 
+const stamp = new Intl.DateTimeFormat("en-US", {
+  month: "long",
+  day: "numeric",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  timeZone: "America/Los_Angeles",
+});
+
+/** A timestamp to the minute with its year, in Seattle's time: `March 3, 2027 at 4:05 PM`. Empty for none. */
+export function formatStamp(timestamp: string | null): string {
+  return timestamp ? stamp.format(new Date(timestamp)) : "";
+}
+
 /** A timestamp to the minute, in Seattle's time: `March 3 at 4:05 PM`. Empty for none. */
 export function formatMoment(timestamp: string | null): string {
   return timestamp ? moment.format(new Date(timestamp)) : "";
