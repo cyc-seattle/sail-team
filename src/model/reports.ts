@@ -119,8 +119,8 @@ export interface ProgramSettings {
   sailors_per_coach: number | null;
   /** How many of its sailboats on the water one powerboat can watch, or none when it needs no powerboats. */
   sailboats_per_powerboat: number | null;
-  /** Short notes the planning agent reads, each in inline markdown. */
-  notes: string[] | null;
+  /** A short note the planning agent reads, in inline markdown. */
+  note: string | null;
 }
 
 /** One offering in a program area's report. */

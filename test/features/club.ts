@@ -279,13 +279,13 @@ export class Club {
     }
   }
 
-  /** The camp's program's settings in `plan`: the staff level that leads it, sailors per coach, and its notes. */
-  async program(plan: string, level: string, sailorsPerCoach: number, notes: string[] | null): Promise<void> {
+  /** The camp's program's settings in `plan`: the staff level that leads it, sailors per coach, and its note. */
+  async program(plan: string, level: string, sailorsPerCoach: number, note: string | null): Promise<void> {
     await this.inPlan("plan_programs", plan, {
       product_id: this.productId,
       staff_level_id: level,
       sailors_per_coach: sailorsPerCoach,
-      notes,
+      note,
     });
   }
 

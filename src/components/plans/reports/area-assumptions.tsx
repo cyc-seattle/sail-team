@@ -41,9 +41,10 @@ interface ProgramRow {
   staff_level_id: string | null;
   sailors_per_coach: number | null;
   sailboats_per_powerboat: number | null;
+  note: string | null;
 }
 
-/** Each program's settings, a row each, which a Plan Writer changes in place. */
+/** Each program's settings and note, a row each, which a Plan Writer changes in place. */
 function ProgramsTable({ programs, warnings }: { programs: ProgramSettings[]; warnings: PlanWarning[] }) {
   const editing = usePlanEditing();
   const levels = useMemo(
@@ -60,6 +61,7 @@ function ProgramsTable({ programs, warnings }: { programs: ProgramSettings[]; wa
         staff_level_id: p.staff_level_id ?? null,
         sailors_per_coach: p.sailors_per_coach,
         sailboats_per_powerboat: p.sailboats_per_powerboat,
+        note: p.note,
       })),
     [programs],
   );
@@ -101,6 +103,13 @@ function ProgramsTable({ programs, warnings }: { programs: ProgramSettings[]; wa
         render: (p) => p.sailboats_per_powerboat ?? none,
         editor: () => ({ type: "number" }),
         validate: ratio,
+      },
+      {
+        id: "note",
+        header: "Note",
+        className: "min-w-48 whitespace-normal",
+        render: (p) => p.note && <InlineMarkdown text={p.note} />,
+        editor: () => ({ type: "text", maxLength: NOTE_LENGTH }),
       },
     ];
   }, [levels, warnings]);
@@ -416,8 +425,8 @@ function BudgetGrid({
 
 /**
  * A program area's assumptions, closed at first unless the person can change them: the area's notes, staff time and
- * fixed costs, then its programs' settings and notes, then its offerings. Notes save as they're written; the rest is
- * held until Save. The planning agent reads the notes; the engine checks only the rest.
+ * fixed costs, then its programs' settings and each one's note, then its offerings. The area's notes save as they're written; the
+ * rest is held until Save. The planning agent reads the notes; the engine checks only the rest.
  */
 export function AreaAssumptions({
   area,
@@ -465,22 +474,6 @@ export function AreaAssumptions({
         </section>
         <Part title="Programs">
           <ProgramsTable programs={programs} warnings={warnings} />
-          <div className="grid items-start gap-x-8 gap-y-4 lg:grid-cols-2">
-            {programs.map((p) => (
-              <section key={p.name} aria-label={`${p.name} notes`} className="grid content-start gap-1">
-                <h4 className="text-sm text-muted-foreground">{p.name}</h4>
-                {editing?.saveProgramNotes && p.id ? (
-                  <EditableNotes
-                    notes={p.notes}
-                    label={`${p.name} notes`}
-                    onSave={(next) => editing.saveProgramNotes!(p.id!, next)}
-                  />
-                ) : (
-                  <NotesList notes={p.notes} label={`${p.name} notes`} />
-                )}
-              </section>
-            ))}
-          </div>
         </Part>
         {offerings.length > 0 && (
           <Part title="Offerings">

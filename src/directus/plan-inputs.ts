@@ -468,7 +468,7 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id" | "fiscal_y
           "staff_level_id.name",
           "sailors_per_coach",
           "sailboats_per_powerboat",
-          "notes",
+          "note",
         ]),
         ops ? operationsAssumptions(ops.id, planIds, set.fiscal_year) : null,
         rowsOf<BudgetRow>("plan_budget_lines", planIds, [
@@ -629,7 +629,7 @@ export const planInputsQuery = (set: Pick<FinancialPlanSummary, "id" | "fiscal_y
               staff_level_id: p.staff_level_id?.id ?? null,
               sailors_per_coach: p.sailors_per_coach,
               sailboats_per_powerboat: p.sailboats_per_powerboat ?? null,
-              notes: p.notes,
+              note: p.note ?? null,
             })),
           ),
         ),

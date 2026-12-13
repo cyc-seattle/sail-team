@@ -539,21 +539,24 @@ function summer(plan: string, operations: string, instructors: number): Copy {
     level: string,
     perCoach: number,
     perPowerboat: number | null,
-    notes: string[] | null,
+    note: string | null,
   ) =>
     c.add("plan_programs", `${p.name} settings`, {
       product_id: p.id,
       staff_level_id: levelId(level),
       sailors_per_coach: perCoach,
       sailboats_per_powerboat: perPowerboat,
-      notes,
+      note,
     });
-  settings(products.guppies, "Instructor", 10, 3, [
-    "If there are more than 12 Guppies, add a **Junior Instructor**.",
-    "Guppies sail Sailqubes.",
-  ]);
+  settings(
+    products.guppies,
+    "Instructor",
+    10,
+    3,
+    "If there are more than 12 Guppies, add a **Junior Instructor**.; Guppies sail Sailqubes.",
+  );
   settings(products.otters, "Instructor", 10, 3, null);
-  settings(products.opti, "Instructor", 8, 6, ["Never fewer than 2 instructors on the water."]);
+  settings(products.opti, "Instructor", 8, 6, "Never fewer than 2 instructors on the water.");
   settings(products.sailqube, "Instructor", 8, 6, null);
   settings(products.c420, "Coach", 8, 8, null);
   settings(products.keelboat, "Coach", 6, null, null);
@@ -699,7 +702,7 @@ function doublehanded(plan: string, operations: string): Copy {
     staff_level_id: levelId("Coach"),
     sailors_per_coach: 8,
     sailboats_per_powerboat: 8,
-    notes: ["Most sailors bring their own 420s."],
+    note: "Most sailors bring their own 420s.",
   });
   for (const [session, first, weeks, target] of [
     ["Spring", "2027-03-02", 12, 12],

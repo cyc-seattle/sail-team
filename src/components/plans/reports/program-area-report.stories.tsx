@@ -55,7 +55,7 @@ export const Doublehanded: Story = {
       "L-Pod Spring",
       "J-Pod Summer",
     ]);
-    await expect(canvas.getByRole("list", { name: "J-Pod notes" })).not.toBeVisible();
+    await expect(canvas.getByRole("list", { name: "Doublehanded notes" })).not.toBeVisible();
   },
 };
 
@@ -99,11 +99,13 @@ export const Columns: Story = {
   },
 };
 
-/** The program area's assumptions open from the top of the page. */
+/** The program area's assumptions open from the top of the page, with each program's note in Programs. */
 export const AssumptionsOpen: Story = {
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByText("Assumptions", { selector: "h2" }));
-    await expect(canvas.getByRole("list", { name: "J-Pod notes" })).toBeVisible();
+    await expect(canvas.getByRole("list", { name: "Doublehanded notes" })).toBeVisible();
+    const jpod = within(canvas.getByRole("table", { name: "Programs" })).getByRole("row", { name: /J-Pod/ });
+    await expect(jpod).toHaveTextContent("Travel regattas take two coaches.");
   },
 };
 
