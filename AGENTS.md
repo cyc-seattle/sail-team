@@ -173,7 +173,7 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   (cyc-seattle/platform#535), are marked after its name and open on hover. Those about the organization's boats, which
   every area's blocks share (`isFleet` in `src/model/warnings.ts`), name no block, so the Calendar marks them beside the
   day's date, with any other day warning on no block drawn; they're listed on the Overview, each date linked to its day, and
-  left out of an area's report and its count. A Calendar day shows the light at CSC, by Shilshole Bay Marina, which suncalc works out in the browser
+  left out of an area's report and its count. A Calendar day shows the light at CSC, by Shilshole Bay Marina, which suncalc calculates in the browser
   for the day in Seattle's time (`src/model/daylight.ts`): a strip beside its hours, over the hour lines, fading
   from daylight through civil twilight to night at nautical dawn and dusk, with a line and an icon at sunrise and sunset,
   which opens to all six times. The report pages hold no explanatory captions. The engine's warnings and errors show where they apply (`placeOf` in `src/model/warnings.ts`): on a calendar
@@ -193,7 +193,7 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   Table, and a Plan Admin changes its numbers, staff levels and dates there, held until Save the same way, a salaried position's salary
   and hourly rate included; names stay as they are, except the rates', and a
   charge's kinds of product, a payroll tax's kind, and Storage, which is a result, don't change. A salary is set, never
-  worked out from hours, and split over the hours charged to it (cyc-seattle/platform#512): its Salaried hours, which
+  calculated from hours, and split over the hours charged to it (cyc-seattle/platform#512): its Salaried hours, which
   whoever Directus lets add, change and remove `plan_salaried_bookings` does there, each row's position, what it's
   charged to (a program, a program area or a pool, `bookingTargets`), and its hours, held until Save, which creates,
   updates and deletes each table's rows in a request of each kind (`batchesOf` in `src/model/held-edits.ts`), and a bonus with no term is paid for each term its programs run in. Whether a cost
@@ -338,7 +338,8 @@ change to those words against it. The planning warnings come from platform's eng
 The maintainer reviews a UI change from screenshots in its PR description, not by checking out the branch. Every PR
 that changes a page or component shows them there:
 
-- Both review sizes from `cyc:conventions`, laptop and phone. Before and after, when it changes an existing page.
+- Both review sizes from `cyc:conventions`, laptop and phone, but only the laptop for an admin screen, which needs no
+  phone layout (the style guide's Layout). Before and after, when it changes an existing page.
   Light and dark, when it changes colors.
 - Host them on the `screenshots` branch, which is never merged: commit them to `pr-<number>/` on it, push, and embed
   each with `https://raw.githubusercontent.com/cyc-seattle/sail-team/<commit>/pr-<number>/<name>.png`, using that
