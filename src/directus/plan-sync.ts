@@ -29,13 +29,12 @@ interface FinancialPlanRow {
 
 export type PlanSync =
   | { state: "none"; year: number; years: number[] }
-  | { state: "draft"; year: number; years: number[]; plan: FinancialPlanRow }
   | {
       state: "ready";
       year: number;
       years: number[];
       plan: FinancialPlanRow;
-      difference: Exclude<CatalogDifference, { refused: "draft" }>;
+      difference: CatalogDifference;
       names: SyncNames;
       /** Every plan of the year's Financial Plans, whose planned rows get the actuals' ids. */
       yearPlanIds: string[];
@@ -92,7 +91,6 @@ export const planSyncQuery = (year: number | undefined, today: string) =>
       const sets = all.filter((s) => s.fiscal_year === chosen);
       const plan = planInForce(sets, today);
       if (plan === undefined) return { state: "none", year: chosen, years };
-      if (plan.status !== "frozen") return { state: "draft", year: chosen, years, plan };
 
       const plans = await readIn<{ id: string; financial_plan_id: string }>(
         "plans",
@@ -230,7 +228,6 @@ export const planSyncQuery = (year: number | undefined, today: string) =>
         planBlocks,
         blocks,
       });
-      if (difference.refused) return { state: "draft", year: chosen, years, plan };
       return {
         state: "ready",
         year: chosen,

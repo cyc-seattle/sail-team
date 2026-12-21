@@ -141,16 +141,13 @@ export function PlanSyncReview({
       {sync.state === "none" && (
         <p className="text-sm text-muted-foreground">No Financial Plan is in force for {sync.year}.</p>
       )}
-      {sync.state === "draft" && (
-        <p className="text-sm text-muted-foreground">
-          The plan in force for {sync.year}, “{sync.plan.name}”, is a draft. Freeze it to sync it.
-        </p>
-      )}
       {sync.state === "ready" && (
         <div className="grid gap-6">
           <p className="text-sm text-muted-foreground">
-            Compares “{sync.plan.name}”, the plan in force for {sync.year}, with the catalog. Rows you don't apply show
-            again next time. An activity block shows its new activities once they're added.
+            Compares “{sync.plan.name}”, the plan in force for {sync.year}, with the catalog.
+            {sync.plan.status === "draft" &&
+              " It's a draft, so its numbers can still change. Sync again after they do."}{" "}
+            Rows you don't apply show again next time. An activity block shows its new activities once they're added.
           </p>
           {missing.length > 0 && (
             <p role="alert" className="text-sm text-destructive">

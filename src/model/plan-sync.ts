@@ -160,7 +160,7 @@ export function offeringLabel(offering: Pick<SyncOffering, "name" | "product_id"
   return `${product} ${own}`;
 }
 
-type Ready = Exclude<CatalogDifference, { refused: "draft" }>;
+type Ready = CatalogDifference;
 
 /** Each term's name, such as "2026 Fall", by catalog id, and by plan term id for those the sync makes. */
 export function termNames(names: SyncNames): TermNames {
