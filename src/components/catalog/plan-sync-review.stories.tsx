@@ -269,11 +269,12 @@ export const MissingPolicy: Story = {
   },
 };
 
-/** The plan in force is a draft, which the sync refuses. */
+/** The plan in force is a draft, which syncs as a frozen one does, with a word that it can still change. */
 export const Draft: Story = {
-  args: { sync: { state: "draft", year: 2027, years: [2027], plan: { ...plan, name: "2027 Plan", status: "draft" } } },
+  args: { sync: { ...ready, plan: { ...plan, name: "2027 Plan", status: "draft" } } as PlanSync },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText(/is a draft/)).toBeInTheDocument();
+    await expect(canvas.getByText(/It's a draft/)).toBeInTheDocument();
+    await expect(canvas.getByRole("button", { name: "Apply 9 changes" })).toBeEnabled();
   },
 };
 
