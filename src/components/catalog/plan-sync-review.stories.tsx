@@ -184,7 +184,7 @@ export const NewSessions: Story = {
   play: async ({ canvas, args, userEvent }) => {
     const guppies = canvas.getByRole("region", { name: "Summer" });
     await expect(guppies).toHaveTextContent("Guppies Week 9");
-    await expect(guppies).toHaveTextContent("New session: Week 9, Mon, Aug 16 to Fri, Aug 20");
+    await expect(guppies).toHaveTextContent("Session: Week 9, Aug 16–20");
     await expect(canvas.queryByRole("region", { name: "Sessions" })).not.toBeInTheDocument();
     await userEvent.click(canvas.getByRole("button", { name: "Apply 2 changes" }));
     await waitFor(() => expect(args.onApply).toHaveBeenCalled());
@@ -232,23 +232,11 @@ const newSummer: PlanSync = {
   },
 };
 
-/** A new summer on the year's weeks: each program's new weeks, a changed spring, and an archived week. */
+/** A new summer: each program's new weeks, each with the session it needs, beside a changed spring. */
 export const NewSummer: Story = {
   args: { sync: newSummer },
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole("group", { name: "Changes by week" })).toHaveTextContent("New: Guppies Week 3");
-  },
-};
-
-/** Choosing a week shows only its offerings. */
-export const ChooseAWeek: Story = {
-  args: { sync: newSummer },
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "Week of Jul 5" }));
-    const summer = canvas.getByRole("region", { name: "Summer" });
-    await expect(summer).toHaveTextContent("Guppies Week 3");
-    await expect(summer).not.toHaveTextContent("Guppies Week 2");
-    await expect(canvas.queryByRole("region", { name: "Doublehanded" })).not.toBeInTheDocument();
+    await expect(canvas.getByRole("region", { name: "Summer" })).toHaveTextContent("Teen Adventure Week 4");
   },
 };
 
@@ -313,7 +301,7 @@ export const Blocks: Story = {
   play: async ({ canvas, args, userEvent }) => {
     await expect(canvas.getByText("Doublehanded Tuesday, Tue, Mar 2")).toBeInTheDocument();
     await expect(
-      canvas.getByRole("checkbox", { name: "Add: New activity block: J-Pod Spring, 4:15 pm; FJ Team Spring, 4:15 pm" }),
+      canvas.getByRole("checkbox", { name: "Add: Activity block: J-Pod Spring, 4:15 pm; FJ Team Spring, 4:15 pm" }),
     ).toBeChecked();
     // Base UI's checkbox is a span, so it says it's disabled with aria-disabled.
     await expect(canvas.getByRole("checkbox", { name: /Check: The plan has activities/ })).toHaveAttribute(

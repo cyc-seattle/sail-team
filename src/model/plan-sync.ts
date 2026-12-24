@@ -9,7 +9,6 @@ import {
   type TermRef,
 } from "@cyc-seattle/platform/planning";
 import { formatCents } from "./money.ts";
-import { weekOf } from "./schedule.ts";
 
 // The plan-to-catalog sync's review (cyc-seattle/platform#395): what the frozen plan in force lacks in the catalog,
 // as rows a Catalog Writer ticks and applies: the plan's terms first, then its sessions, then its offerings, grouped by
@@ -656,7 +655,18 @@ function value(field: keyof typeof FIELD_NAMES, v: string | number | null): stri
 const offeringNumbers = (capacity: number | null, price: number | null) =>
   [capacity === null ? null : `${capacity} sailors`, price === null ? null : formatCents(price, price % 100 === 0)]
     .filter(Boolean)
-    .join(", ");
+    .join(" · ");
+
+const monthDay = (date: string) =>
+  new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
+/** A session's days, short, such as "Aug 16–20" or "Jun 28–Jul 2". */
+function span(p: { starts_on: string | null; ends_on: string | null }): string {
+  if (p.starts_on === null) return "no dates";
+  if (p.ends_on === null || p.ends_on === p.starts_on) return monthDay(p.starts_on);
+  const [from, to] = [monthDay(p.starts_on), monthDay(p.ends_on)];
+  return from.split(" ")[0] === to.split(" ")[0] ? `${from}–${to.split(" ")[1]}` : `${from}–${to}`;
+}
 
 /** A block's activity as people read it, such as "Guppies Week 1, 9 am", with its day when it's another. */
 export function blockActivityText(activity: BlockActivity, names?: SyncNames, blockDate?: string): string {
@@ -671,27 +681,27 @@ export function blockActivityText(activity: BlockActivity, names?: SyncNames, bl
 export function describeRow(row: SyncRow, names?: SyncNames): { action: string; what: string } {
   switch (row.kind) {
     case "make-term":
-      return { action: "Add", what: "New term" };
+      return { action: "Add", what: "Term" };
     case "link-term":
-      return { action: "Link", what: "Existing term" };
+      return { action: "Link", what: "Term" };
     case "term-field":
       return {
         action: "Change",
-        what: `${FIELD_NAMES[row.field]}: ${value(row.field, row.catalog)} to ${value(row.field, row.plan)}`,
+        what: `${FIELD_NAMES[row.field]}: ${value(row.field, row.catalog)} → ${value(row.field, row.plan)}`,
       };
     case "offering-term":
       return {
         action: "Change",
-        what: `Term: ${(row.catalog && row.names.get(row.catalog)) ?? "none"} to ${refName(row.plan, row.names) ?? "a new term"}`,
+        what: `Term: ${(row.catalog && row.names.get(row.catalog)) ?? "none"} → ${refName(row.plan, row.names) ?? "a new term"}`,
       };
     case "make-session":
-      return { action: "Add", what: `New session: ${row.name}, ${dates(row)}` };
+      return { action: "Add", what: `Session: ${row.name}, ${span(row)}` };
     case "link-session":
-      return { action: "Link", what: `Existing session: ${row.session.name}, ${dates(row.session)}` };
+      return { action: "Link", what: `Session: ${row.session.name}, ${span(row.session)}` };
     case "session-field":
       return {
         action: "Change",
-        what: `Session ${FIELD_NAMES[row.field].toLowerCase()}: ${value(row.field, row.catalog)} to ${value(row.field, row.plan)}`,
+        what: `Session ${FIELD_NAMES[row.field].toLowerCase()}: ${value(row.field, row.catalog)} → ${value(row.field, row.plan)}`,
       };
     case "session-conflict":
       return {
@@ -700,17 +710,17 @@ export function describeRow(row: SyncRow, names?: SyncNames): { action: string; 
       };
     case "make-offering": {
       const more = [
+        row.term_name,
         offeringNumbers(row.capacity, row.price_cents),
         row.schedule.length > 0 ? scheduleText(row.schedule) : null,
+        row.adds.length > 0 ? plural(row.adds.length, "activity", "activities") : null,
       ]
         .filter(Boolean)
-        .join(", ");
-      const activities = row.adds.length > 0 ? `, with ${plural(row.adds.length, "activity", "activities")}` : "";
-      const term = row.term_name ? ` in ${row.term_name}` : "";
-      return { action: "Add", what: `New offering${term}${more ? `: ${more}` : ""}${activities}` };
+        .join(" · ");
+      return { action: "Add", what: `Offering${more ? `: ${more}` : ""}` };
     }
     case "link-offering":
-      return { action: "Link", what: "Existing offering" };
+      return { action: "Link", what: "Offering" };
     case "blocked":
       return {
         action: "Can't sync",
@@ -724,10 +734,10 @@ export function describeRow(row: SyncRow, names?: SyncNames): { action: string; 
     case "field":
       return {
         action: "Change",
-        what: `${FIELD_NAMES[row.field]}: ${value(row.field, row.catalog)} to ${value(row.field, row.plan)}`,
+        what: `${FIELD_NAMES[row.field]}: ${value(row.field, row.catalog)} → ${value(row.field, row.plan)}`,
       };
     case "schedule":
-      return { action: "Change", what: `Schedule: ${scheduleText(row.catalog)} to ${scheduleText(row.plan)}` };
+      return { action: "Change", what: `Schedule: ${scheduleText(row.catalog)} → ${scheduleText(row.plan)}` };
     case "add-activity":
       return { action: "Add", what: `${day(row.date)}, ${clock(row.start_time)}–${clock(row.end_time)}` };
     case "change-activity":
@@ -735,7 +745,7 @@ export function describeRow(row: SyncRow, names?: SyncNames): { action: string; 
         ? { action: "Bring back", what: `${day(row.date)}, ${clock(row.start_time)}–${clock(row.end_time.plan)}` }
         : {
             action: "Change",
-            what: `${day(row.date)}, ${clock(row.start_time)}: ends at ${clock(row.end_time.catalog)} to ${clock(row.end_time.plan)}`,
+            what: `${day(row.date)}, ${clock(row.start_time)}: ends ${clock(row.end_time.catalog)} → ${clock(row.end_time.plan)}`,
           };
     case "archive-activity":
       return { action: "Archive", what: `${day(row.date)}, ${clock(row.start_time)}` };
@@ -752,10 +762,10 @@ export function describeRow(row: SyncRow, names?: SyncNames): { action: string; 
     case "make-block":
       return {
         action: "Add",
-        what: `New activity block: ${row.activities.map((a) => blockActivityText(a, names, row.date)).join("; ")}`,
+        what: `Activity block: ${row.activities.map((a) => blockActivityText(a, names, row.date)).join("; ")}`,
       };
     case "block-name":
-      return { action: "Change", what: `Name: ${row.catalog ?? "none"} to ${row.plan}` };
+      return { action: "Change", what: `Name: ${row.catalog ?? "none"} → ${row.plan}` };
     case "restore-block":
       return { action: "Bring back", what: "Activity block the plan in force still has" };
     case "join-block":
@@ -773,20 +783,3 @@ export function describeRow(row: SyncRow, names?: SyncNames): { action: string; 
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
-/** What the sync does to an offering, as the calendar marks it. */
-export type OfferingChange = "add" | "link" | "change" | "archive" | "blocked";
-
-/** The most telling change among an offering's rows: one it can't sync, then one it archives, makes, links, or changes. */
-export function offeringChange(rows: SyncRow[]): OfferingChange {
-  const kinds = new Set(rows.map((r) => r.kind));
-  if (kinds.has("blocked") || kinds.has("session-conflict")) return "blocked";
-  if (kinds.has("archive-offering")) return "archive";
-  if (kinds.has("make-offering")) return "add";
-  if (kinds.has("link-offering") && [...kinds].every((k) => k.startsWith("link-"))) return "link";
-  return "change";
-}
-
-/** Whether an offering runs in a week, so choosing the week shows it. */
-export const inWeek = (o: SyncOfferingGroup, week: string) =>
-  o.starts_on !== null && weekOf(o.starts_on) <= week && week <= weekOf(o.ends_on ?? o.starts_on);

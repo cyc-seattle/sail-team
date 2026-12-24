@@ -1,16 +1,26 @@
 import { useState } from "react";
 import { ReportSection } from "@/components/plans/reports/report-page";
-import { Badge } from "@/components/ui/badge";
+import {
+  Archive,
+  Ban,
+  CircleSlash,
+  Link2,
+  Minus,
+  Pencil,
+  Plus,
+  TriangleAlert,
+  Undo2,
+  type LucideIcon,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 import { VersionBadge } from "@/components/plans/version-badge";
-import { PlanSyncCalendar } from "./plan-sync-calendar.tsx";
 import type { PlanSync } from "@/directus/plan-sync";
 import {
   blockGroups,
   describeRow,
-  inWeek,
   sessionsOutside,
   termGroups,
   syncGroups,
@@ -31,8 +41,8 @@ const rowsIn = (groups: SyncAreaGroup[]) => [
 ];
 
 /**
- * The plan-to-catalog sync's review (cyc-seattle/platform#395): what the plan in force lacks in the catalog, on the
- * year's weeks, then as rows: its terms, its offerings by program area, each with its session's rows, then its activity
+ * The plan-to-catalog sync's review (cyc-seattle/platform#395): what the plan in force lacks in the catalog, as rows:
+ * its terms, its offerings by program area, each with its session's rows, then its activity
  * blocks. The Catalog Writer ticks what to apply. Clubspot isn't part of it: a new session goes in no camp.
  */
 export function PlanSyncReview({
@@ -62,7 +72,6 @@ export function PlanSyncReview({
     ]),
   );
   const [area, setArea] = useState(ALL);
-  const [week, setWeek] = useState<string | null>(null);
   const [errors, setErrors] = useState(new Map<string, string>());
   const [applying, setApplying] = useState(false);
   const shown = area === ALL ? groups : groups.filter((g) => (g.area?.id ?? "none") === area);
@@ -166,7 +175,6 @@ export function PlanSyncReview({
           {groups.length + terms.length + sessions.length + blocks.length === 0 && (
             <p className="text-sm">No differences.</p>
           )}
-          {names && <PlanSyncCalendar groups={shown} names={names} week={week} onWeek={setWeek} />}
           {terms.length > 0 && (
             <section aria-label="Terms" className="grid gap-3">
               <GroupHeading
@@ -211,10 +219,7 @@ export function PlanSyncReview({
             </section>
           )}
           {shown.map((g) => {
-            const offerings = g.camps
-              .flatMap((f) => f.offerings)
-              .filter((o) => week === null || inWeek(o, week))
-              .toSorted(byFirstDay);
+            const offerings = g.camps.flatMap((f) => f.offerings).toSorted(byFirstDay);
             return offerings.length === 0 ? null : (
               <section key={g.area?.id ?? "none"} aria-label={g.area?.name ?? "No program area"} className="grid gap-4">
                 <GroupHeading
@@ -331,11 +336,12 @@ function GroupHeading({
 
 /** Activity rows, shown together under one line for each kind, since a season has dozens. */
 const ACTIVITY_KINDS: SyncRow["kind"][] = ["add-activity", "change-activity", "archive-activity", "skipped"];
-const ACTIVITY_LINES: Record<string, (n: number) => string> = {
-  "add-activity": (n) => `Add ${n} ${n === 1 ? "activity" : "activities"}`,
-  "change-activity": (n) => `Change ${n} ${n === 1 ? "activity" : "activities"}`,
-  "archive-activity": (n) => `Archive ${n} ${n === 1 ? "activity" : "activities"}`,
-  skipped: (n) => `${n} ${n === 1 ? "activity" : "activities"} skipped: no start or end time`,
+const activities = (n: number) => `${n} ${n === 1 ? "activity" : "activities"}`;
+const ACTIVITY_LINES: Record<string, { action: string; line: (n: number) => string }> = {
+  "add-activity": { action: "Add", line: activities },
+  "change-activity": { action: "Change", line: activities },
+  "archive-activity": { action: "Archive", line: activities },
+  skipped: { action: "Skipped", line: (n) => `${activities(n)} with no start or end time` },
 };
 
 /** An offering's activities of one kind, under one line that ticks them all, opening to each one. */
@@ -354,12 +360,13 @@ function Activities({
 }) {
   const own = rows.filter(tickable);
   const count = own.filter((r) => ticked.has(r.id)).length;
-  const line = ACTIVITY_LINES[kind]!(rows.length);
+  const { action, line: lineOf } = ACTIVITY_LINES[kind]!;
+  const line = lineOf(rows.length);
   const failed = rows.filter((r) => errors.has(r.id)).length;
   return (
     <li className="flex items-start gap-2">
       <Checkbox
-        aria-label={line}
+        aria-label={`${action}: ${line}`}
         checked={own.length > 0 && count === own.length}
         indeterminate={count > 0 && count < own.length}
         disabled={own.length === 0}
@@ -368,6 +375,7 @@ function Activities({
       />
       <details open={failed > 0} className="min-w-0 flex-1">
         <summary className="cursor-pointer text-sm">
+          <ActionIcon action={action} />
           <span className={own.length === 0 ? "text-muted-foreground" : undefined}>{line}</span>
           {failed > 0 && <span className="ml-2 text-destructive">{failed} not applied</span>}
         </summary>
@@ -381,17 +389,31 @@ function Activities({
   );
 }
 
-const ACTION_STYLE: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
-  Add: "default",
-  Link: "secondary",
-  "Can't sync": "outline",
-  Change: "secondary",
-  "Bring back": "secondary",
-  Archive: "destructive",
-  Remove: "secondary",
-  Skipped: "outline",
-  Check: "outline",
+/** Each action's icon and color, so a row's action reads at a glance; its name is there for a screen reader. */
+const ACTIONS: Record<string, { icon: LucideIcon; className: string }> = {
+  Add: { icon: Plus, className: "text-success" },
+  Link: { icon: Link2, className: "text-muted-foreground" },
+  Change: { icon: Pencil, className: "text-info" },
+  "Bring back": { icon: Undo2, className: "text-info" },
+  Archive: { icon: Archive, className: "text-destructive" },
+  Remove: { icon: Minus, className: "text-destructive" },
+  "Can't sync": { icon: Ban, className: "text-warning" },
+  Check: { icon: TriangleAlert, className: "text-warning" },
+  Skipped: { icon: CircleSlash, className: "text-muted-foreground" },
 };
+
+function ActionIcon({ action }: { action: string }) {
+  const { icon: Icon, className } = ACTIONS[action] ?? ACTIONS["Check"]!;
+  return (
+    <>
+      {/* Its name on hover, for anyone who hasn't learned the icons yet. */}
+      <span aria-hidden title={action}>
+        <Icon className={cn("mx-1 inline size-4 shrink-0 align-[-3px]", className)} />
+      </span>
+      <span className="sr-only">{action}: </span>
+    </>
+  );
+}
 
 function Row({
   row,
@@ -418,10 +440,10 @@ function Row({
           onCheckedChange={(on) => onTick([row], on)}
           className="mt-0.5"
         />
-        <Badge variant={ACTION_STYLE[action] ?? "outline"} className="shrink-0">
-          {action}
-        </Badge>
-        <span className={tickable(row) ? undefined : "text-muted-foreground"}>{what}</span>
+        <span className={tickable(row) ? undefined : "text-muted-foreground"}>
+          <ActionIcon action={action} />
+          {what}
+        </span>
       </label>
       {error && (
         <p role="alert" className="ml-6 text-sm text-destructive">
