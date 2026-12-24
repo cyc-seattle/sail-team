@@ -9,6 +9,7 @@ import {
   type TermRef,
 } from "@cyc-seattle/platform/planning";
 import { formatCents } from "./money.ts";
+import { weekOf } from "./schedule.ts";
 
 // The plan-to-catalog sync's review (cyc-seattle/platform#395): what the frozen plan in force lacks in the catalog,
 // as rows a Catalog Writer ticks and applies: the plan's terms first, then its sessions, then its offerings, grouped by
@@ -97,8 +98,12 @@ export interface SyncOfferingGroup {
   key: string;
   /** Its product's name, then its own, such as "Guppies Week 3". */
   label: string;
-  /** Its first day, or none. */
+  /** Its program, and that program's color in the catalog, for its place on the calendar. */
+  product_id: string | null;
+  /** Its first and last days, or none. */
   starts_on: string | null;
+  ends_on: string | null;
+  /** Its session's rows first, when the sync makes, links or changes its session, then its own. */
   rows: SyncRow[];
 }
 
@@ -145,13 +150,13 @@ export interface SyncNames {
   areas: { id: string; name: string }[];
   camps: { id: string; name: string }[];
   /** The plan in force's planned sessions, which name its offerings with no catalog offering yet. */
-  planSessions: { id: string; name: string; starts_on: string }[];
+  planSessions: { id: string; name: string; starts_on: string; ends_on?: string | null }[];
   /** Its plan offerings with no catalog offering yet, and their planned sessions. */
   planOfferings: { id: string; product_id: string | null; plan_session_id: string | null }[];
   /** The catalog sessions it links to. */
   sessions: SyncSession[];
   /** The catalog offerings it plans, which name the activities a block holds. */
-  offerings?: Pick<SyncOffering, "id" | "product_id" | "name">[];
+  offerings?: (Pick<SyncOffering, "id" | "product_id" | "name"> & Partial<Pick<SyncOffering, "session_id">>)[];
 }
 
 /** An offering's name after its product's, unless it already starts with it. */
@@ -246,6 +251,14 @@ export function sessionGroups(difference: Ready, names?: SyncNames): SyncSession
   return difference.sessions.map((d) => ({ ...sessionGroup(d), what: sessionContents(planSessionIds(d), names) }));
 }
 
+/** The sessions no offering in `groups` shows, so they're listed on their own, with what they sell. */
+export function sessionsOutside(difference: Ready, groups: SyncAreaGroup[], names?: SyncNames): SyncSessionGroup[] {
+  const shown = new Set(
+    groups.flatMap((a) => a.camps.flatMap((c) => c.offerings.flatMap((o) => o.rows.map((r) => r.id)))),
+  );
+  return sessionGroups(difference, names).filter((g) => !g.rows.some((r) => shown.has(r.id)));
+}
+
 const planSessionIds = (d: Ready["sessions"][number]): string[] =>
   d.kind === "change"
     ? d.plan_session_ids
@@ -292,10 +305,14 @@ function sessionGroup(d: Ready["sessions"][number]): SyncSessionGroup {
 interface OfferingRows {
   key: string;
   product_id: string | null;
-  /** Its name after its product's, and its camp and first day. */
+  /** Its name after its product's, and its camp and first and last days. */
   name: string | null;
   camp_id: string | null;
   starts_on: string | null;
+  ends_on: string | null;
+  /** Its planned session, or its catalog session, which a session's rows go with. */
+  plan_session_id: string | null;
+  session_id: string | null;
   rows: SyncRow[];
 }
 
@@ -303,15 +320,20 @@ interface OfferingRows {
 function rowsOf(difference: Ready, names: SyncNames): OfferingRows[] {
   const out: OfferingRows[] = [];
   const terms = termNames(names);
-  const catalog = (o: SyncOffering, rows: SyncRow[]) =>
+  const catalog = (o: SyncOffering, rows: SyncRow[]) => {
+    const session = names.sessions.find((s) => s.id === o.session_id);
     out.push({
       key: o.id,
       product_id: o.product_id,
       name: o.name,
-      camp_id: names.sessions.find((s) => s.id === o.session_id)?.clubspot_camp_id ?? o.clubspot_camp_id ?? null,
-      starts_on: names.sessions.find((s) => s.id === o.session_id)?.starts_on ?? o.starts_on,
+      camp_id: session?.clubspot_camp_id ?? o.clubspot_camp_id ?? null,
+      starts_on: session?.starts_on ?? o.starts_on,
+      ends_on: session?.ends_on ?? o.ends_on,
+      plan_session_id: null,
+      session_id: o.session_id,
       rows,
     });
+  };
   const planned = (planOfferingId: string, rows: SyncRow[]) => {
     const po = names.planOfferings.find((o) => o.id === planOfferingId);
     const session = names.planSessions.find((s) => s.id === po?.plan_session_id);
@@ -320,12 +342,16 @@ function rowsOf(difference: Ready, names: SyncNames): OfferingRows[] {
         s.id ===
         rows.flatMap((r) => (r.kind === "make-offering" && "session_id" in r.session ? [r.session.session_id] : []))[0],
     );
+    const adds = rows.flatMap((r) => (r.kind === "make-offering" ? r.adds.map((a) => a.date) : [])).sort();
     out.push({
       key: planOfferingId,
       product_id: po?.product_id ?? null,
       name: session?.name ?? null,
       camp_id: actual?.clubspot_camp_id ?? null,
-      starts_on: session?.starts_on ?? null,
+      starts_on: session?.starts_on ?? adds[0] ?? null,
+      ends_on: session?.ends_on ?? adds.at(-1) ?? null,
+      plan_session_id: po?.plan_session_id ?? null,
+      session_id: actual?.id ?? null,
       rows,
     });
   };
@@ -394,10 +420,62 @@ function rowsOf(difference: Ready, names: SyncNames): OfferingRows[] {
 const byName = <T extends { name: string } | null>(a: T, b: T) =>
   a === null ? 1 : b === null ? -1 : a.name.localeCompare(b.name);
 
-/** The difference's offerings grouped by program area, then Clubspot camp ("No camp yet" last), then offering. */
+/** The catalog session a session's rows make, link or change, and the planned sessions they're for. */
+function sessionOf(d: Ready["sessions"][number]): { session_id: string | null; plan_session_ids: string[] } {
+  return { session_id: d.kind === "make" ? null : d.session.id, plan_session_ids: planSessionIds(d) };
+}
+
+/** Whether a session's rows go with an offering: it's the offering's planned session, or its catalog session. */
+const inSession = (s: ReturnType<typeof sessionOf>, o: Pick<OfferingRows, "plan_session_id" | "session_id">) =>
+  (o.plan_session_id !== null && s.plan_session_ids.includes(o.plan_session_id)) ||
+  (o.session_id !== null && s.session_id === o.session_id);
+
+/**
+ * The difference's offerings grouped by program area, then Clubspot camp ("No camp yet" last), then offering. A session
+ * the sync makes, links or changes is shown in each offering in it, before the offering's own rows; one shared by
+ * several offerings is one row, which applies once.
+ */
 export function syncGroups(difference: Ready, names: SyncNames): SyncAreaGroup[] {
   const areas = new Map<string, SyncAreaGroup>();
-  for (const o of rowsOf(difference, names)) {
+  const sessions = difference.sessions.map((d) => ({ ...sessionOf(d), rows: sessionGroup(d).rows }));
+  const offerings = rowsOf(difference, names);
+  // A session with none of its offerings in the difference brings in the offerings in it, with only its rows.
+  for (const s of sessions.filter((s) => !offerings.some((o) => inSession(s, o)))) {
+    for (const po of names.planOfferings.filter(
+      (o) => o.plan_session_id !== null && s.plan_session_ids.includes(o.plan_session_id),
+    )) {
+      const session = names.planSessions.find((p) => p.id === po.plan_session_id);
+      offerings.push({
+        key: po.id,
+        product_id: po.product_id,
+        name: session?.name ?? null,
+        camp_id: null,
+        starts_on: session?.starts_on ?? null,
+        ends_on: session?.ends_on ?? null,
+        plan_session_id: po.plan_session_id,
+        session_id: null,
+        rows: [],
+      });
+    }
+    for (const o of (names.offerings ?? []).filter((o) => s.session_id !== null && o.session_id === s.session_id)) {
+      const session = names.sessions.find((c) => c.id === o.session_id);
+      offerings.push({
+        key: o.id,
+        product_id: o.product_id,
+        name: o.name,
+        camp_id: session?.clubspot_camp_id ?? null,
+        starts_on: session?.starts_on ?? null,
+        ends_on: session?.ends_on ?? null,
+        plan_session_id: null,
+        session_id: o.session_id ?? null,
+        rows: [],
+      });
+    }
+  }
+  for (const o of offerings) {
+    o.rows = [...sessions.filter((s) => inSession(s, o)).flatMap((s) => s.rows), ...o.rows];
+  }
+  for (const o of offerings) {
     const product = names.products.find((p) => p.id === o.product_id);
     const area = names.areas.find((a) => a.id === product?.program_area_id) ?? null;
     const areaGroup = areas.get(area?.id ?? "") ?? { area, camps: [] };
@@ -409,7 +487,14 @@ export function syncGroups(difference: Ready, names: SyncNames): SyncAreaGroup[]
       areaGroup.camps.push(campGroup);
     }
     const label = offeringLabel({ name: o.name, product_id: o.product_id ?? "" }, names) || "Offering with no program";
-    campGroup.offerings.push({ key: o.key, label, starts_on: o.starts_on, rows: o.rows });
+    campGroup.offerings.push({
+      key: o.key,
+      label,
+      product_id: o.product_id,
+      starts_on: o.starts_on,
+      ends_on: o.ends_on,
+      rows: o.rows,
+    });
   }
   const groups = [...areas.values()].sort((a, b) => byName(a.area, b.area));
   for (const g of groups) {
@@ -600,13 +685,13 @@ export function describeRow(row: SyncRow, names?: SyncNames): { action: string; 
         what: `Term: ${(row.catalog && row.names.get(row.catalog)) ?? "none"} to ${refName(row.plan, row.names) ?? "a new term"}`,
       };
     case "make-session":
-      return { action: "Add", what: "New session" };
+      return { action: "Add", what: `New session: ${row.name}, ${dates(row)}` };
     case "link-session":
-      return { action: "Link", what: "Existing session" };
+      return { action: "Link", what: `Existing session: ${row.session.name}, ${dates(row.session)}` };
     case "session-field":
       return {
         action: "Change",
-        what: `${FIELD_NAMES[row.field]}: ${value(row.field, row.catalog)} to ${value(row.field, row.plan)}`,
+        what: `Session ${FIELD_NAMES[row.field].toLowerCase()}: ${value(row.field, row.catalog)} to ${value(row.field, row.plan)}`,
       };
     case "session-conflict":
       return {
@@ -688,3 +773,20 @@ export function describeRow(row: SyncRow, names?: SyncNames): { action: string; 
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** What the sync does to an offering, as the calendar marks it. */
+export type OfferingChange = "add" | "link" | "change" | "archive" | "blocked";
+
+/** The most telling change among an offering's rows: one it can't sync, then one it archives, makes, links, or changes. */
+export function offeringChange(rows: SyncRow[]): OfferingChange {
+  const kinds = new Set(rows.map((r) => r.kind));
+  if (kinds.has("blocked") || kinds.has("session-conflict")) return "blocked";
+  if (kinds.has("archive-offering")) return "archive";
+  if (kinds.has("make-offering")) return "add";
+  if (kinds.has("link-offering") && [...kinds].every((k) => k.startsWith("link-"))) return "link";
+  return "change";
+}
+
+/** Whether an offering runs in a week, so choosing the week shows it. */
+export const inWeek = (o: SyncOfferingGroup, week: string) =>
+  o.starts_on !== null && weekOf(o.starts_on) <= week && week <= weekOf(o.ends_on ?? o.starts_on);

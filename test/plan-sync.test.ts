@@ -6,6 +6,7 @@ import {
   describeRow,
   scheduleText,
   sessionGroups,
+  sessionsOutside,
   syncGroups,
   termGroups,
   ticked,
@@ -137,8 +138,20 @@ describe("the sync's new sessions and offerings", () => {
           archived_at: null,
         },
         planned: [
-          { ...week9, name: "Week 1", starts_on: "2027-06-21", ends_on: "2027-06-25" },
-          { ...week9, name: "Week 1", starts_on: "2027-06-21", ends_on: "2027-06-24" },
+          {
+            ...week9,
+            plan_session_ids: ["plan-week-1"],
+            name: "Week 1",
+            starts_on: "2027-06-21",
+            ends_on: "2027-06-25",
+          },
+          {
+            ...week9,
+            plan_session_ids: ["doublehanded-week-1"],
+            name: "Week 1",
+            starts_on: "2027-06-21",
+            ends_on: "2027-06-24",
+          },
         ],
       },
     ],
@@ -168,9 +181,21 @@ describe("the sync's new sessions and offerings", () => {
       ["Week 9, Mon, Aug 16 to Fri, Aug 20", ["Add"]],
       ["Week 1, Mon, Jun 21 to Fri, Jun 25", ["Can't sync"]],
     ]);
-    const [area] = syncGroups(difference, names);
-    expect(area!.camps[0]!.offerings.map((o) => [o.label, o.rows.map((r) => describeRow(r))])).toEqual([
-      ["Guppies Week 9", [{ action: "Add", what: "New offering: 12 sailors, $395, Mon–Fri 9 am–3 pm" }]],
+  });
+
+  it("shows a new session in the offering it's for, and only a session with no offering on its own", () => {
+    const groups = syncGroups(difference, names);
+    expect(groups[0]!.camps[0]!.offerings.map((o) => [o.label, o.rows.map((r) => describeRow(r))])).toEqual([
+      [
+        "Guppies Week 9",
+        [
+          { action: "Add", what: "New session: Week 9, Mon, Aug 16 to Fri, Aug 20" },
+          { action: "Add", what: "New offering: 12 sailors, $395, Mon–Fri 9 am–3 pm" },
+        ],
+      ],
+    ]);
+    expect(sessionsOutside(difference, groups, names).map((g) => g.label)).toEqual([
+      "Week 1, Mon, Jun 21 to Fri, Jun 25",
     ]);
   });
 

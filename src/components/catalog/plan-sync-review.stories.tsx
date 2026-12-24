@@ -94,7 +94,9 @@ const ready: PlanSync = {
         skipped: [{ plan_activity_id: "c", date: "2027-05-29" }],
       },
     ],
-    archives: [offering("week-10", { name: "Week 10", starts_on: "2027-08-23", confirmed_count: 4 })],
+    archives: [
+      offering("week-10", { name: "Week 10", starts_on: "2027-08-23", ends_on: "2027-08-27", confirmed_count: 4 }),
+    ],
     blocks: [],
     blockWarnings: [],
   },
@@ -144,14 +146,14 @@ const week9 = {
   ends_on: "2027-08-20",
 };
 
-/** A week the catalog doesn't have yet: a new session, saying what it sells, and Guppies in it. */
+/** A week the catalog doesn't have yet: Guppies in it, with the new session it needs. */
 export const NewSessions: Story = {
   args: {
     sync: {
       ...ready,
       names: {
         ...ready.names,
-        planSessions: [{ id: "plan-week-9", name: "Week 9", starts_on: "2027-08-16" }],
+        planSessions: [{ id: "plan-week-9", name: "Week 9", starts_on: "2027-08-16", ends_on: "2027-08-20" }],
         planOfferings: [{ id: "p9", product_id: "guppies", plan_session_id: "plan-week-9" }],
       },
       difference: {
@@ -180,11 +182,73 @@ export const NewSessions: Story = {
     } as PlanSync,
   },
   play: async ({ canvas, args, userEvent }) => {
-    await expect(canvas.getByText("Week 9, Mon, Aug 16 to Fri, Aug 20")).toBeInTheDocument();
-    await expect(canvas.getByText("Summer: Guppies")).toBeInTheDocument();
-    await expect(canvas.getByText("Guppies Week 9")).toBeInTheDocument();
+    const guppies = canvas.getByRole("region", { name: "Summer" });
+    await expect(guppies).toHaveTextContent("Guppies Week 9");
+    await expect(guppies).toHaveTextContent("New session: Week 9, Mon, Aug 16 to Fri, Aug 20");
+    await expect(canvas.queryByRole("region", { name: "Sessions" })).not.toBeInTheDocument();
     await userEvent.click(canvas.getByRole("button", { name: "Apply 2 changes" }));
     await waitFor(() => expect(args.onApply).toHaveBeenCalled());
+  },
+};
+
+// Four new weeks of two summer programs, each week a session they share, beside the catalog's changes.
+const weeks = [
+  ["1", "2027-06-21", "2027-06-25"],
+  ["2", "2027-06-28", "2027-07-02"],
+  ["3", "2027-07-05", "2027-07-09"],
+  ["4", "2027-07-12", "2027-07-16"],
+] as const;
+const newSummer: PlanSync = {
+  ...ready,
+  names: {
+    ...ready.names,
+    products: [...ready.names.products, { id: "teens", name: "Teen Adventure", program_area_id: "summer" }],
+    planSessions: weeks.map(([n, from, to]) => ({ id: `plan-w${n}`, name: `Week ${n}`, starts_on: from, ends_on: to })),
+    planOfferings: weeks.flatMap(([n]) =>
+      ["guppies", "teens"].map((p) => ({ id: `${p}-${n}`, product_id: p, plan_session_id: `plan-w${n}` })),
+    ),
+  },
+  difference: {
+    ...ready.difference,
+    offerings: ready.difference.offerings.slice(1),
+    sessions: weeks.map(([n, from, to]) => ({
+      kind: "make" as const,
+      planned: { key: `w${n}`, plan_session_ids: [`plan-w${n}`], name: `Week ${n}`, starts_on: from, ends_on: to },
+    })),
+    makes: weeks.flatMap(([n]) =>
+      ["guppies", "teens"].map((p) => ({
+        kind: "make" as const,
+        plan_offering_id: `${p}-${n}`,
+        product_id: p,
+        session: { make: `w${n}` },
+        capacity: 12,
+        price_cents: 67_500,
+        term: { term_id: "summer" },
+        schedule: [1, 2, 3, 4, 5].map((weekday) => ({ weekday, start_time: "09:00:00", end_time: "15:00:00" })),
+        adds: [],
+        skipped: [],
+      })),
+    ),
+  },
+};
+
+/** A new summer on the year's weeks: each program's new weeks, a changed spring, and an archived week. */
+export const NewSummer: Story = {
+  args: { sync: newSummer },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("group", { name: "Changes by week" })).toHaveTextContent("New: Guppies Week 3");
+  },
+};
+
+/** Choosing a week shows only its offerings. */
+export const ChooseAWeek: Story = {
+  args: { sync: newSummer },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Week of Jul 5" }));
+    const summer = canvas.getByRole("region", { name: "Summer" });
+    await expect(summer).toHaveTextContent("Guppies Week 3");
+    await expect(summer).not.toHaveTextContent("Guppies Week 2");
+    await expect(canvas.queryByRole("region", { name: "Doublehanded" })).not.toBeInTheDocument();
   },
 };
 

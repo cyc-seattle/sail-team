@@ -5,11 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { VersionBadge } from "@/components/plans/version-badge";
+import { PlanSyncCalendar } from "./plan-sync-calendar.tsx";
 import type { PlanSync } from "@/directus/plan-sync";
 import {
   blockGroups,
   describeRow,
-  sessionGroups,
+  inWeek,
+  sessionsOutside,
   termGroups,
   syncGroups,
   tickable,
@@ -21,14 +23,17 @@ import {
 
 const ALL = "all";
 
-/** Every row under a group, an offering, or the whole review. */
-const rowsIn = (groups: SyncAreaGroup[]) =>
-  groups.flatMap((a) => a.camps.flatMap((f) => f.offerings.flatMap((o) => o.rows)));
+/** Every row under a group, an offering, or the whole review, once each: a session shared by offerings is in each. */
+const rowsIn = (groups: SyncAreaGroup[]) => [
+  ...new Map(
+    groups.flatMap((a) => a.camps.flatMap((f) => f.offerings.flatMap((o) => o.rows))).map((r) => [r.id, r]),
+  ).values(),
+];
 
 /**
- * The plan-to-catalog sync's review (cyc-seattle/platform#395): what the plan in force lacks in the catalog, its
- * sessions first, each with what it sells, then its offerings by program area, then its activity blocks. The Catalog
- * Writer ticks what to apply. Clubspot isn't part of it: a new session goes in no camp.
+ * The plan-to-catalog sync's review (cyc-seattle/platform#395): what the plan in force lacks in the catalog, on the
+ * year's weeks, then as rows: its terms, its offerings by program area, each with its session's rows, then its activity
+ * blocks. The Catalog Writer ticks what to apply. Clubspot isn't part of it: a new session goes in no camp.
  */
 export function PlanSyncReview({
   sync,
@@ -44,8 +49,8 @@ export function PlanSyncReview({
   missing?: string[];
 }) {
   const terms = sync.state === "ready" ? termGroups(sync.difference) : [];
-  const sessions = sync.state === "ready" ? sessionGroups(sync.difference, sync.names) : [];
   const groups = sync.state === "ready" ? syncGroups(sync.difference, sync.names) : [];
+  const sessions = sync.state === "ready" ? sessionsOutside(sync.difference, groups, sync.names) : [];
   const blocks = sync.state === "ready" ? blockGroups(sync.difference) : [];
   const names = sync.state === "ready" ? sync.names : undefined;
   const [ticked, setTicked] = useState(() =>
@@ -57,14 +62,19 @@ export function PlanSyncReview({
     ]),
   );
   const [area, setArea] = useState(ALL);
+  const [week, setWeek] = useState<string | null>(null);
   const [errors, setErrors] = useState(new Map<string, string>());
   const [applying, setApplying] = useState(false);
   const shown = area === ALL ? groups : groups.filter((g) => (g.area?.id ?? "none") === area);
   const toApply = [
-    ...terms.flatMap((g) => g.rows),
-    ...sessions.flatMap((g) => g.rows),
-    ...rowsIn(shown),
-    ...blocks.flatMap((g) => g.rows),
+    ...new Map(
+      [
+        ...terms.flatMap((g) => g.rows),
+        ...sessions.flatMap((g) => g.rows),
+        ...rowsIn(shown),
+        ...blocks.flatMap((g) => g.rows),
+      ].map((r) => [r.id, r]),
+    ).values(),
   ].filter((r) => ticked.has(r.id));
 
   const tick = (rows: SyncRow[], on: boolean) =>
@@ -156,6 +166,7 @@ export function PlanSyncReview({
           {groups.length + terms.length + sessions.length + blocks.length === 0 && (
             <p className="text-sm">No differences.</p>
           )}
+          {names && <PlanSyncCalendar groups={shown} names={names} week={week} onWeek={setWeek} />}
           {terms.length > 0 && (
             <section aria-label="Terms" className="grid gap-3">
               <GroupHeading
@@ -199,20 +210,22 @@ export function PlanSyncReview({
               ))}
             </section>
           )}
-          {shown.map((g) => (
-            <section key={g.area?.id ?? "none"} aria-label={g.area?.name ?? "No program area"} className="grid gap-4">
-              <GroupHeading
-                level="area"
-                label={g.area?.name ?? "No program area"}
-                rows={rowsIn([g])}
-                ticked={ticked}
-                onTick={tick}
-              />
-              <div className="grid gap-3 border-l pl-3 sm:pl-4">
-                {g.camps
-                  .flatMap((f) => f.offerings)
-                  .toSorted(byFirstDay)
-                  .map((o) => (
+          {shown.map((g) => {
+            const offerings = g.camps
+              .flatMap((f) => f.offerings)
+              .filter((o) => week === null || inWeek(o, week))
+              .toSorted(byFirstDay);
+            return offerings.length === 0 ? null : (
+              <section key={g.area?.id ?? "none"} aria-label={g.area?.name ?? "No program area"} className="grid gap-4">
+                <GroupHeading
+                  level="area"
+                  label={g.area?.name ?? "No program area"}
+                  rows={rowsIn([g])}
+                  ticked={ticked}
+                  onTick={tick}
+                />
+                <div className="grid gap-3 border-l pl-3 sm:pl-4">
+                  {offerings.map((o) => (
                     <div key={o.key} className="grid gap-1.5 rounded-md border bg-card p-3">
                       <GroupHeading level="offering" label={o.label} rows={o.rows} ticked={ticked} onTick={tick} />
                       <ul className="grid gap-1">
@@ -239,9 +252,10 @@ export function PlanSyncReview({
                       </ul>
                     </div>
                   ))}
-              </div>
-            </section>
-          ))}
+                </div>
+              </section>
+            );
+          })}
           {blocks.length > 0 && (
             <section aria-label="Activity blocks" className="grid gap-3">
               <GroupHeading
