@@ -1,14 +1,27 @@
 import { useState } from "react";
 import { ReportSection } from "@/components/plans/reports/report-page";
-import { Badge } from "@/components/ui/badge";
+import {
+  Archive,
+  Ban,
+  CircleSlash,
+  Link2,
+  Minus,
+  Pencil,
+  Plus,
+  TriangleAlert,
+  Undo2,
+  type LucideIcon,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+import { VersionBadge } from "@/components/plans/version-badge";
 import type { PlanSync } from "@/directus/plan-sync";
 import {
   blockGroups,
   describeRow,
-  sessionGroups,
+  sessionsOutside,
   termGroups,
   syncGroups,
   tickable,
@@ -20,16 +33,17 @@ import {
 
 const ALL = "all";
 
-/** Every row under a group, an offering, or the whole review. */
-const rowsIn = (groups: SyncAreaGroup[]) =>
-  groups.flatMap((a) => a.camps.flatMap((f) => f.offerings.flatMap((o) => o.rows)));
-
-const NO_CAMP = "none";
+/** Every row under a group, an offering, or the whole review, once each: a session shared by offerings is in each. */
+const rowsIn = (groups: SyncAreaGroup[]) => [
+  ...new Map(
+    groups.flatMap((a) => a.camps.flatMap((f) => f.offerings.flatMap((o) => o.rows))).map((r) => [r.id, r]),
+  ).values(),
+];
 
 /**
- * The plan-to-catalog sync's review (cyc-seattle/platform#395): what the frozen plan in force lacks in the catalog,
- * its sessions first, then its offerings by program area, then Clubspot camp, then offering, then its activity blocks.
- * The Catalog Writer ticks what to apply, and picks the camp each new session goes in.
+ * The plan-to-catalog sync's review (cyc-seattle/platform#395): what the plan in force lacks in the catalog, as rows:
+ * its terms, its offerings by program area, each with its session's rows, then its activity
+ * blocks. The Catalog Writer ticks what to apply. Clubspot isn't part of it: a new session goes in no camp.
  */
 export function PlanSyncReview({
   sync,
@@ -45,8 +59,8 @@ export function PlanSyncReview({
   missing?: string[];
 }) {
   const terms = sync.state === "ready" ? termGroups(sync.difference) : [];
-  const sessions = sync.state === "ready" ? sessionGroups(sync.difference) : [];
   const groups = sync.state === "ready" ? syncGroups(sync.difference, sync.names) : [];
+  const sessions = sync.state === "ready" ? sessionsOutside(sync.difference, groups, sync.names) : [];
   const blocks = sync.state === "ready" ? blockGroups(sync.difference) : [];
   const names = sync.state === "ready" ? sync.names : undefined;
   const [ticked, setTicked] = useState(() =>
@@ -57,16 +71,19 @@ export function PlanSyncReview({
       ...blocks.flatMap((g) => g.rows),
     ]),
   );
-  const [camps, setCamps] = useState(new Map<string, string | null>());
   const [area, setArea] = useState(ALL);
   const [errors, setErrors] = useState(new Map<string, string>());
   const [applying, setApplying] = useState(false);
   const shown = area === ALL ? groups : groups.filter((g) => (g.area?.id ?? "none") === area);
   const toApply = [
-    ...terms.flatMap((g) => g.rows),
-    ...sessions.flatMap((g) => g.rows),
-    ...rowsIn(shown),
-    ...blocks.flatMap((g) => g.rows),
+    ...new Map(
+      [
+        ...terms.flatMap((g) => g.rows),
+        ...sessions.flatMap((g) => g.rows),
+        ...rowsIn(shown),
+        ...blocks.flatMap((g) => g.rows),
+      ].map((r) => [r.id, r]),
+    ).values(),
   ].filter((r) => ticked.has(r.id));
 
   const tick = (rows: SyncRow[], on: boolean) =>
@@ -81,7 +98,8 @@ export function PlanSyncReview({
   const apply = async () => {
     setApplying(true);
     try {
-      setErrors(await onApply(toApply, camps));
+      // Sessions go in no Clubspot camp: matching them to Clubspot is a step of its own.
+      setErrors(await onApply(toApply, new Map()));
     } finally {
       setApplying(false);
     }
@@ -106,6 +124,12 @@ export function PlanSyncReview({
           ))}
         </SelectContent>
       </Select>
+      {sync.state === "ready" && (
+        <span className="inline-flex items-center gap-2 text-sm font-medium">
+          {sync.plan.name}
+          <VersionBadge state={sync.plan.status} />
+        </span>
+      )}
       {groups.length > 1 && (
         <Select
           items={[
@@ -143,15 +167,9 @@ export function PlanSyncReview({
       )}
       {sync.state === "ready" && (
         <div className="grid gap-6">
-          <p className="text-sm text-muted-foreground">
-            Compares “{sync.plan.name}”, the plan in force for {sync.year}, with the catalog.
-            {sync.plan.status === "draft" &&
-              " It's a draft, so its numbers can still change. Sync again after they do."}{" "}
-            Rows you don't apply show again next time. An activity block shows its new activities once they're added.
-          </p>
           {missing.length > 0 && (
             <p role="alert" className="text-sm text-destructive">
-              Applying needs the Catalog Writer and Plan Admin policies. You don't have {missing.join(" or ")}.
+              You need {missing.join(" and ")} to apply.
             </p>
           )}
           {groups.length + terms.length + sessions.length + blocks.length === 0 && (
@@ -190,46 +208,29 @@ export function PlanSyncReview({
               {sessions.map((g) => (
                 <div key={g.key} className="grid gap-1.5 rounded-md border bg-card p-3">
                   <GroupHeading level="camp" label={g.label} rows={g.rows} ticked={ticked} onTick={tick} />
+                  {g.what && <p className="ml-6 text-sm">{g.what}</p>}
                   <ul className="grid gap-1">
                     {g.rows.map((r) => (
                       <Row key={r.id} row={r} ticked={ticked.has(r.id)} error={errors.get(r.id)} onTick={tick} />
                     ))}
                   </ul>
-                  {g.rows.map(
-                    (r) =>
-                      r.kind === "make-session" &&
-                      sync.state === "ready" && (
-                        <CampPicker
-                          key={r.id}
-                          camps={sync.names.camps}
-                          value={camps.get(r.key) ?? null}
-                          onChange={(camp) => setCamps((was) => new Map(was).set(r.key, camp))}
-                        />
-                      ),
-                  )}
                 </div>
               ))}
             </section>
           )}
-          {shown.map((g) => (
-            <section key={g.area?.id ?? "none"} aria-label={g.area?.name ?? "No program area"} className="grid gap-4">
-              <GroupHeading
-                level="area"
-                label={g.area?.name ?? "No program area"}
-                rows={rowsIn([g])}
-                ticked={ticked}
-                onTick={tick}
-              />
-              {g.camps.map((f) => (
-                <div key={f.camp?.id ?? "none"} className="grid gap-3 border-l pl-3 sm:pl-4">
-                  <GroupHeading
-                    level="camp"
-                    label={f.camp?.name ?? "No camp yet"}
-                    rows={f.offerings.flatMap((o) => o.rows)}
-                    ticked={ticked}
-                    onTick={tick}
-                  />
-                  {f.offerings.map((o) => (
+          {shown.map((g) => {
+            const offerings = g.camps.flatMap((f) => f.offerings).toSorted(byFirstDay);
+            return offerings.length === 0 ? null : (
+              <section key={g.area?.id ?? "none"} aria-label={g.area?.name ?? "No program area"} className="grid gap-4">
+                <GroupHeading
+                  level="area"
+                  label={g.area?.name ?? "No program area"}
+                  rows={rowsIn([g])}
+                  ticked={ticked}
+                  onTick={tick}
+                />
+                <div className="grid gap-3 border-l pl-3 sm:pl-4">
+                  {offerings.map((o) => (
                     <div key={o.key} className="grid gap-1.5 rounded-md border bg-card p-3">
                       <GroupHeading level="offering" label={o.label} rows={o.rows} ticked={ticked} onTick={tick} />
                       <ul className="grid gap-1">
@@ -257,9 +258,9 @@ export function PlanSyncReview({
                     </div>
                   ))}
                 </div>
-              ))}
-            </section>
-          ))}
+              </section>
+            );
+          })}
           {blocks.length > 0 && (
             <section aria-label="Activity blocks" className="grid gap-3">
               <GroupHeading
@@ -294,6 +295,10 @@ export function PlanSyncReview({
   );
 }
 
+/** Offerings by first day, one with none last, then by name. */
+const byFirstDay = (a: { starts_on: string | null; label: string }, b: { starts_on: string | null; label: string }) =>
+  (a.starts_on ?? "9999").localeCompare(b.starts_on ?? "9999") || a.label.localeCompare(b.label);
+
 /** A group's name, with a box that ticks every row under it. */
 function GroupHeading({
   level,
@@ -310,7 +315,8 @@ function GroupHeading({
 }) {
   const own = rows.filter(tickable);
   const count = own.filter((r) => ticked.has(r.id)).length;
-  const Heading = level === "area" ? "h3" : level === "camp" ? "h4" : "h5";
+  // An offering sits right under its program area now that offerings aren't grouped by camp.
+  const Heading = level === "area" ? "h3" : "h4";
   const text = { area: "text-base font-semibold", camp: "text-sm font-semibold", offering: "text-sm font-medium" }[
     level
   ];
@@ -330,11 +336,12 @@ function GroupHeading({
 
 /** Activity rows, shown together under one line for each kind, since a season has dozens. */
 const ACTIVITY_KINDS: SyncRow["kind"][] = ["add-activity", "change-activity", "archive-activity", "skipped"];
-const ACTIVITY_LINES: Record<string, (n: number) => string> = {
-  "add-activity": (n) => `Add ${n} ${n === 1 ? "activity" : "activities"}`,
-  "change-activity": (n) => `Change ${n} ${n === 1 ? "activity" : "activities"}`,
-  "archive-activity": (n) => `Archive ${n} ${n === 1 ? "activity" : "activities"}`,
-  skipped: (n) => `${n} ${n === 1 ? "activity" : "activities"} skipped: no start or end time`,
+const activities = (n: number) => `${n} ${n === 1 ? "activity" : "activities"}`;
+const ACTIVITY_LINES: Record<string, { action: string; line: (n: number) => string }> = {
+  "add-activity": { action: "Add", line: activities },
+  "change-activity": { action: "Change", line: activities },
+  "archive-activity": { action: "Archive", line: activities },
+  skipped: { action: "Skipped", line: (n) => `${activities(n)} with no start or end time` },
 };
 
 /** An offering's activities of one kind, under one line that ticks them all, opening to each one. */
@@ -353,12 +360,13 @@ function Activities({
 }) {
   const own = rows.filter(tickable);
   const count = own.filter((r) => ticked.has(r.id)).length;
-  const line = ACTIVITY_LINES[kind]!(rows.length);
+  const { action, line: lineOf } = ACTIVITY_LINES[kind]!;
+  const line = lineOf(rows.length);
   const failed = rows.filter((r) => errors.has(r.id)).length;
   return (
     <li className="flex items-start gap-2">
       <Checkbox
-        aria-label={line}
+        aria-label={`${action}: ${line}`}
         checked={own.length > 0 && count === own.length}
         indeterminate={count > 0 && count < own.length}
         disabled={own.length === 0}
@@ -367,6 +375,7 @@ function Activities({
       />
       <details open={failed > 0} className="min-w-0 flex-1">
         <summary className="cursor-pointer text-sm">
+          <ActionIcon action={action} />
           <span className={own.length === 0 ? "text-muted-foreground" : undefined}>{line}</span>
           {failed > 0 && <span className="ml-2 text-destructive">{failed} not applied</span>}
         </summary>
@@ -380,51 +389,31 @@ function Activities({
   );
 }
 
-/** The Clubspot camp a new session goes on, or none yet. */
-function CampPicker({
-  camps,
-  value,
-  onChange,
-}: {
-  camps: { id: string; name: string }[];
-  value: string | null;
-  onChange: (camp: string | null) => void;
-}) {
+/** Each action's icon and color, so a row's action reads at a glance; its name is there for a screen reader. */
+const ACTIONS: Record<string, { icon: LucideIcon; className: string }> = {
+  Add: { icon: Plus, className: "text-success" },
+  Link: { icon: Link2, className: "text-muted-foreground" },
+  Change: { icon: Pencil, className: "text-info" },
+  "Bring back": { icon: Undo2, className: "text-info" },
+  Archive: { icon: Archive, className: "text-destructive" },
+  Remove: { icon: Minus, className: "text-destructive" },
+  "Can't sync": { icon: Ban, className: "text-warning" },
+  Check: { icon: TriangleAlert, className: "text-warning" },
+  Skipped: { icon: CircleSlash, className: "text-muted-foreground" },
+};
+
+function ActionIcon({ action }: { action: string }) {
+  const { icon: Icon, className } = ACTIONS[action] ?? ACTIONS["Check"]!;
   return (
-    <label className="ml-6 flex flex-wrap items-center gap-2 text-sm">
-      Camp
-      <Select
-        items={[{ label: "No camp yet", value: NO_CAMP }, ...camps.map((f) => ({ label: f.name, value: f.id }))]}
-        value={value ?? NO_CAMP}
-        onValueChange={(v) => onChange(v === NO_CAMP ? null : String(v))}
-      >
-        <SelectTrigger aria-label="Camp" className="w-64">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={NO_CAMP}>No camp yet</SelectItem>
-          {camps.map((f) => (
-            <SelectItem key={f.id} value={f.id}>
-              {f.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </label>
+    <>
+      {/* Its name on hover, for anyone who hasn't learned the icons yet. */}
+      <span aria-hidden title={action}>
+        <Icon className={cn("mx-1 inline size-4 shrink-0 align-[-3px]", className)} />
+      </span>
+      <span className="sr-only">{action}: </span>
+    </>
   );
 }
-
-const ACTION_STYLE: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
-  Add: "default",
-  Link: "secondary",
-  "Can't sync": "outline",
-  Change: "secondary",
-  "Bring back": "secondary",
-  Archive: "destructive",
-  Remove: "secondary",
-  Skipped: "outline",
-  Check: "outline",
-};
 
 function Row({
   row,
@@ -451,10 +440,10 @@ function Row({
           onCheckedChange={(on) => onTick([row], on)}
           className="mt-0.5"
         />
-        <Badge variant={ACTION_STYLE[action] ?? "outline"} className="shrink-0">
-          {action}
-        </Badge>
-        <span className={tickable(row) ? undefined : "text-muted-foreground"}>{what}</span>
+        <span className={tickable(row) ? undefined : "text-muted-foreground"}>
+          <ActionIcon action={action} />
+          {what}
+        </span>
       </label>
       {error && (
         <p role="alert" className="ml-6 text-sm text-destructive">

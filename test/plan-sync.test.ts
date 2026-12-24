@@ -6,6 +6,7 @@ import {
   describeRow,
   scheduleText,
   sessionGroups,
+  sessionsOutside,
   syncGroups,
   termGroups,
   ticked,
@@ -105,7 +106,7 @@ describe("the sync's review", () => {
     expect(rows.map((r) => describeRow(r))).toEqual([
       { action: "Add", what: "Tue, Mar 2, 4 pm–7 pm" },
       { action: "Skipped", what: "Mon, Jun 21: no start or end time" },
-      { action: "Change", what: "Price: $375 to $395" },
+      { action: "Change", what: "Price: $375 → $395" },
       {
         action: "Archive",
         what: "Offering not in the plan in force. 4 registered.",
@@ -137,8 +138,20 @@ describe("the sync's new sessions and offerings", () => {
           archived_at: null,
         },
         planned: [
-          { ...week9, name: "Week 1", starts_on: "2027-06-21", ends_on: "2027-06-25" },
-          { ...week9, name: "Week 1", starts_on: "2027-06-21", ends_on: "2027-06-24" },
+          {
+            ...week9,
+            plan_session_ids: ["plan-week-1"],
+            name: "Week 1",
+            starts_on: "2027-06-21",
+            ends_on: "2027-06-25",
+          },
+          {
+            ...week9,
+            plan_session_ids: ["doublehanded-week-1"],
+            name: "Week 1",
+            starts_on: "2027-06-21",
+            ends_on: "2027-06-24",
+          },
         ],
       },
     ],
@@ -168,10 +181,35 @@ describe("the sync's new sessions and offerings", () => {
       ["Week 9, Mon, Aug 16 to Fri, Aug 20", ["Add"]],
       ["Week 1, Mon, Jun 21 to Fri, Jun 25", ["Can't sync"]],
     ]);
-    const [area] = syncGroups(difference, names);
-    expect(area!.camps[0]!.offerings.map((o) => [o.label, o.rows.map((r) => describeRow(r))])).toEqual([
-      ["Guppies Week 9", [{ action: "Add", what: "New offering: 12 sailors, $395, Mon–Fri 9 am–3 pm" }]],
+  });
+
+  it("shows a new session in the offering it's for, and only a session with no offering on its own", () => {
+    const groups = syncGroups(difference, names);
+    expect(groups[0]!.camps[0]!.offerings.map((o) => [o.label, o.rows.map((r) => describeRow(r))])).toEqual([
+      [
+        "Guppies Week 9",
+        [
+          { action: "Add", what: "Session: Week 9, Aug 16–20" },
+          { action: "Add", what: "Offering: 12 sailors · $395 · Mon–Fri 9 am–3 pm" },
+        ],
+      ],
     ]);
+    expect(sessionsOutside(difference, groups, names).map((g) => g.label)).toEqual([
+      "Week 1, Mon, Jun 21 to Fri, Jun 25",
+    ]);
+  });
+
+  it("says what each session sells, by program area", () => {
+    const withStorage = {
+      ...names,
+      planOfferings: [
+        ...names.planOfferings,
+        { id: "p-storage", product_id: "storage", plan_session_id: "doublehanded-week-9" },
+        { id: "p-jpod", product_id: "j-pod", plan_session_id: "doublehanded-week-9" },
+      ],
+    };
+    expect(sessionGroups(difference, withStorage)[0]!.what).toBe("Boat storage; Doublehanded: J-Pod; Summer: Guppies");
+    expect(sessionGroups(difference, names)[0]!.what).toBe("Summer: Guppies");
   });
 
   it("ticks a make, but not a session in dispute", () => {
@@ -242,12 +280,12 @@ describe("the sync's terms", () => {
   it("names each term with its year, and shows a link's date changes beside it", () => {
     const groups = termGroups(difference);
     expect(groups.map((g) => [g.label, g.rows.map((r) => describeRow(r))])).toEqual([
-      ["2027, Fri, Jan 1 to Fri, Dec 31", [{ action: "Add", what: "New term" }]],
+      ["2027, Fri, Jan 1 to Fri, Dec 31", [{ action: "Add", what: "Term" }]],
       [
         "2027 Fall, Wed, Sep 1 to Tue, Nov 30",
         [
-          { action: "Link", what: "The catalog already has this term. Link the plan to it." },
-          { action: "Change", what: "Last day: Mon, Nov 22 to Tue, Nov 30" },
+          { action: "Link", what: "Term" },
+          { action: "Change", what: "Last day: Mon, Nov 22 → Tue, Nov 30" },
         ],
       ],
     ]);
@@ -256,7 +294,7 @@ describe("the sync's terms", () => {
   it("shows an offering whose term changes", () => {
     const [area] = syncGroups(difference, withTerms);
     const rows = area!.camps[0]!.offerings[0]!.rows;
-    expect(rows.map((r) => describeRow(r))).toEqual([{ action: "Change", what: "Term: 2027 Summer to 2027 Fall" }]);
+    expect(rows.map((r) => describeRow(r))).toEqual([{ action: "Change", what: "Term: 2027 Summer → 2027 Fall" }]);
   });
 
   it("applies terms first, then sessions, so what's made in them finds them", () => {
@@ -318,7 +356,7 @@ describe("the sync's activity blocks", () => {
       [
         "Guppies Monday, Mon, Jun 21",
         [
-          { action: "Add", what: "New activity block: Guppies Week 1, 9 am" },
+          { action: "Add", what: "Activity block: Guppies Week 1, 9 am" },
           { action: "Check", what: "The plan has activities in this activity block on another day: Wed, Jun 23." },
         ],
       ],
@@ -326,7 +364,7 @@ describe("the sync's activity blocks", () => {
         "Guppies Tuesday, Tue, Jun 22",
         [
           { action: "Bring back", what: "Activity block the plan in force still has" },
-          { action: "Change", what: "Name: Tuesday to Guppies Tuesday" },
+          { action: "Change", what: "Name: Tuesday → Guppies Tuesday" },
           { action: "Add", what: "Guppies Week 1, Tue, Jun 22, 9 am" },
           { action: "Remove", what: "Guppies Week 2, Wed, Jun 23, 9 am" },
         ],

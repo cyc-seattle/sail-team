@@ -94,7 +94,9 @@ const ready: PlanSync = {
         skipped: [{ plan_activity_id: "c", date: "2027-05-29" }],
       },
     ],
-    archives: [offering("week-10", { name: "Week 10", starts_on: "2027-08-23", confirmed_count: 4 })],
+    archives: [
+      offering("week-10", { name: "Week 10", starts_on: "2027-08-23", ends_on: "2027-08-27", confirmed_count: 4 }),
+    ],
     blocks: [],
     blockWarnings: [],
   },
@@ -107,7 +109,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Every difference, by area, camp and offering, all ticked but the archive of a week with sailors registered. */
+/** Every difference, by area and offering, all ticked but the archive of a week with sailors registered. */
 export const Ready: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByRole("button", { name: "Apply 9 changes" })).toBeEnabled();
@@ -144,14 +146,14 @@ const week9 = {
   ends_on: "2027-08-20",
 };
 
-/** A week the catalog doesn't have yet: a new session, in the camp the Catalog Writer picks, and Guppies in it. */
+/** A week the catalog doesn't have yet: Guppies in it, with the new session it needs. */
 export const NewSessions: Story = {
   args: {
     sync: {
       ...ready,
       names: {
         ...ready.names,
-        planSessions: [{ id: "plan-week-9", name: "Week 9", starts_on: "2027-08-16" }],
+        planSessions: [{ id: "plan-week-9", name: "Week 9", starts_on: "2027-08-16", ends_on: "2027-08-20" }],
         planOfferings: [{ id: "p9", product_id: "guppies", plan_session_id: "plan-week-9" }],
       },
       difference: {
@@ -180,10 +182,61 @@ export const NewSessions: Story = {
     } as PlanSync,
   },
   play: async ({ canvas, args, userEvent }) => {
-    await expect(canvas.getByText("Week 9, Mon, Aug 16 to Fri, Aug 20")).toBeInTheDocument();
-    await expect(canvas.getByText("Guppies Week 9")).toBeInTheDocument();
+    const guppies = canvas.getByRole("region", { name: "Summer" });
+    await expect(guppies).toHaveTextContent("Guppies Week 9");
+    await expect(guppies).toHaveTextContent("Session: Week 9, Aug 16–20");
+    await expect(canvas.queryByRole("region", { name: "Sessions" })).not.toBeInTheDocument();
     await userEvent.click(canvas.getByRole("button", { name: "Apply 2 changes" }));
     await waitFor(() => expect(args.onApply).toHaveBeenCalled());
+  },
+};
+
+// Four new weeks of two summer programs, each week a session they share, beside the catalog's changes.
+const weeks = [
+  ["1", "2027-06-21", "2027-06-25"],
+  ["2", "2027-06-28", "2027-07-02"],
+  ["3", "2027-07-05", "2027-07-09"],
+  ["4", "2027-07-12", "2027-07-16"],
+] as const;
+const newSummer: PlanSync = {
+  ...ready,
+  names: {
+    ...ready.names,
+    products: [...ready.names.products, { id: "teens", name: "Teen Adventure", program_area_id: "summer" }],
+    planSessions: weeks.map(([n, from, to]) => ({ id: `plan-w${n}`, name: `Week ${n}`, starts_on: from, ends_on: to })),
+    planOfferings: weeks.flatMap(([n]) =>
+      ["guppies", "teens"].map((p) => ({ id: `${p}-${n}`, product_id: p, plan_session_id: `plan-w${n}` })),
+    ),
+  },
+  difference: {
+    ...ready.difference,
+    offerings: ready.difference.offerings.slice(1),
+    sessions: weeks.map(([n, from, to]) => ({
+      kind: "make" as const,
+      planned: { key: `w${n}`, plan_session_ids: [`plan-w${n}`], name: `Week ${n}`, starts_on: from, ends_on: to },
+    })),
+    makes: weeks.flatMap(([n]) =>
+      ["guppies", "teens"].map((p) => ({
+        kind: "make" as const,
+        plan_offering_id: `${p}-${n}`,
+        product_id: p,
+        session: { make: `w${n}` },
+        capacity: 12,
+        price_cents: 67_500,
+        term: { term_id: "summer" },
+        schedule: [1, 2, 3, 4, 5].map((weekday) => ({ weekday, start_time: "09:00:00", end_time: "15:00:00" })),
+        adds: [],
+        skipped: [],
+      })),
+    ),
+  },
+};
+
+/** A new summer: each program's new weeks, each with the session it needs, beside a changed spring. */
+export const NewSummer: Story = {
+  args: { sync: newSummer },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("region", { name: "Summer" })).toHaveTextContent("Teen Adventure Week 4");
   },
 };
 
@@ -248,7 +301,7 @@ export const Blocks: Story = {
   play: async ({ canvas, args, userEvent }) => {
     await expect(canvas.getByText("Doublehanded Tuesday, Tue, Mar 2")).toBeInTheDocument();
     await expect(
-      canvas.getByRole("checkbox", { name: "Add: New activity block: J-Pod Spring, 4:15 pm; FJ Team Spring, 4:15 pm" }),
+      canvas.getByRole("checkbox", { name: "Add: Activity block: J-Pod Spring, 4:15 pm; FJ Team Spring, 4:15 pm" }),
     ).toBeChecked();
     // Base UI's checkbox is a span, so it says it's disabled with aria-disabled.
     await expect(canvas.getByRole("checkbox", { name: /Check: The plan has activities/ })).toHaveAttribute(
@@ -264,16 +317,17 @@ export const Blocks: Story = {
 export const MissingPolicy: Story = {
   args: { missing: ["Plan Admin"] },
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole("alert")).toHaveTextContent("You don't have Plan Admin.");
+    await expect(canvas.getByRole("alert")).toHaveTextContent("You need Plan Admin to apply.");
     await expect(canvas.getByRole("button", { name: "Apply 9 changes" })).toBeDisabled();
   },
 };
 
-/** The plan in force is a draft, which syncs as a frozen one does, with a word that it can still change. */
+/** The plan in force is a draft, which syncs as a frozen one does, badged as a draft beside its name. */
 export const Draft: Story = {
   args: { sync: { ...ready, plan: { ...plan, name: "2027 Plan", status: "draft" } } as PlanSync },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText(/It's a draft/)).toBeInTheDocument();
+    await expect(canvas.getByText("2027 Plan")).toBeInTheDocument();
+    await expect(canvas.getByText("Draft")).toBeInTheDocument();
     await expect(canvas.getByRole("button", { name: "Apply 9 changes" })).toBeEnabled();
   },
 };
