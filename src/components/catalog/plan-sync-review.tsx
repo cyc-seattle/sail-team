@@ -1,22 +1,10 @@
 import { useState } from "react";
 import { ReportSection } from "@/components/plans/reports/report-page";
-import {
-  Archive,
-  Ban,
-  CircleSlash,
-  Link2,
-  Minus,
-  Pencil,
-  Plus,
-  TriangleAlert,
-  Undo2,
-  type LucideIcon,
-} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { cn } from "@/lib/utils";
 import { VersionBadge } from "@/components/plans/version-badge";
+import { ActionIcon, GroupHeading as SharedHeading } from "./sync-parts.tsx";
 import type { PlanSync } from "@/directus/plan-sync";
 import {
   blockGroups,
@@ -299,40 +287,10 @@ export function PlanSyncReview({
 const byFirstDay = (a: { starts_on: string | null; label: string }, b: { starts_on: string | null; label: string }) =>
   (a.starts_on ?? "9999").localeCompare(b.starts_on ?? "9999") || a.label.localeCompare(b.label);
 
-/** A group's name, with a box that ticks every row under it. */
-function GroupHeading({
-  level,
-  label,
-  rows,
-  ticked,
-  onTick,
-}: {
-  level: "area" | "camp" | "offering";
-  label: string;
-  rows: SyncRow[];
-  ticked: Set<string>;
-  onTick: (rows: SyncRow[], on: boolean) => void;
-}) {
-  const own = rows.filter(tickable);
-  const count = own.filter((r) => ticked.has(r.id)).length;
-  // An offering sits right under its program area now that offerings aren't grouped by camp.
-  const Heading = level === "area" ? "h3" : "h4";
-  const text = { area: "text-base font-semibold", camp: "text-sm font-semibold", offering: "text-sm font-medium" }[
-    level
-  ];
-  return (
-    <label className="flex items-center gap-2">
-      <Checkbox
-        aria-label={`All of ${label}`}
-        checked={own.length > 0 && count === own.length}
-        indeterminate={count > 0 && count < own.length}
-        disabled={own.length === 0}
-        onCheckedChange={(on) => onTick(own, on)}
-      />
-      <Heading className={text}>{label}</Heading>
-    </label>
-  );
-}
+/** A group's name, with a box that ticks every row under it that can be applied. */
+const GroupHeading = (props: Omit<Parameters<typeof SharedHeading<SyncRow>>[0], "isTickable">) => (
+  <SharedHeading {...props} isTickable={tickable} />
+);
 
 /** Activity rows, shown together under one line for each kind, since a season has dozens. */
 const ACTIVITY_KINDS: SyncRow["kind"][] = ["add-activity", "change-activity", "archive-activity", "skipped"];
@@ -386,32 +344,6 @@ function Activities({
         </ul>
       </details>
     </li>
-  );
-}
-
-/** Each action's icon and color, so a row's action reads at a glance; its name is there for a screen reader. */
-const ACTIONS: Record<string, { icon: LucideIcon; className: string }> = {
-  Add: { icon: Plus, className: "text-success" },
-  Link: { icon: Link2, className: "text-muted-foreground" },
-  Change: { icon: Pencil, className: "text-info" },
-  "Bring back": { icon: Undo2, className: "text-info" },
-  Archive: { icon: Archive, className: "text-destructive" },
-  Remove: { icon: Minus, className: "text-destructive" },
-  "Can't sync": { icon: Ban, className: "text-warning" },
-  Check: { icon: TriangleAlert, className: "text-warning" },
-  Skipped: { icon: CircleSlash, className: "text-muted-foreground" },
-};
-
-function ActionIcon({ action }: { action: string }) {
-  const { icon: Icon, className } = ACTIONS[action] ?? ACTIONS["Check"]!;
-  return (
-    <>
-      {/* Its name on hover, for anyone who hasn't learned the icons yet. */}
-      <span aria-hidden title={action}>
-        <Icon className={cn("mx-1 inline size-4 shrink-0 align-[-3px]", className)} />
-      </span>
-      <span className="sr-only">{action}: </span>
-    </>
   );
 }
 

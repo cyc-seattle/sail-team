@@ -10,6 +10,7 @@ import type {
   SessionsData,
   CatalogTerm,
 } from "@/model/sessions";
+import type { ClubspotLink } from "@/model/clubspot-sync";
 import { canRead, type Permissions } from "./access.ts";
 import { appDirectus } from "./app.ts";
 import { readAll } from "./plans.ts";
@@ -198,3 +199,15 @@ export const plannedOfferingsQuery = (permissions: Permissions | undefined, toda
       );
     },
   });
+
+/** Writes one link to Clubspot: a catalog session's camp and session, or an offering's class. */
+export async function writeClubspotLink(link: ClubspotLink): Promise<void> {
+  const [path, body] =
+    link.kind === "session"
+      ? [
+          `/items/sessions/${link.session_id}`,
+          { clubspot_camp_id: link.camp_id, clubspot_session_id: link.clubspot_session_id },
+        ]
+      : [`/items/offerings/${link.offering_id}`, { clubspot_class_id: link.class_id }];
+  await client().request(customEndpoint({ path, method: "PATCH", body: JSON.stringify(body) }));
+}

@@ -54,9 +54,14 @@ function OfferingsPage() {
             actions={
               // Only a Catalog Writer can apply what the sync shows.
               canWrite(permissions, "offerings", "update") && (
-                <Link to="/catalog/offerings/sync" className={buttonVariants({ variant: "outline" })}>
-                  Sync from plan
-                </Link>
+                <>
+                  <Link to="/catalog/offerings/sync" className={buttonVariants({ variant: "outline" })}>
+                    Sync from plan
+                  </Link>
+                  <Link to="/catalog/offerings/clubspot" className={buttonVariants({ variant: "outline" })}>
+                    Sync to Clubspot
+                  </Link>
+                </>
               )
             }
           />
