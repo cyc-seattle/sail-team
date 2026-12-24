@@ -4,9 +4,9 @@ import { CatalogPage } from "@/components/catalog/catalog-page";
 import { PlanSyncReview } from "@/components/catalog/plan-sync-review";
 import { NoAccess } from "@/components/shell/no-access";
 import { canAdminPlans, canWrite } from "@/directus/access";
-import { applyRow, planSyncQuery } from "@/directus/plan-sync";
+import { applyRows, planSyncQuery } from "@/directus/plan-sync";
 import { useSession } from "@/directus/use-session";
-import { applyOrder, type SyncRow } from "@/model/plan-sync";
+import type { SyncRow } from "@/model/plan-sync";
 import { seattleToday } from "@/model/roster";
 
 interface SyncSearch {
@@ -50,21 +50,13 @@ function Loaded({ missing }: { missing: string[] }) {
   const queryClient = useQueryClient();
   const { data, dataUpdatedAt } = useSuspenseQuery(planSyncQuery(year, today));
   const apply = async (rows: SyncRow[], camps: Map<string, string | null>) => {
-    const failed = new Map<string, string>();
-    const context = {
+    const failed = await applyRows(rows, {
       now: new Date().toISOString(),
       camps,
       made: new Map<string, string>(),
       madeTerms: new Map<string, string>(),
       yearPlanIds: data.state === "ready" ? data.yearPlanIds : [],
-    };
-    for (const row of applyOrder(rows)) {
-      try {
-        await applyRow(row, context);
-      } catch (error) {
-        failed.set(row.id, error instanceof Error ? error.message : String(error));
-      }
-    }
+    });
     await queryClient.invalidateQueries({ queryKey: ["plan-sync"] });
     await queryClient.invalidateQueries({ queryKey: ["catalog"] });
     await queryClient.invalidateQueries({ queryKey: ["plan-inputs"] });

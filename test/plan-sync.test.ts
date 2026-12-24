@@ -1,6 +1,7 @@
 import type { SyncOffering } from "@cyc-seattle/platform/planning";
 import { describe, expect, it } from "vitest";
 import {
+  applyJobs,
   applyOrder,
   blockGroups,
   describeRow,
@@ -385,6 +386,22 @@ describe("the sync's activity blocks", () => {
       { kind: "make-session", id: "s" },
     ] as SyncRow[];
     expect(applyOrder(rows).map((r) => r.id)).toEqual(["s", "a", "b"]);
+  });
+
+  it("applies an offering's new activities as one job, in stages that wait for the one before", () => {
+    const rows = [
+      { kind: "add-activity", id: "a1", offering_id: "o1" },
+      { kind: "make-block", id: "b" },
+      { kind: "add-activity", id: "a2", offering_id: "o1" },
+      { kind: "add-activity", id: "c1", offering_id: "o2" },
+      { kind: "field", id: "f", offering_id: "o1" },
+      { kind: "make-session", id: "s" },
+    ] as SyncRow[];
+    expect(applyJobs(rows).map((jobs) => jobs.map((job) => job.map((r) => r.id)))).toEqual([
+      [["s"]],
+      [["a1", "a2"], ["c1"], ["f"]],
+      [["b"]],
+    ]);
   });
 });
 
