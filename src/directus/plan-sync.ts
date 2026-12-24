@@ -9,7 +9,7 @@ import {
 } from "@cyc-seattle/platform/planning";
 import { customEndpoint } from "@directus/sdk";
 import { queryOptions } from "@tanstack/react-query";
-import type { SyncNames, SyncRow } from "@/model/plan-sync";
+import { applyJobs, type SyncNames, type SyncRow } from "@/model/plan-sync";
 import { appDirectus } from "./app.ts";
 import { SESSION_FIELDS, type WithSession } from "./offering-session.ts";
 import { readAll } from "./plans.ts";
@@ -272,6 +272,8 @@ export interface ApplyContext {
   made: Map<string, string>;
   /** Every plan of the year's Financial Plans. */
   yearPlanIds: string[];
+  /** Each planned table's rows, read once for the whole apply, which its write-backs keep up to date. */
+  planned?: Map<string, Promise<(PlannedRow & Record<string, string | null>)[]>>;
 }
 
 /**
@@ -283,20 +285,29 @@ async function writeBack(
   field: "session_id" | "offering_id",
   ids: string[],
   actual: string,
-  yearPlanIds: string[],
+  context: Pick<ApplyContext, "yearPlanIds" | "planned">,
 ) {
-  // Every year's, so two plans copied from last year's match.
-  const rows = await readAll<PlannedRow & Record<string, string | null>>(collection, undefined, [
-    "id",
-    "plan_id",
-    "copied_from_id",
-    field,
-  ]);
+  const { yearPlanIds } = context;
+  // Every year's, so two plans copied from last year's match. Read once an apply: it's every plan's rows.
+  const planned = (context.planned ??= new Map());
+  if (!planned.has(collection)) {
+    planned.set(
+      collection,
+      readAll<PlannedRow & Record<string, string | null>>(collection, undefined, [
+        "id",
+        "plan_id",
+        "copied_from_id",
+        field,
+      ]),
+    );
+  }
+  const rows = await planned.get(collection)!;
   const same = new Set(ids.flatMap((id) => samePlannedRows(rows, id)));
   const keys = rows
     .filter((r) => ids.includes(r.id) || (same.has(r.id) && yearPlanIds.includes(r.plan_id) && r[field] === null))
     .map((r) => r.id);
   await write("PATCH", `/items/${collection}`, { keys, data: { [field]: actual } });
+  for (const r of rows.filter((r) => keys.includes(r.id))) r[field] = actual;
 }
 
 /** Writes a catalog term's id to the term with its name in each of the year's Financial Plans (cyc-seattle/platform#457). */
@@ -352,11 +363,11 @@ export async function applyRow(row: SyncRow, context: ApplyContext): Promise<voi
         clubspot_camp_id: context.camps.get(row.key) ?? null,
       })) as { id: string };
       context.made.set(row.key, made.id);
-      await writeBack("plan_sessions", "session_id", row.plan_session_ids, made.id, context.yearPlanIds);
+      await writeBack("plan_sessions", "session_id", row.plan_session_ids, made.id, context);
       return;
     }
     case "link-session":
-      await writeBack("plan_sessions", "session_id", row.plan_session_ids, row.session.id, context.yearPlanIds);
+      await writeBack("plan_sessions", "session_id", row.plan_session_ids, row.session.id, context);
       return;
     case "session-field":
       await write("PATCH", `/items/sessions/${row.session_id}`, { [row.field]: row.plan });
@@ -383,11 +394,11 @@ export async function applyRow(row: SyncRow, context: ApplyContext): Promise<voi
           "/items/activities",
           row.adds.map((a) => ({ offering_id: offering.id, ...a })),
         );
-      await writeBack("plan_offerings", "offering_id", [row.plan_offering_id], offering.id, context.yearPlanIds);
+      await writeBack("plan_offerings", "offering_id", [row.plan_offering_id], offering.id, context);
       return;
     }
     case "link-offering":
-      await writeBack("plan_offerings", "offering_id", [row.plan_offering_id], row.offering_id, context.yearPlanIds);
+      await writeBack("plan_offerings", "offering_id", [row.plan_offering_id], row.offering_id, context);
       return;
     case "session-conflict":
     case "blocked":
@@ -459,4 +470,42 @@ export async function applyRow(row: SyncRow, context: ApplyContext): Promise<voi
       await write("PATCH", `/items/activity_blocks/${row.block_id}`, { archived_at: now });
       return;
   }
+}
+
+/** How many jobs of a stage run at once: enough to hide each request's wait, few enough not to crowd Directus. */
+const AT_ONCE = 4;
+
+/**
+ * Applies rows in `applyJobs`' stages, a few jobs at a time, an offering's new activities in one request, and gives
+ * back each row that failed, with why.
+ */
+export async function applyRows(rows: SyncRow[], context: ApplyContext): Promise<Map<string, string>> {
+  const failed = new Map<string, string>();
+  const run = async (job: SyncRow[]) => {
+    try {
+      if (job[0]!.kind === "add-activity") {
+        await write(
+          "POST",
+          "/items/activities",
+          job.map((r) => {
+            const a = r as Extract<SyncRow, { kind: "add-activity" }>;
+            return { offering_id: a.offering_id, date: a.date, start_time: a.start_time, end_time: a.end_time };
+          }),
+        );
+      } else {
+        await applyRow(job[0]!, context);
+      }
+    } catch (error) {
+      for (const r of job) failed.set(r.id, error instanceof Error ? error.message : String(error));
+    }
+  };
+  for (const jobs of applyJobs(rows)) {
+    let next = 0;
+    await Promise.all(
+      Array.from({ length: Math.min(AT_ONCE, jobs.length) }, async () => {
+        while (next < jobs.length) await run(jobs[next++]!);
+      }),
+    );
+  }
+  return failed;
 }

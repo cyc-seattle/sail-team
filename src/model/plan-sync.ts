@@ -590,6 +590,31 @@ const stage = (row: SyncRow) =>
 /** The order rows apply in: terms, then sessions, so the offerings made in them find them, and blocks last. */
 export const applyOrder = (rows: SyncRow[]) => [...rows].sort((a, b) => stage(a) - stage(b));
 
+/**
+ * The rows in `applyOrder`'s stages, each stage as jobs that can run side by side: an offering's new activities
+ * together, as one request, and every other row alone. A stage waits for the one before it.
+ */
+export function applyJobs(rows: SyncRow[]): SyncRow[][][] {
+  const stages = new Map<number, SyncRow[][]>();
+  const activities = new Map<string, SyncRow[]>();
+  for (const row of applyOrder(rows)) {
+    const jobs = stages.get(stage(row)) ?? [];
+    stages.set(stage(row), jobs);
+    if (row.kind !== "add-activity") {
+      jobs.push([row]);
+      continue;
+    }
+    const job = activities.get(row.offering_id);
+    if (job) job.push(row);
+    else {
+      const fresh = [row];
+      activities.set(row.offering_id, fresh);
+      jobs.push(fresh);
+    }
+  }
+  return [...stages.entries()].sort(([a], [b]) => a - b).map(([, jobs]) => jobs);
+}
+
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /** A time as people read it, such as 4:15 pm. */
