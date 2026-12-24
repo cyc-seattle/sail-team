@@ -1,8 +1,7 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { CatalogPage } from "@/components/catalog/catalog-page";
+import { useCanSync } from "@/directus/use-can-sync";
 import { OfferingsTable, type GroupBy } from "@/components/catalog/offerings-table";
-import { buttonVariants } from "@/components/ui/button";
-import { canWrite } from "@/directus/access";
 import { seattleToday } from "@/model/roster";
 import { WithOfferings } from "./-catalog";
 
@@ -23,13 +22,14 @@ export const Route = createFileRoute("/catalog/offerings")({
 });
 
 function OfferingsPage() {
+  const canSync = useCanSync();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const today = seattleToday();
   return (
     <WithOfferings today={today}>
-      {({ catalog, data, registrations, planned, clubspot, permissions }) => (
-        <CatalogPage current="offerings">
+      {({ catalog, data, registrations, planned, clubspot }) => (
+        <CatalogPage current="offerings" canSync={canSync}>
           <OfferingsTable
             offerings={catalog.offerings}
             products={catalog.products}
@@ -50,14 +50,6 @@ function OfferingsPage() {
                 },
                 replace: true,
               })
-            }
-            actions={
-              // Only a Catalog Writer can apply what the sync shows.
-              canWrite(permissions, "offerings", "update") && (
-                <Link to="/catalog/offerings/sync" className={buttonVariants({ variant: "outline" })}>
-                  Sync from plan
-                </Link>
-              )
             }
           />
         </CatalogPage>

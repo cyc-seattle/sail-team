@@ -6,7 +6,13 @@ import { CatalogPage } from "./catalog-page";
 const meta = {
   component: CatalogPage,
   decorators: [
-    withRouter("/catalog", ["/catalog", "/catalog/offerings", "/catalog/accounts", "/catalog/qualifications"]),
+    withRouter("/catalog", [
+      "/catalog",
+      "/catalog/offerings",
+      "/catalog/accounts",
+      "/catalog/qualifications",
+      "/catalog/sync",
+    ]),
   ],
   parameters: { layout: "fullscreen" },
   args: { current: "products", children: <p>The page.</p> },
@@ -25,5 +31,13 @@ export const OnAPhone: Story = {
   globals: { viewport: { value: "phone" } },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole("combobox", { name: "Catalog page" })).toHaveTextContent("Accounts");
+  },
+};
+
+/** A Catalog Writer also sees Sync, where they apply the plan to the catalog. */
+export const ForACatalogWriter: Story = {
+  args: { current: "sync", canSync: true },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("link", { name: "Sync" })).toHaveAttribute("aria-current", "page");
   },
 };

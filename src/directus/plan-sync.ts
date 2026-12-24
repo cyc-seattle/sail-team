@@ -479,8 +479,14 @@ const AT_ONCE = 4;
  * Applies rows in `applyJobs`' stages, a few jobs at a time, an offering's new activities in one request, and gives
  * back each row that failed, with why.
  */
-export async function applyRows(rows: SyncRow[], context: ApplyContext): Promise<Map<string, string>> {
+export async function applyRows(
+  rows: SyncRow[],
+  context: ApplyContext,
+  /** Told how many rows are done, applied or failed, after each job. */
+  onProgress?: (done: number) => void,
+): Promise<Map<string, string>> {
   const failed = new Map<string, string>();
+  let done = 0;
   const run = async (job: SyncRow[]) => {
     try {
       if (job[0]!.kind === "add-activity") {
@@ -498,6 +504,8 @@ export async function applyRows(rows: SyncRow[], context: ApplyContext): Promise
     } catch (error) {
       for (const r of job) failed.set(r.id, error instanceof Error ? error.message : String(error));
     }
+    done += job.length;
+    onProgress?.(done);
   };
   for (const jobs of applyJobs(rows)) {
     let next = 0;

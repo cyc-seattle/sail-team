@@ -353,3 +353,62 @@ export const Nothing: Story = {
     } as PlanSync,
   },
 };
+
+const term = (plan_term_id: string, name: string | null, starts_on: string, ends_on: string) => ({
+  kind: "make" as const,
+  planned: { plan_term_id, year: 2027, name, starts_on, ends_on },
+});
+
+/** A year's new terms, one line each, and a change to one the catalog has. */
+export const Terms: Story = {
+  args: {
+    sync: {
+      ...ready,
+      difference: {
+        ...ready.difference,
+        offerings: [],
+        archives: [],
+        terms: [
+          term("year", null, "2027-01-01", "2027-12-31"),
+          term("spring", "Spring", "2027-03-01", "2027-06-04"),
+          term("summer", "Summer", "2027-06-21", "2027-08-27"),
+          {
+            kind: "link" as const,
+            planned: { plan_term_id: "fall", year: 2027, name: "Fall", starts_on: "2027-09-07", ends_on: "2027-11-20" },
+            term: {
+              id: "fall",
+              year: 2027,
+              name: "Fall",
+              starts_on: "2027-09-07",
+              ends_on: "2027-11-13",
+              archived_at: null,
+            },
+            fields: [{ field: "ends_on" as const, plan: "2027-11-20", catalog: "2027-11-13" }],
+          },
+        ],
+      },
+    } as PlanSync,
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("checkbox", { name: "Add: 2027 Summer, Jun 21–Aug 27" })).toBeChecked();
+    await expect(canvas.getByRole("checkbox", { name: /Change: 2027 Fall: Last day/ })).toBeChecked();
+  },
+};
+
+/** While it applies, the button and a bar under it say how far along it is. */
+export const Applying: Story = {
+  args: {
+    onApply: fn(
+      (_rows: unknown, _camps: unknown, onProgress?: (done: number) => void) =>
+        new Promise<Map<string, string>>(() => onProgress?.(5)),
+    ),
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Apply 9 changes" }));
+    await expect(await canvas.findByRole("button", { name: "Applying 5 of 9…" })).toBeDisabled();
+    await expect(canvas.getByRole("progressbar", { name: "Applying" })).toHaveAttribute(
+      "aria-valuenow",
+      "55.55555555555556",
+    );
+  },
+};

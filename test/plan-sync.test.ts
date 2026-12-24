@@ -281,9 +281,9 @@ describe("the sync's terms", () => {
   it("names each term with its year, and shows a link's date changes beside it", () => {
     const groups = termGroups(difference);
     expect(groups.map((g) => [g.label, g.rows.map((r) => describeRow(r))])).toEqual([
-      ["2027, Fri, Jan 1 to Fri, Dec 31", [{ action: "Add", what: "Term" }]],
+      ["2027, Jan 1–Dec 31", [{ action: "Add", what: "Term" }]],
       [
-        "2027 Fall, Wed, Sep 1 to Tue, Nov 30",
+        "2027 Fall, Sep 1–Nov 30",
         [
           { action: "Link", what: "Term" },
           { action: "Change", what: "Last day: Mon, Nov 22 → Tue, Nov 30" },

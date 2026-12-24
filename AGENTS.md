@@ -216,7 +216,7 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   offering is one program in a session, sold as one Clubspot class (`clubspot_class_id`); its name and dates are its
   session's (`src/directus/offering-session.ts`). `/catalog/offerings` lists offerings for a year, with each one's term
   (`terms`, by `offerings.term_id`), grouped by camp, program, session or term, both kept in the address. Nothing there is edited: an offering changes in the plan, then Sync
-  from plan. Each warns where it differs from the active plan or from Clubspot: price against the class's fee in that
+  from plan, on Catalog's Sync tab (`/catalog/sync`), which only a Catalog Writer sees. Each warns where it differs from the active plan or from Clubspot: price against the class's fee in that
   session (`clubspot_session_classes.fee_cents`), capacity against its cap (`clubspot_entry_caps`), and dates
   (`src/model/offering-checks.ts`). Clubspot, for anyone who reads `clubspot_camps`, lists its camps with their status
   (`campStatus` in `src/model/sessions.ts`) and links to each camp's entries and registration form in Clubspot, and

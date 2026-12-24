@@ -16,6 +16,7 @@ import { Route as CatalogIndexRouteImport } from './routes/catalog/index'
 import { Route as CatalogAccountsRouteImport } from './routes/catalog/accounts'
 import { Route as CatalogOfferingsRouteImport } from './routes/catalog/offerings'
 import { Route as CatalogQualificationsRouteImport } from './routes/catalog/qualifications'
+import { Route as CatalogSyncRouteImport } from './routes/catalog/sync'
 import { Route as ClubspotIndexRouteImport } from './routes/clubspot/index'
 import { Route as CrewIndexRouteImport } from './routes/crew/index'
 import { Route as CrewMemberIdRouteImport } from './routes/crew/$memberId'
@@ -70,6 +71,11 @@ const CatalogOfferingsRoute = CatalogOfferingsRouteImport.update({
 const CatalogQualificationsRoute = CatalogQualificationsRouteImport.update({
   id: '/catalog/qualifications',
   path: '/catalog/qualifications',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CatalogSyncRoute = CatalogSyncRouteImport.update({
+  id: '/catalog/sync',
+  path: '/catalog/sync',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ClubspotIndexRoute = ClubspotIndexRouteImport.update({
@@ -182,6 +188,7 @@ export interface FileRoutesByFullPath {
   '/catalog/accounts': typeof CatalogAccountsRoute
   '/catalog/offerings': typeof CatalogOfferingsRoute
   '/catalog/qualifications': typeof CatalogQualificationsRoute
+  '/catalog/sync': typeof CatalogSyncRoute
   '/crew/$memberId': typeof CrewMemberIdRoute
   '/crew/positions': typeof CrewPositionsRoute
   '/inventory/classes': typeof InventoryClassesRoute
@@ -211,6 +218,7 @@ export interface FileRoutesByTo {
   '/catalog/accounts': typeof CatalogAccountsRoute
   '/catalog/offerings': typeof CatalogOfferingsRoute
   '/catalog/qualifications': typeof CatalogQualificationsRoute
+  '/catalog/sync': typeof CatalogSyncRoute
   '/crew/$memberId': typeof CrewMemberIdRoute
   '/crew/positions': typeof CrewPositionsRoute
   '/inventory/classes': typeof InventoryClassesRoute
@@ -241,6 +249,7 @@ export interface FileRoutesById {
   '/catalog/accounts': typeof CatalogAccountsRoute
   '/catalog/offerings': typeof CatalogOfferingsRoute
   '/catalog/qualifications': typeof CatalogQualificationsRoute
+  '/catalog/sync': typeof CatalogSyncRoute
   '/crew/$memberId': typeof CrewMemberIdRoute
   '/crew/positions': typeof CrewPositionsRoute
   '/inventory/classes': typeof InventoryClassesRoute
@@ -272,6 +281,7 @@ export interface FileRouteTypes {
     | '/catalog/accounts'
     | '/catalog/offerings'
     | '/catalog/qualifications'
+    | '/catalog/sync'
     | '/crew/$memberId'
     | '/crew/positions'
     | '/inventory/classes'
@@ -301,6 +311,7 @@ export interface FileRouteTypes {
     | '/catalog/accounts'
     | '/catalog/offerings'
     | '/catalog/qualifications'
+    | '/catalog/sync'
     | '/crew/$memberId'
     | '/crew/positions'
     | '/inventory/classes'
@@ -330,6 +341,7 @@ export interface FileRouteTypes {
     | '/catalog/accounts'
     | '/catalog/offerings'
     | '/catalog/qualifications'
+    | '/catalog/sync'
     | '/crew/$memberId'
     | '/crew/positions'
     | '/inventory/classes'
@@ -360,6 +372,7 @@ export interface RootRouteChildren {
   CatalogAccountsRoute: typeof CatalogAccountsRoute
   CatalogOfferingsRoute: typeof CatalogOfferingsRoute
   CatalogQualificationsRoute: typeof CatalogQualificationsRoute
+  CatalogSyncRoute: typeof CatalogSyncRoute
   CrewMemberIdRoute: typeof CrewMemberIdRoute
   CrewPositionsRoute: typeof CrewPositionsRoute
   InventoryClassesRoute: typeof InventoryClassesRoute
@@ -432,6 +445,13 @@ declare module '@tanstack/react-router' {
       path: '/catalog/qualifications'
       fullPath: '/catalog/qualifications'
       preLoaderRoute: typeof CatalogQualificationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/catalog/sync': {
+      id: '/catalog/sync'
+      path: '/catalog/sync'
+      fullPath: '/catalog/sync'
+      preLoaderRoute: typeof CatalogSyncRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/clubspot/': {
@@ -584,6 +604,7 @@ const rootRouteChildren: RootRouteChildren = {
   CatalogAccountsRoute: CatalogAccountsRoute,
   CatalogOfferingsRoute: CatalogOfferingsRoute,
   CatalogQualificationsRoute: CatalogQualificationsRoute,
+  CatalogSyncRoute: CatalogSyncRoute,
   CrewMemberIdRoute: CrewMemberIdRoute,
   CrewPositionsRoute: CrewPositionsRoute,
   InventoryClassesRoute: InventoryClassesRoute,
