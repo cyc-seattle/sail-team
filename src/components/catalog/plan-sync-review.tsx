@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { VersionBadge } from "@/components/plans/version-badge";
 import type { PlanSync } from "@/directus/plan-sync";
 import {
   blockGroups,
@@ -24,12 +25,10 @@ const ALL = "all";
 const rowsIn = (groups: SyncAreaGroup[]) =>
   groups.flatMap((a) => a.camps.flatMap((f) => f.offerings.flatMap((o) => o.rows)));
 
-const NO_CAMP = "none";
-
 /**
- * The plan-to-catalog sync's review (cyc-seattle/platform#395): what the frozen plan in force lacks in the catalog,
- * its sessions first, then its offerings by program area, then Clubspot camp, then offering, then its activity blocks.
- * The Catalog Writer ticks what to apply, and picks the camp each new session goes in.
+ * The plan-to-catalog sync's review (cyc-seattle/platform#395): what the plan in force lacks in the catalog, its
+ * sessions first, each with what it sells, then its offerings by program area, then its activity blocks. The Catalog
+ * Writer ticks what to apply. Clubspot isn't part of it: a new session goes in no camp.
  */
 export function PlanSyncReview({
   sync,
@@ -45,7 +44,7 @@ export function PlanSyncReview({
   missing?: string[];
 }) {
   const terms = sync.state === "ready" ? termGroups(sync.difference) : [];
-  const sessions = sync.state === "ready" ? sessionGroups(sync.difference) : [];
+  const sessions = sync.state === "ready" ? sessionGroups(sync.difference, sync.names) : [];
   const groups = sync.state === "ready" ? syncGroups(sync.difference, sync.names) : [];
   const blocks = sync.state === "ready" ? blockGroups(sync.difference) : [];
   const names = sync.state === "ready" ? sync.names : undefined;
@@ -57,7 +56,6 @@ export function PlanSyncReview({
       ...blocks.flatMap((g) => g.rows),
     ]),
   );
-  const [camps, setCamps] = useState(new Map<string, string | null>());
   const [area, setArea] = useState(ALL);
   const [errors, setErrors] = useState(new Map<string, string>());
   const [applying, setApplying] = useState(false);
@@ -81,7 +79,8 @@ export function PlanSyncReview({
   const apply = async () => {
     setApplying(true);
     try {
-      setErrors(await onApply(toApply, camps));
+      // Sessions go in no Clubspot camp: matching them to Clubspot is a step of its own.
+      setErrors(await onApply(toApply, new Map()));
     } finally {
       setApplying(false);
     }
@@ -106,6 +105,12 @@ export function PlanSyncReview({
           ))}
         </SelectContent>
       </Select>
+      {sync.state === "ready" && (
+        <span className="inline-flex items-center gap-2 text-sm font-medium">
+          {sync.plan.name}
+          <VersionBadge state={sync.plan.status} />
+        </span>
+      )}
       {groups.length > 1 && (
         <Select
           items={[
@@ -143,15 +148,9 @@ export function PlanSyncReview({
       )}
       {sync.state === "ready" && (
         <div className="grid gap-6">
-          <p className="text-sm text-muted-foreground">
-            Compares “{sync.plan.name}”, the plan in force for {sync.year}, with the catalog.
-            {sync.plan.status === "draft" &&
-              " It's a draft, so its numbers can still change. Sync again after they do."}{" "}
-            Rows you don't apply show again next time. An activity block shows its new activities once they're added.
-          </p>
           {missing.length > 0 && (
             <p role="alert" className="text-sm text-destructive">
-              Applying needs the Catalog Writer and Plan Admin policies. You don't have {missing.join(" or ")}.
+              You need {missing.join(" and ")} to apply.
             </p>
           )}
           {groups.length + terms.length + sessions.length + blocks.length === 0 && (
@@ -190,23 +189,12 @@ export function PlanSyncReview({
               {sessions.map((g) => (
                 <div key={g.key} className="grid gap-1.5 rounded-md border bg-card p-3">
                   <GroupHeading level="camp" label={g.label} rows={g.rows} ticked={ticked} onTick={tick} />
+                  {g.what && <p className="ml-6 text-sm">{g.what}</p>}
                   <ul className="grid gap-1">
                     {g.rows.map((r) => (
                       <Row key={r.id} row={r} ticked={ticked.has(r.id)} error={errors.get(r.id)} onTick={tick} />
                     ))}
                   </ul>
-                  {g.rows.map(
-                    (r) =>
-                      r.kind === "make-session" &&
-                      sync.state === "ready" && (
-                        <CampPicker
-                          key={r.id}
-                          camps={sync.names.camps}
-                          value={camps.get(r.key) ?? null}
-                          onChange={(camp) => setCamps((was) => new Map(was).set(r.key, camp))}
-                        />
-                      ),
-                  )}
                 </div>
               ))}
             </section>
@@ -220,16 +208,11 @@ export function PlanSyncReview({
                 ticked={ticked}
                 onTick={tick}
               />
-              {g.camps.map((f) => (
-                <div key={f.camp?.id ?? "none"} className="grid gap-3 border-l pl-3 sm:pl-4">
-                  <GroupHeading
-                    level="camp"
-                    label={f.camp?.name ?? "No camp yet"}
-                    rows={f.offerings.flatMap((o) => o.rows)}
-                    ticked={ticked}
-                    onTick={tick}
-                  />
-                  {f.offerings.map((o) => (
+              <div className="grid gap-3 border-l pl-3 sm:pl-4">
+                {g.camps
+                  .flatMap((f) => f.offerings)
+                  .toSorted(byFirstDay)
+                  .map((o) => (
                     <div key={o.key} className="grid gap-1.5 rounded-md border bg-card p-3">
                       <GroupHeading level="offering" label={o.label} rows={o.rows} ticked={ticked} onTick={tick} />
                       <ul className="grid gap-1">
@@ -256,8 +239,7 @@ export function PlanSyncReview({
                       </ul>
                     </div>
                   ))}
-                </div>
-              ))}
+              </div>
             </section>
           ))}
           {blocks.length > 0 && (
@@ -294,6 +276,10 @@ export function PlanSyncReview({
   );
 }
 
+/** Offerings by first day, one with none last, then by name. */
+const byFirstDay = (a: { starts_on: string | null; label: string }, b: { starts_on: string | null; label: string }) =>
+  (a.starts_on ?? "9999").localeCompare(b.starts_on ?? "9999") || a.label.localeCompare(b.label);
+
 /** A group's name, with a box that ticks every row under it. */
 function GroupHeading({
   level,
@@ -310,7 +296,8 @@ function GroupHeading({
 }) {
   const own = rows.filter(tickable);
   const count = own.filter((r) => ticked.has(r.id)).length;
-  const Heading = level === "area" ? "h3" : level === "camp" ? "h4" : "h5";
+  // An offering sits right under its program area now that offerings aren't grouped by camp.
+  const Heading = level === "area" ? "h3" : "h4";
   const text = { area: "text-base font-semibold", camp: "text-sm font-semibold", offering: "text-sm font-medium" }[
     level
   ];
@@ -377,40 +364,6 @@ function Activities({
         </ul>
       </details>
     </li>
-  );
-}
-
-/** The Clubspot camp a new session goes on, or none yet. */
-function CampPicker({
-  camps,
-  value,
-  onChange,
-}: {
-  camps: { id: string; name: string }[];
-  value: string | null;
-  onChange: (camp: string | null) => void;
-}) {
-  return (
-    <label className="ml-6 flex flex-wrap items-center gap-2 text-sm">
-      Camp
-      <Select
-        items={[{ label: "No camp yet", value: NO_CAMP }, ...camps.map((f) => ({ label: f.name, value: f.id }))]}
-        value={value ?? NO_CAMP}
-        onValueChange={(v) => onChange(v === NO_CAMP ? null : String(v))}
-      >
-        <SelectTrigger aria-label="Camp" className="w-64">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={NO_CAMP}>No camp yet</SelectItem>
-          {camps.map((f) => (
-            <SelectItem key={f.id} value={f.id}>
-              {f.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </label>
   );
 }
 

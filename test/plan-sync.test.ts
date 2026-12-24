@@ -174,6 +174,19 @@ describe("the sync's new sessions and offerings", () => {
     ]);
   });
 
+  it("says what each session sells, by program area", () => {
+    const withStorage = {
+      ...names,
+      planOfferings: [
+        ...names.planOfferings,
+        { id: "p-storage", product_id: "storage", plan_session_id: "doublehanded-week-9" },
+        { id: "p-jpod", product_id: "j-pod", plan_session_id: "doublehanded-week-9" },
+      ],
+    };
+    expect(sessionGroups(difference, withStorage)[0]!.what).toBe("Boat storage; Doublehanded: J-Pod; Summer: Guppies");
+    expect(sessionGroups(difference, names)[0]!.what).toBe("Summer: Guppies");
+  });
+
   it("ticks a make, but not a session in dispute", () => {
     expect([...ticked(sessionGroups(difference).flatMap((g) => g.rows))]).toEqual([`session:make:${week9.key}`]);
   });
@@ -246,7 +259,7 @@ describe("the sync's terms", () => {
       [
         "2027 Fall, Wed, Sep 1 to Tue, Nov 30",
         [
-          { action: "Link", what: "The catalog already has this term. Link the plan to it." },
+          { action: "Link", what: "Existing term" },
           { action: "Change", what: "Last day: Mon, Nov 22 to Tue, Nov 30" },
         ],
       ],

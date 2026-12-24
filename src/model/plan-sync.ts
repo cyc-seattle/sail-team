@@ -107,6 +107,8 @@ export interface SyncSessionGroup {
   key: string;
   /** Its name and dates, such as "Week 3, Mon, Jul 5 to Fri, Jul 9". */
   label: string;
+  /** What the plan sells in it, by program area, such as "Summer: Guppies Sailing, Youth Beginner". */
+  what?: string;
   rows: SyncRow[];
 }
 
@@ -221,8 +223,38 @@ const dates = (p: { starts_on: string | null; ends_on: string | null }) =>
   p.starts_on === null ? "no dates" : `${day(p.starts_on)} to ${p.ends_on === null ? "?" : day(p.ends_on)}`;
 
 /** The plan's sessions as rows, one group for each catalog session to make, link, change, or that's in dispute. */
-export function sessionGroups(difference: Ready): SyncSessionGroup[] {
-  return difference.sessions.map((d) => {
+/** The products the plan offers in planned sessions, by program area, such as "Summer: Guppies Sailing, Teen Sailing". */
+export function sessionContents(planSessionIds: string[], names: SyncNames | undefined): string {
+  if (names === undefined) return "";
+  const products = new Set(
+    names.planOfferings
+      .filter((o) => o.plan_session_id !== null && planSessionIds.includes(o.plan_session_id))
+      .flatMap((o) => (o.product_id ? [o.product_id] : [])),
+  );
+  const byArea = new Map<string, string[]>();
+  for (const p of names.products.filter((p) => products.has(p.id))) {
+    const area = names.areas.find((a) => a.id === p.program_area_id)?.name ?? "";
+    byArea.set(area, [...(byArea.get(area) ?? []), p.name]);
+  }
+  return [...byArea]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([area, list]) => `${area ? `${area}: ` : ""}${list.sort().join(", ")}`)
+    .join("; ");
+}
+
+export function sessionGroups(difference: Ready, names?: SyncNames): SyncSessionGroup[] {
+  return difference.sessions.map((d) => ({ ...sessionGroup(d), what: sessionContents(planSessionIds(d), names) }));
+}
+
+const planSessionIds = (d: Ready["sessions"][number]): string[] =>
+  d.kind === "change"
+    ? d.plan_session_ids
+    : d.kind === "conflict"
+      ? d.planned.flatMap((p) => p.plan_session_ids)
+      : d.planned.plan_session_ids;
+
+function sessionGroup(d: Ready["sessions"][number]): SyncSessionGroup {
+  {
     switch (d.kind) {
       case "make":
         return {
@@ -254,7 +286,7 @@ export function sessionGroups(difference: Ready): SyncSessionGroup[] {
           rows: [{ kind: "session-conflict", id: `session:${d.session.id}:conflict`, planned: d.planned }],
         };
     }
-  });
+  }
 }
 
 interface OfferingRows {
@@ -556,7 +588,7 @@ export function describeRow(row: SyncRow, names?: SyncNames): { action: string; 
     case "make-term":
       return { action: "Add", what: "New term" };
     case "link-term":
-      return { action: "Link", what: "The catalog already has this term. Link the plan to it." };
+      return { action: "Link", what: "Existing term" };
     case "term-field":
       return {
         action: "Change",
@@ -568,9 +600,9 @@ export function describeRow(row: SyncRow, names?: SyncNames): { action: string; 
         what: `Term: ${(row.catalog && row.names.get(row.catalog)) ?? "none"} to ${refName(row.plan, row.names) ?? "a new term"}`,
       };
     case "make-session":
-      return { action: "Add", what: `New session for ${plural(row.plan_session_ids.length, "Program Plan")}` };
+      return { action: "Add", what: "New session" };
     case "link-session":
-      return { action: "Link", what: "The catalog already has this session. Link the plan to it." };
+      return { action: "Link", what: "Existing session" };
     case "session-field":
       return {
         action: "Change",
@@ -579,7 +611,7 @@ export function describeRow(row: SyncRow, names?: SyncNames): { action: string; 
     case "session-conflict":
       return {
         action: "Can't sync",
-        what: `The Program Plans don't agree: ${row.planned.map((p) => `${p.name}, ${dates(p)}`).join("; ")}. Make them match first.`,
+        what: `Program Plans disagree: ${row.planned.map((p) => `${p.name}, ${dates(p)}`).join("; ")}`,
       };
     case "make-offering": {
       const more = [
@@ -593,7 +625,7 @@ export function describeRow(row: SyncRow, names?: SyncNames): { action: string; 
       return { action: "Add", what: `New offering${term}${more ? `: ${more}` : ""}${activities}` };
     }
     case "link-offering":
-      return { action: "Link", what: "The catalog already has this offering. Link the plan to it." };
+      return { action: "Link", what: "Existing offering" };
     case "blocked":
       return {
         action: "Can't sync",

@@ -107,7 +107,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Every difference, by area, camp and offering, all ticked but the archive of a week with sailors registered. */
+/** Every difference, by area and offering, all ticked but the archive of a week with sailors registered. */
 export const Ready: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByRole("button", { name: "Apply 9 changes" })).toBeEnabled();
@@ -144,7 +144,7 @@ const week9 = {
   ends_on: "2027-08-20",
 };
 
-/** A week the catalog doesn't have yet: a new session, in the camp the Catalog Writer picks, and Guppies in it. */
+/** A week the catalog doesn't have yet: a new session, saying what it sells, and Guppies in it. */
 export const NewSessions: Story = {
   args: {
     sync: {
@@ -181,6 +181,7 @@ export const NewSessions: Story = {
   },
   play: async ({ canvas, args, userEvent }) => {
     await expect(canvas.getByText("Week 9, Mon, Aug 16 to Fri, Aug 20")).toBeInTheDocument();
+    await expect(canvas.getByText("Summer: Guppies")).toBeInTheDocument();
     await expect(canvas.getByText("Guppies Week 9")).toBeInTheDocument();
     await userEvent.click(canvas.getByRole("button", { name: "Apply 2 changes" }));
     await waitFor(() => expect(args.onApply).toHaveBeenCalled());
@@ -264,16 +265,17 @@ export const Blocks: Story = {
 export const MissingPolicy: Story = {
   args: { missing: ["Plan Admin"] },
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole("alert")).toHaveTextContent("You don't have Plan Admin.");
+    await expect(canvas.getByRole("alert")).toHaveTextContent("You need Plan Admin to apply.");
     await expect(canvas.getByRole("button", { name: "Apply 9 changes" })).toBeDisabled();
   },
 };
 
-/** The plan in force is a draft, which syncs as a frozen one does, with a word that it can still change. */
+/** The plan in force is a draft, which syncs as a frozen one does, badged as a draft beside its name. */
 export const Draft: Story = {
   args: { sync: { ...ready, plan: { ...plan, name: "2027 Plan", status: "draft" } } as PlanSync },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText(/It's a draft/)).toBeInTheDocument();
+    await expect(canvas.getByText("2027 Plan")).toBeInTheDocument();
+    await expect(canvas.getByText("Draft")).toBeInTheDocument();
     await expect(canvas.getByRole("button", { name: "Apply 9 changes" })).toBeEnabled();
   },
 };
