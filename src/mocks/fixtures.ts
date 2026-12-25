@@ -113,6 +113,8 @@ export const plannerPermissions: Permissions = {
   organization_cost_accounts: read("full"),
   qualifications: read("full"),
   qualification_covers: read("full"),
+  // Which only admins read, so `mise run dev` shows Monitoring.
+  group_policies: read("full"),
   // A Crew Writer too, so `mise run dev` shows Crew.
   crew_members: write(),
   crew_positions: write(),
