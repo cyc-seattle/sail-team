@@ -116,15 +116,13 @@ Then(/^I can open (.+) from the menu$/, async ({ page }, list: string) => {
   }
 });
 
-Then("the menu doesn't offer Planning", async ({ page }) => {
+Then(/^the menu doesn't offer (Planning|Monitoring)$/, async ({ page }, label: string) => {
   if (screen.size === "phone") {
-    await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Planning" })).toHaveCount(
-      0,
-    );
+    await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: label })).toHaveCount(0);
     await page.getByRole("button", { name: "More" }).click();
   }
   await expect(page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Teams" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Planning" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: label })).toHaveCount(0);
   await page.keyboard.press("Escape");
   // The next step reopens More only if it's shut, so wait out its closing.
   await expect(page.getByRole("dialog")).toHaveCount(0);
