@@ -111,6 +111,8 @@ export interface SyncSessionGroup {
   key: string;
   /** Its name and dates, such as "Week 3, Mon, Jul 5 to Fri, Jul 9". */
   label: string;
+  /** A term's name, such as "2027 Summer". */
+  name?: string;
   /** What the plan sells in it, by program area, such as "Summer: Guppies Sailing, Youth Beginner". */
   what?: string;
   rows: SyncRow[];
@@ -184,7 +186,8 @@ const refName = (ref: TermRef | null, names: TermNames) =>
 /** The plan's terms as rows, one group for each catalog term to make, link, or change, which apply first. */
 export function termGroups(difference: Ready): SyncSessionGroup[] {
   return (difference.terms ?? []).map((d) => {
-    const label = `${termName(d.planned.year, d.planned.name)}, ${dates(d.planned)}`;
+    const name = termName(d.planned.year, d.planned.name);
+    const label = `${name}, ${span(d.planned)}`;
     const fields = (term: SyncTerm) =>
       d.kind === "make"
         ? []
@@ -199,12 +202,14 @@ export function termGroups(difference: Ready): SyncSessionGroup[] {
         return {
           key: `make:${d.planned.plan_term_id}`,
           label,
+          name,
           rows: [{ kind: "make-term", id: `term:make:${d.planned.plan_term_id}`, ...d.planned }],
         };
       case "link":
         return {
           key: `link:${d.term.id}`,
           label,
+          name,
           rows: [
             {
               kind: "link-term",
@@ -218,7 +223,7 @@ export function termGroups(difference: Ready): SyncSessionGroup[] {
           ],
         };
       case "change":
-        return { key: d.term.id, label, rows: fields(d.term) };
+        return { key: d.term.id, label, name, rows: fields(d.term) };
     }
   });
 }

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { VersionBadge } from "@/components/plans/version-badge";
@@ -54,7 +55,12 @@ export function PlanSyncReview({
   sync: PlanSync;
   onYear: (year: number) => void;
   /** Applies the ticked rows in order, with each new session's camp, and gives back each one that failed, with why. */
-  onApply: (rows: SyncRow[], camps: Map<string, string | null>) => Promise<Map<string, string>>;
+  onApply: (
+    rows: SyncRow[],
+    camps: Map<string, string | null>,
+    /** Told how many rows are done as they're applied. */
+    onProgress?: (done: number) => void,
+  ) => Promise<Map<string, string>>;
   /** The policies applying needs that the person doesn't have, such as Plan Admin. */
   missing?: string[];
 }) {
@@ -74,6 +80,7 @@ export function PlanSyncReview({
   const [area, setArea] = useState(ALL);
   const [errors, setErrors] = useState(new Map<string, string>());
   const [applying, setApplying] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const shown = area === ALL ? groups : groups.filter((g) => (g.area?.id ?? "none") === area);
   const toApply = [
     ...new Map(
@@ -97,11 +104,14 @@ export function PlanSyncReview({
     });
   const apply = async () => {
     setApplying(true);
+    const total = toApply.length;
+    setProgress({ done: 0, total });
     try {
       // Sessions go in no Clubspot camp: matching them to Clubspot is a step of its own.
-      setErrors(await onApply(toApply, new Map()));
+      setErrors(await onApply(toApply, new Map(), (done) => setProgress({ done, total })));
     } finally {
       setApplying(false);
+      setProgress(null);
     }
   };
 
@@ -153,15 +163,23 @@ export function PlanSyncReview({
         </Select>
       )}
       {sync.state === "ready" && groups.length + terms.length + sessions.length + blocks.length > 0 && (
-        <Button onClick={apply} disabled={applying || toApply.length === 0 || missing.length > 0}>
-          {applying ? "Applying…" : `Apply ${toApply.length} ${toApply.length === 1 ? "change" : "changes"}`}
-        </Button>
+        <div className="grid gap-1">
+          <Button onClick={apply} disabled={applying || toApply.length === 0 || missing.length > 0}>
+            {applying && progress
+              ? `Applying ${progress.done} of ${progress.total}…`
+              : `Apply ${toApply.length} ${toApply.length === 1 ? "change" : "changes"}`}
+          </Button>
+          {/* In the heading, which stays in view, so it shows however far down the page is. */}
+          {progress && (
+            <Progress aria-label="Applying" value={progress.total === 0 ? 0 : (progress.done / progress.total) * 100} />
+          )}
+        </div>
       )}
     </div>
   );
 
   return (
-    <ReportSection id="sync" title="Sync from plan" actions={controls}>
+    <ReportSection id="sync" title="Sync from plan" actions={controls} sticky>
       {sync.state === "none" && (
         <p className="text-sm text-muted-foreground">No Financial Plan is in force for {sync.year}.</p>
       )}
@@ -184,16 +202,23 @@ export function PlanSyncReview({
                 ticked={ticked}
                 onTick={tick}
               />
-              {terms.map((g) => (
-                <div key={g.key} className="grid gap-1.5 rounded-md border bg-card p-3">
-                  <GroupHeading level="camp" label={g.label} rows={g.rows} ticked={ticked} onTick={tick} />
-                  <ul className="grid gap-1">
-                    {g.rows.map((r) => (
-                      <Row key={r.id} row={r} ticked={ticked.has(r.id)} error={errors.get(r.id)} onTick={tick} />
-                    ))}
-                  </ul>
-                </div>
-              ))}
+              {/* One line for each term: its own, or its name before each change to it. */}
+              <ul className="grid gap-1 rounded-md border bg-card p-3">
+                {terms.flatMap((g) =>
+                  g.rows.map((r) => (
+                    <Row
+                      key={r.id}
+                      row={r}
+                      what={
+                        r.kind === "make-term" || r.kind === "link-term" ? g.label : `${g.name}: ${describeRow(r).what}`
+                      }
+                      ticked={ticked.has(r.id)}
+                      error={errors.get(r.id)}
+                      onTick={tick}
+                    />
+                  )),
+                )}
+              </ul>
             </section>
           )}
           {sessions.length > 0 && (
@@ -418,6 +443,7 @@ function ActionIcon({ action }: { action: string }) {
 function Row({
   row,
   names,
+  what: own,
   ticked,
   error,
   onTick,
@@ -425,11 +451,15 @@ function Row({
   row: SyncRow;
   /** Names a block's activities by their offerings. */
   names?: SyncNames | undefined;
+  /** What it's of, in place of its own words, such as a term's name and dates. */
+  what?: string;
   ticked: boolean;
   error: string | undefined;
   onTick: (rows: SyncRow[], on: boolean) => void;
 }) {
-  const { action, what } = describeRow(row, names);
+  const described = describeRow(row, names);
+  const { action } = described;
+  const what = own ?? described.what;
   return (
     <li className="grid gap-0.5">
       <label className="flex items-start gap-2 text-sm">

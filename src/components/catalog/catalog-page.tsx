@@ -6,14 +6,24 @@ const pages = [
   { key: "offerings", name: "Offerings", to: "/catalog/offerings" },
   { key: "accounts", name: "Accounts", to: "/catalog/accounts" },
   { key: "qualifications", name: "Qualifications", to: "/catalog/qualifications" },
+  { key: "sync", name: "Sync", to: "/catalog/sync" },
 ];
 
-export type CatalogPageKey = "products" | "offerings" | "accounts" | "qualifications";
+export type CatalogPageKey = "products" | "offerings" | "accounts" | "qualifications" | "sync";
 
 /** One page of the Catalog. */
-export function CatalogPage({ current, children }: { current: CatalogPageKey; children: ReactNode }) {
+export function CatalogPage({
+  current,
+  canSync = false,
+  children,
+}: {
+  current: CatalogPageKey;
+  /** Whether it shows Sync: only to a Catalog Writer, who can apply it (`useCanSync`). */
+  canSync?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <SectionPage title="Catalog" pages={pages} current={current}>
+    <SectionPage title="Catalog" pages={pages.filter((p) => p.key !== "sync" || canSync)} current={current}>
       {children}
     </SectionPage>
   );
