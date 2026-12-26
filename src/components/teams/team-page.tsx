@@ -24,6 +24,7 @@ export function TeamPage({
   return (
     <SectionPage
       title={team.name}
+      within={parent ? ["Teams", parent.name] : ["Teams"]}
       back={parent ? { to: `/teams/${parent.id}`, label: parent.name } : { to: "/teams", label: "Teams" }}
       pages={[
         { key: "overview", name: "Overview", to: "/teams/$teamId", params },

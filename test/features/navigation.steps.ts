@@ -112,6 +112,7 @@ Then(/^I can open (.+) from the menu$/, async ({ page }, list: string) => {
   for (const label of list.split(/, and |, | and /)) {
     await (await menu(page, label)).getByRole("link", { name: label }).click();
     await expect(page.getByRole("heading", { level: 1, name: headings[label]! })).toBeVisible();
+    await expect(page).toHaveTitle(label === "Home" ? "CYC Sail Team" : `${label} | CYC Sail Team`);
     await expect(page.getByRole("dialog")).toHaveCount(0);
   }
 });
