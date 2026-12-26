@@ -24,6 +24,7 @@ import { Route as CrewPositionsRouteImport } from './routes/crew/positions'
 import { Route as InventoryIndexRouteImport } from './routes/inventory/index'
 import { Route as InventoryClassesRouteImport } from './routes/inventory/classes'
 import { Route as InventoryStorageRouteImport } from './routes/inventory/storage'
+import { Route as MonitoringIndexRouteImport } from './routes/monitoring/index'
 import { Route as PlansIndexRouteImport } from './routes/plans/index'
 import { Route as RosterIndexRouteImport } from './routes/roster/index'
 import { Route as RosterTeamIdRouteImport } from './routes/roster/$teamId'
@@ -113,6 +114,11 @@ const InventoryStorageRoute = InventoryStorageRouteImport.update({
   path: '/inventory/storage',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MonitoringIndexRoute = MonitoringIndexRouteImport.update({
+  id: '/monitoring/',
+  path: '/monitoring/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PlansIndexRoute = PlansIndexRouteImport.update({
   id: '/plans/',
   path: '/plans/',
@@ -198,6 +204,7 @@ export interface FileRoutesByFullPath {
   '/clubspot/': typeof ClubspotIndexRoute
   '/crew/': typeof CrewIndexRoute
   '/inventory/': typeof InventoryIndexRoute
+  '/monitoring/': typeof MonitoringIndexRoute
   '/plans/': typeof PlansIndexRoute
   '/roster/': typeof RosterIndexRoute
   '/rosters/': typeof RostersIndexRoute
@@ -228,6 +235,7 @@ export interface FileRoutesByTo {
   '/clubspot': typeof ClubspotIndexRoute
   '/crew': typeof CrewIndexRoute
   '/inventory': typeof InventoryIndexRoute
+  '/monitoring': typeof MonitoringIndexRoute
   '/plans': typeof PlansIndexRoute
   '/roster': typeof RosterIndexRoute
   '/rosters': typeof RostersIndexRoute
@@ -259,6 +267,7 @@ export interface FileRoutesById {
   '/clubspot/': typeof ClubspotIndexRoute
   '/crew/': typeof CrewIndexRoute
   '/inventory/': typeof InventoryIndexRoute
+  '/monitoring/': typeof MonitoringIndexRoute
   '/plans/': typeof PlansIndexRoute
   '/roster/': typeof RosterIndexRoute
   '/rosters/': typeof RostersIndexRoute
@@ -291,6 +300,7 @@ export interface FileRouteTypes {
     | '/clubspot/'
     | '/crew/'
     | '/inventory/'
+    | '/monitoring/'
     | '/plans/'
     | '/roster/'
     | '/rosters/'
@@ -321,6 +331,7 @@ export interface FileRouteTypes {
     | '/clubspot'
     | '/crew'
     | '/inventory'
+    | '/monitoring'
     | '/plans'
     | '/roster'
     | '/rosters'
@@ -351,6 +362,7 @@ export interface FileRouteTypes {
     | '/clubspot/'
     | '/crew/'
     | '/inventory/'
+    | '/monitoring/'
     | '/plans/'
     | '/roster/'
     | '/rosters/'
@@ -382,6 +394,7 @@ export interface RootRouteChildren {
   ClubspotIndexRoute: typeof ClubspotIndexRoute
   CrewIndexRoute: typeof CrewIndexRoute
   InventoryIndexRoute: typeof InventoryIndexRoute
+  MonitoringIndexRoute: typeof MonitoringIndexRoute
   PlansIndexRoute: typeof PlansIndexRoute
   RosterIndexRoute: typeof RosterIndexRoute
   RostersIndexRoute: typeof RostersIndexRoute
@@ -503,6 +516,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InventoryStorageRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/monitoring/': {
+      id: '/monitoring/'
+      path: '/monitoring'
+      fullPath: '/monitoring/'
+      preLoaderRoute: typeof MonitoringIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/plans/': {
       id: '/plans/'
       path: '/plans'
@@ -614,6 +634,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClubspotIndexRoute: ClubspotIndexRoute,
   CrewIndexRoute: CrewIndexRoute,
   InventoryIndexRoute: InventoryIndexRoute,
+  MonitoringIndexRoute: MonitoringIndexRoute,
   PlansIndexRoute: PlansIndexRoute,
   RosterIndexRoute: RosterIndexRoute,
   RostersIndexRoute: RostersIndexRoute,

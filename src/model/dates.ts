@@ -37,6 +37,25 @@ export function formatMoment(timestamp: string | null): string {
   return timestamp ? moment.format(new Date(timestamp)) : "";
 }
 
+const shortDay = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "America/Los_Angeles" });
+const time = new Intl.DateTimeFormat("en-US", {
+  hour: "numeric",
+  minute: "2-digit",
+  timeZone: "America/Los_Angeles",
+});
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * How recently something happened, in Seattle's time: `Today, 9:12 AM`, `Yesterday, 6:40 PM`, or `Feb 24, 2:00 AM`.
+ */
+export function formatRecent(timestamp: string, now = new Date()): string {
+  const at = new Date(timestamp);
+  const on = day.format(at);
+  const yesterday = day.format(new Date(now.getTime() - DAY_MS));
+  const named = on === day.format(now) ? "Today" : on === yesterday ? "Yesterday" : shortDay.format(at);
+  return `${named}, ${time.format(at)}`;
+}
+
 const calendarDay = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",

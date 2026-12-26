@@ -77,7 +77,9 @@ import { Meta } from "@storybook/addon-docs/blocks";
 ## Icons, charts, and color
 
 - An icon-only button has an `aria-label` and a tooltip with the same name, and each action keeps one icon everywhere.
-- A chart sits beside the table of the same numbers, never on its own.
+- A chart stands on its own when hovering a point gives every number at it, as `BarLineChart` does. Don't put a table
+  of the same numbers beside it.
+- Two measures of the same weeks share one chart: columns read on the left axis and a line on the right, each axis named.
 - A color means one thing. Don't shade it darker to mean "more"; use one consistent color and say the number.
 - An activity's time on the water is its bar: its program's color down its left, solid while its boats are on the
   water and pale off it, and all pale when they aren't on the water. Its times follow ◷, and its time on the water, when

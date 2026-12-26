@@ -6,6 +6,7 @@ import { campRegistrations, catalogTables } from "./catalog";
 import { crewTables, photo } from "./crew";
 import { homeTables } from "./home";
 import { inventoryTables } from "./inventory";
+import { websiteMonitoring } from "./monitoring";
 import { planSyncTables } from "./plan-sync";
 import { addFinancialPlan, addPlanRows, applyPlanRows, engine, removePlanRows, tables } from "./plans";
 import { logins, rosterTables } from "./roster";
@@ -151,6 +152,11 @@ export function handlers(directusUrl: string, session: MockSession = { me: plann
     http.post(`${directusUrl}/auth/logout`, () => new HttpResponse(null, { status: 204 })),
     http.post(`${directusUrl}/auth/refresh`, () =>
       session.me ? HttpResponse.json({ data: { expires: 86_400_000 } }) : HttpResponse.json({}, { status: 401 }),
+    ),
+    http.get(`${directusUrl}/monitoring/website`, ({ request }) =>
+      session.permissions["group_policies"]
+        ? HttpResponse.json({ data: websiteMonitoring(Number(new URL(request.url).searchParams.get("weeks"))) })
+        : forbidden(),
     ),
     // Other users' names, which platform lets a planner read.
     http.get(`${directusUrl}/users`, ({ request }) => {

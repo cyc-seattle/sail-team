@@ -56,6 +56,12 @@ export function readableFields(permissions: Permissions | undefined, collection:
  */
 export const canSeeTeams = (permissions: Permissions | undefined) => canRead(permissions, "race_teams");
 
+/**
+ * Whether someone may open Monitoring: admins, who alone read which group gets which policy. Platform's endpoint
+ * refuses anyone else.
+ */
+export const canSeeMonitoring = (permissions: Permissions | undefined) => canRead(permissions, "group_policies");
+
 /** Whether someone may open the Household page: anyone Directus links to a household. */
 export function canSeeHousehold(permissions: Permissions | undefined): boolean {
   return canRead(permissions, "households");
