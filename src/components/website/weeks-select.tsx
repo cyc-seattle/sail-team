@@ -8,7 +8,7 @@ const names: Record<MonitoringWeeks, string> = {
   52: "Last year",
 };
 
-/** How far back a Monitoring page looks. */
+/** How far back a Website page looks. */
 export function WeeksSelect({
   weeks,
   onChange,

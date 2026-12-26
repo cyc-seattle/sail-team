@@ -69,7 +69,7 @@ function Problems({ problems, site }: { problems: WebsiteProblem[]; site: string
             <TableCell>
               <Address href={site + p.page}>{p.page}</Address>
             </TableCell>
-            <TableCell className="whitespace-normal wrap-anywhere">
+            <TableCell className="min-w-48 whitespace-normal wrap-anywhere">
               <ProblemText problem={p} site={site} />
             </TableCell>
             <TableCell>
@@ -188,14 +188,18 @@ function Answer<T>({ of, children }: { of: T | null; children: (answer: T) => Re
 /** `2027-02-01` as Feb 1. */
 const shortWeek = (week: string) => formatDay(week).replace(/, \d+$/, "");
 
-/** How the website is doing: what's broken first, then who visits and how they get there. */
-export function WebsiteReport({ website }: { website: WebsiteMonitoring }) {
-  const site = `https://${website.domains[0]!.domain}`;
+const siteOf = (website: WebsiteMonitoring) => `https://${website.domains[0]!.domain}`;
+
+/** What's broken on the website. */
+export function ProblemsReport({ website }: { website: WebsiteMonitoring }) {
+  return <Answer of={website.problems}>{(problems) => <Problems problems={problems} site={siteOf(website)} />}</Answer>;
+}
+
+/** Who visits the website, how they get there, and whether its domains work. */
+export function MonitoringReport({ website }: { website: WebsiteMonitoring }) {
+  const site = siteOf(website);
   return (
     <div className={reportSections}>
-      <ReportSection id="problems" title="Problems">
-        <Answer of={website.problems}>{(problems) => <Problems problems={problems} site={site} />}</Answer>
-      </ReportSection>
       <ReportSection id="visitors" title="Visitors">
         <Answer of={website.visitors}>
           {(weeks) => (

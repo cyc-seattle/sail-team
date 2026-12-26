@@ -30,6 +30,8 @@ import { Route as RosterIndexRouteImport } from './routes/roster/index'
 import { Route as RosterTeamIdRouteImport } from './routes/roster/$teamId'
 import { Route as RostersIndexRouteImport } from './routes/rosters/index'
 import { Route as TeamsIndexRouteImport } from './routes/teams/index'
+import { Route as WebsiteIndexRouteImport } from './routes/website/index'
+import { Route as WebsiteProblemsRouteImport } from './routes/website/problems'
 import { Route as CatalogOfferingsSyncRouteImport } from './routes/catalog/offerings_.sync'
 import { Route as ClubspotCampsCampIdRouteImport } from './routes/clubspot/camps.$campId'
 import { Route as PlansPlanIdIndexRouteImport } from './routes/plans/$planId/index'
@@ -144,6 +146,16 @@ const TeamsIndexRoute = TeamsIndexRouteImport.update({
   path: '/teams/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WebsiteIndexRoute = WebsiteIndexRouteImport.update({
+  id: '/website/',
+  path: '/website/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WebsiteProblemsRoute = WebsiteProblemsRouteImport.update({
+  id: '/website/problems',
+  path: '/website/problems',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CatalogOfferingsSyncRoute = CatalogOfferingsSyncRouteImport.update({
   id: '/catalog/offerings_/sync',
   path: '/catalog/offerings/sync',
@@ -200,6 +212,7 @@ export interface FileRoutesByFullPath {
   '/inventory/classes': typeof InventoryClassesRoute
   '/inventory/storage': typeof InventoryStorageRoute
   '/roster/$teamId': typeof RosterTeamIdRoute
+  '/website/problems': typeof WebsiteProblemsRoute
   '/catalog/': typeof CatalogIndexRoute
   '/clubspot/': typeof ClubspotIndexRoute
   '/crew/': typeof CrewIndexRoute
@@ -209,6 +222,7 @@ export interface FileRoutesByFullPath {
   '/roster/': typeof RosterIndexRoute
   '/rosters/': typeof RostersIndexRoute
   '/teams/': typeof TeamsIndexRoute
+  '/website/': typeof WebsiteIndexRoute
   '/catalog/offerings/sync': typeof CatalogOfferingsSyncRoute
   '/clubspot/camps/$campId': typeof ClubspotCampsCampIdRoute
   '/teams/$teamId/roster': typeof TeamsTeamIdRosterRoute
@@ -231,6 +245,7 @@ export interface FileRoutesByTo {
   '/inventory/classes': typeof InventoryClassesRoute
   '/inventory/storage': typeof InventoryStorageRoute
   '/roster/$teamId': typeof RosterTeamIdRoute
+  '/website/problems': typeof WebsiteProblemsRoute
   '/catalog': typeof CatalogIndexRoute
   '/clubspot': typeof ClubspotIndexRoute
   '/crew': typeof CrewIndexRoute
@@ -240,6 +255,7 @@ export interface FileRoutesByTo {
   '/roster': typeof RosterIndexRoute
   '/rosters': typeof RostersIndexRoute
   '/teams': typeof TeamsIndexRoute
+  '/website': typeof WebsiteIndexRoute
   '/catalog/offerings/sync': typeof CatalogOfferingsSyncRoute
   '/clubspot/camps/$campId': typeof ClubspotCampsCampIdRoute
   '/teams/$teamId/roster': typeof TeamsTeamIdRosterRoute
@@ -263,6 +279,7 @@ export interface FileRoutesById {
   '/inventory/classes': typeof InventoryClassesRoute
   '/inventory/storage': typeof InventoryStorageRoute
   '/roster/$teamId': typeof RosterTeamIdRoute
+  '/website/problems': typeof WebsiteProblemsRoute
   '/catalog/': typeof CatalogIndexRoute
   '/clubspot/': typeof ClubspotIndexRoute
   '/crew/': typeof CrewIndexRoute
@@ -272,6 +289,7 @@ export interface FileRoutesById {
   '/roster/': typeof RosterIndexRoute
   '/rosters/': typeof RostersIndexRoute
   '/teams/': typeof TeamsIndexRoute
+  '/website/': typeof WebsiteIndexRoute
   '/catalog/offerings_/sync': typeof CatalogOfferingsSyncRoute
   '/clubspot/camps/$campId': typeof ClubspotCampsCampIdRoute
   '/teams/$teamId/roster': typeof TeamsTeamIdRosterRoute
@@ -296,6 +314,7 @@ export interface FileRouteTypes {
     | '/inventory/classes'
     | '/inventory/storage'
     | '/roster/$teamId'
+    | '/website/problems'
     | '/catalog/'
     | '/clubspot/'
     | '/crew/'
@@ -305,6 +324,7 @@ export interface FileRouteTypes {
     | '/roster/'
     | '/rosters/'
     | '/teams/'
+    | '/website/'
     | '/catalog/offerings/sync'
     | '/clubspot/camps/$campId'
     | '/teams/$teamId/roster'
@@ -327,6 +347,7 @@ export interface FileRouteTypes {
     | '/inventory/classes'
     | '/inventory/storage'
     | '/roster/$teamId'
+    | '/website/problems'
     | '/catalog'
     | '/clubspot'
     | '/crew'
@@ -336,6 +357,7 @@ export interface FileRouteTypes {
     | '/roster'
     | '/rosters'
     | '/teams'
+    | '/website'
     | '/catalog/offerings/sync'
     | '/clubspot/camps/$campId'
     | '/teams/$teamId/roster'
@@ -358,6 +380,7 @@ export interface FileRouteTypes {
     | '/inventory/classes'
     | '/inventory/storage'
     | '/roster/$teamId'
+    | '/website/problems'
     | '/catalog/'
     | '/clubspot/'
     | '/crew/'
@@ -367,6 +390,7 @@ export interface FileRouteTypes {
     | '/roster/'
     | '/rosters/'
     | '/teams/'
+    | '/website/'
     | '/catalog/offerings_/sync'
     | '/clubspot/camps/$campId'
     | '/teams/$teamId/roster'
@@ -390,6 +414,7 @@ export interface RootRouteChildren {
   InventoryClassesRoute: typeof InventoryClassesRoute
   InventoryStorageRoute: typeof InventoryStorageRoute
   RosterTeamIdRoute: typeof RosterTeamIdRoute
+  WebsiteProblemsRoute: typeof WebsiteProblemsRoute
   CatalogIndexRoute: typeof CatalogIndexRoute
   ClubspotIndexRoute: typeof ClubspotIndexRoute
   CrewIndexRoute: typeof CrewIndexRoute
@@ -399,6 +424,7 @@ export interface RootRouteChildren {
   RosterIndexRoute: typeof RosterIndexRoute
   RostersIndexRoute: typeof RostersIndexRoute
   TeamsIndexRoute: typeof TeamsIndexRoute
+  WebsiteIndexRoute: typeof WebsiteIndexRoute
   CatalogOfferingsSyncRoute: typeof CatalogOfferingsSyncRoute
   ClubspotCampsCampIdRoute: typeof ClubspotCampsCampIdRoute
   TeamsTeamIdRosterRoute: typeof TeamsTeamIdRosterRoute
@@ -558,6 +584,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TeamsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/website/': {
+      id: '/website/'
+      path: '/website'
+      fullPath: '/website/'
+      preLoaderRoute: typeof WebsiteIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/website/problems': {
+      id: '/website/problems'
+      path: '/website/problems'
+      fullPath: '/website/problems'
+      preLoaderRoute: typeof WebsiteProblemsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/catalog/offerings_/sync': {
       id: '/catalog/offerings_/sync'
       path: '/catalog/offerings/sync'
@@ -630,6 +670,7 @@ const rootRouteChildren: RootRouteChildren = {
   InventoryClassesRoute: InventoryClassesRoute,
   InventoryStorageRoute: InventoryStorageRoute,
   RosterTeamIdRoute: RosterTeamIdRoute,
+  WebsiteProblemsRoute: WebsiteProblemsRoute,
   CatalogIndexRoute: CatalogIndexRoute,
   ClubspotIndexRoute: ClubspotIndexRoute,
   CrewIndexRoute: CrewIndexRoute,
@@ -639,6 +680,7 @@ const rootRouteChildren: RootRouteChildren = {
   RosterIndexRoute: RosterIndexRoute,
   RostersIndexRoute: RostersIndexRoute,
   TeamsIndexRoute: TeamsIndexRoute,
+  WebsiteIndexRoute: WebsiteIndexRoute,
   CatalogOfferingsSyncRoute: CatalogOfferingsSyncRoute,
   ClubspotCampsCampIdRoute: ClubspotCampsCampIdRoute,
   TeamsTeamIdRosterRoute: TeamsTeamIdRosterRoute,

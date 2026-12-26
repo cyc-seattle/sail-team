@@ -1,29 +1,44 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
+import type { WebsiteMonitoring } from "@/directus/monitoring";
 import { websiteMonitoring } from "@/mocks/monitoring";
 import { withRouter } from "../../../.storybook/with-router";
-import { MonitoringPage } from "./monitoring-page";
-import { WebsiteReport } from "./website-report";
-import { WeeksSelect } from "./weeks-select";
+import { WebsitePage, type WebsitePageKey } from "./website-page";
+import { MonitoringReport, ProblemsReport } from "./website-report";
 
 const website = websiteMonitoring(8);
 
+function Page({ current, website }: { current: WebsitePageKey; website: WebsiteMonitoring }) {
+  const Report = current === "problems" ? ProblemsReport : MonitoringReport;
+  return (
+    <WebsitePage current={current} weeks={8} onWeeksChange={() => {}}>
+      <Report website={website} />
+    </WebsitePage>
+  );
+}
+
 const meta = {
-  component: WebsiteReport,
-  args: { website },
-  render: (args) => (
-    <MonitoringPage current="website" actions={<WeeksSelect weeks={8} onChange={() => {}} />}>
-      <WebsiteReport {...args} />
-    </MonitoringPage>
-  ),
-  decorators: [withRouter("/monitoring", [])],
+  component: Page,
+  args: { website, current: "monitoring" },
+  decorators: [withRouter("/website", ["/website/problems"])],
   parameters: { layout: "fullscreen" },
-} satisfies Meta<typeof WebsiteReport>;
+} satisfies Meta<typeof Page>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/** Who visits, and each domain's state. */
+export const Monitoring: Story = {
+  play: async ({ canvas }) => {
+    const domains = within(await canvas.findByRole("table", { name: "Domains" }));
+    await expect(domains.getByRole("row", { name: /example\.net/ })).toHaveTextContent("Failing");
+    await expect(domains.getByRole("row", { name: /example\.org/ })).toHaveTextContent("Never");
+    await expect(canvas.queryByRole("table", { name: "Problems" })).not.toBeInTheDocument();
+  },
+};
+
 /** Every address is a link, and the website's own pages show as paths. */
-export const Default: Story = {
+export const Problems: Story = {
+  args: { current: "problems" },
   play: async ({ canvas }) => {
     const problems = within(await canvas.findByRole("table", { name: "Problems" }));
     await expect(problems.getByRole("link", { name: "/adult-sailing" })).toHaveAttribute(
@@ -32,18 +47,19 @@ export const Default: Story = {
     );
     await expect(problems.getByRole("link", { name: "www.google.com" })).toBeVisible();
     await expect(problems.getByRole("link", { name: "/_astro/dock.webp" })).toBeVisible();
-    const domains = within(canvas.getByRole("table", { name: "Domains" }));
-    await expect(domains.getByRole("row", { name: /example\.net/ })).toHaveTextContent("Failing");
-    await expect(domains.getByRole("row", { name: /example\.org/ })).toHaveTextContent("Never");
   },
 };
 
-/** A website with nothing wrong and no visitors yet. */
-export const Quiet: Story = {
+/** A website with nothing wrong. */
+export const NoProblems: Story = {
+  args: { current: "problems", website: { ...website, problems: [] } },
+};
+
+/** A website with no visitors yet. */
+export const NoVisitors: Story = {
   args: {
     website: {
       ...website,
-      problems: [],
       pages: [],
       referrers: [],
       visitors: website.visitors!.map((w) => ({ ...w, visitors: 0, views: 0 })),
@@ -63,7 +79,7 @@ export const NoAnswer: Story = {
     },
   },
   play: async ({ canvas }) => {
-    await expect(await canvas.findAllByText("Google didn't answer. Try again soon.")).toHaveLength(4);
+    await expect(await canvas.findAllByText("Google didn't answer. Try again soon.")).toHaveLength(3);
     await expect(canvas.queryByText("Never")).not.toBeInTheDocument();
   },
 };

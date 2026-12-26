@@ -154,7 +154,7 @@ export function handlers(directusUrl: string, session: MockSession = { me: plann
       session.me ? HttpResponse.json({ data: { expires: 86_400_000 } }) : HttpResponse.json({}, { status: 401 }),
     ),
     http.get(`${directusUrl}/monitoring/website`, ({ request }) =>
-      session.permissions["group_policies"]
+      session.permissions["website_settings"]
         ? HttpResponse.json({ data: websiteMonitoring(Number(new URL(request.url).searchParams.get("weeks"))) })
         : forbidden(),
     ),

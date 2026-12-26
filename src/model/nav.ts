@@ -1,4 +1,4 @@
-import { canRead, canSeeHousehold, canSeeMonitoring, canSeeTeams, type Permissions } from "@/directus/access";
+import { canRead, canSeeHousehold, canSeeWebsite, canSeeTeams, type Permissions } from "@/directus/access";
 import { canSeeCrew } from "@/directus/crew";
 
 /** A page of this app. */
@@ -17,7 +17,7 @@ const sections: (NavItem & { shown: (permissions: Permissions) => boolean })[] =
   // Accounts, not products, which a team's household reads too.
   { to: "/catalog", label: "Catalog", shown: (p) => canRead(p, "accounts") },
   { to: "/clubspot", label: "Clubspot", shown: (p) => canRead(p, "clubspot_camps") },
-  { to: "/monitoring", label: "Monitoring", shown: canSeeMonitoring },
+  { to: "/website", label: "Website", shown: canSeeWebsite },
 ];
 
 /** Where to ask for help, at the foot of the sidebar. */

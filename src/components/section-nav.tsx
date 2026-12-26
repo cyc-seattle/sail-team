@@ -8,6 +8,8 @@ export interface SectionPage {
   name: string;
   to: string;
   params?: Record<string, string>;
+  /** What the pages share in the address, such as how far back they look. */
+  search?: Record<string, unknown>;
 }
 
 /**
@@ -17,8 +19,8 @@ export interface SectionPage {
 export function SectionNav({ label, pages, current }: { label: string; pages: SectionPage[]; current: string }) {
   const navigate = useNavigate();
   const linkOf = (key: string) => {
-    const { to, params } = pages.find((p) => p.key === key)!;
-    return { to, params: params ?? {} };
+    const { to, params, search } = pages.find((p) => p.key === key)!;
+    return { to, params: params ?? {}, search: search ?? {} };
   };
   return (
     <>
