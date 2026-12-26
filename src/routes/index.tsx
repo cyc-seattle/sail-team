@@ -12,7 +12,7 @@ function Home() {
   const { data: announcements } = useSuspenseQuery(announcementsQuery);
   return (
     <main className="mx-auto max-w-6xl p-card">
-      <PageHeader title="Sail Team" />
+      <PageHeader title="Sail Team" path={[]} />
       <AnnouncementList announcements={announcements} />
     </main>
   );

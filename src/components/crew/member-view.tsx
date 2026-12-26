@@ -99,6 +99,7 @@ export function MemberView({
     <main className="mx-auto grid max-w-6xl gap-10 p-card">
       <PageHeader
         title={name}
+        path={["Crew", name]}
         back={{ to: "/crew", label: "Crew" }}
         actions={
           <RowMenu

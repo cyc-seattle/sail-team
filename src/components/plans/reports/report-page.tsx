@@ -50,10 +50,12 @@ export function ReportPage({
   wide = false,
   children,
 }: ReportPageProps) {
+  const report = reports.find((r) => r.key === current);
   return (
     <main className={cn("mx-auto grid gap-6 p-card", !wide && "max-w-6xl")}>
       <PageHeader
         title={name}
+        path={["Planning", name, ...(report && report.key !== "overview" ? [report.name] : [])]}
         badge={
           <span className="inline-flex items-center gap-2 self-center">
             <PlanStatus state={status} inForce={inForce} saved={saved} />

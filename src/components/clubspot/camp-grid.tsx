@@ -22,6 +22,7 @@ export function CampGrid({ camp, data }: { camp: ClubspotCamp; data: ClubspotDat
     <main className="mx-auto grid max-w-screen-2xl gap-6 p-card">
       <PageHeader
         title={camp.name}
+        path={["Clubspot", "Camps", camp.name]}
         back={{ to: "/clubspot", label: "Camps" }}
         badge={<CampStatusBadge camp={camp} />}
         actions={<CampLinks camp={camp} />}
