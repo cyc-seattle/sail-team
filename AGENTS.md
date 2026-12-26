@@ -64,8 +64,8 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   `src/components/teams/` holds Teams: the Teams List, and a race team's Team Page, with its Overview and its Roster
   (`src/components/roster/`).
   `src/components/home/` holds the home page's Announcement List, and `src/components/links/` the Links page's Link
-  List. `src/components/monitoring/` holds the
-  Monitoring page's Website tab, and `src/components/bar-line-chart.tsx` the Bar Line Chart it draws. `src/components/household/` holds the household page's
+  List. `src/components/website/` holds
+  Website's tabs, Monitoring and Problems, and `src/components/bar-line-chart.tsx` the Bar Line Chart it draws. `src/components/household/` holds the household page's
   Share Contact, Member Card, School Field, and Household View, and `src/components/phone-field.tsx` the Phone Field. `src/components/shell/` holds the App Shell around every
   signed-in page: the sidebar on a laptop, and the tab bar on a phone, whose More opens the sidebar. Support, at the
   sidebar's foot, emails the office, and the account menu holds the tools a role gets, such as Directus for Staff
@@ -245,9 +245,11 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   load from any https site for it.
 - `src/directus/monitoring.ts` reads the website's problems, visitors, pages, referrers and domains from platform's
   `monitoring` endpoint, which asks Google when the page opens and keeps nothing
-  ([its docs](https://github.com/cyc-seattle/platform/blob/main/docs/website.md#the-monitoring-page)). Only an admin sees
-  Monitoring (`canSeeMonitoring`). A section Google didn't answer for is null, and says so in its place. Monitoring's
-  tabs are listed in `src/components/monitoring/monitoring-page.tsx`.
+  ([its docs](https://github.com/cyc-seattle/platform/blob/main/docs/website.md#the-monitoring-page)). `/website` is
+  Monitoring, and `/website/problems` Problems, which share how far back they look (`?weeks=`). Whoever reads
+  `website_settings` sees Website (`canSeeWebsite`), though platform's endpoint may still refuse them. A section Google
+  didn't answer for is null, and says so in its place. Its tabs are listed in
+  `src/components/website/website-page.tsx`. `/monitoring`, where it was, sends old links there.
 - `src/directus/teams.ts` reads the race teams ([cyc-seattle/platform#404](https://github.com/cyc-seattle/platform/issues/404)):
   a race team is a program group (`program_groups`) with a `race_teams` row, and the groups form a tree, such as
   Junior Race Teams > Doublehanded Race Team > J-Pod. A race team inside another is a pod; one whose parent isn't a

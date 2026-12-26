@@ -42,6 +42,9 @@ export interface WebsiteMonitoring {
 export const monitoringWeeks = [4, 8, 26, 52] as const;
 export type MonitoringWeeks = (typeof monitoringWeeks)[number];
 
+/** How far back the pages look, kept in the address: 8 weeks, unless it says. */
+export const weeksSearch = (weeks: MonitoringWeeks): { weeks?: MonitoringWeeks } => (weeks === 8 ? {} : { weeks });
+
 export const websiteMonitoringQuery = (weeks: MonitoringWeeks) =>
   queryOptions({
     queryKey: ["monitoring", "website", weeks],

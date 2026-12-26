@@ -12,7 +12,7 @@ Feature: Getting around
     And I've signed in
     Then I can open Home, Planning, Teams, and Links from the menu
     And the menu offers Support
-    But the menu doesn't offer Monitoring
+    But the menu doesn't offer Website
     And my account menu shows my name, my email, and my role
 
     Examples:

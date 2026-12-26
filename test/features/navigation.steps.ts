@@ -116,7 +116,7 @@ Then(/^I can open (.+) from the menu$/, async ({ page }, list: string) => {
   }
 });
 
-Then(/^the menu doesn't offer (Planning|Monitoring)$/, async ({ page }, label: string) => {
+Then(/^the menu doesn't offer (Planning|Website)$/, async ({ page }, label: string) => {
   if (screen.size === "phone") {
     await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: label })).toHaveCount(0);
     await page.getByRole("button", { name: "More" }).click();
