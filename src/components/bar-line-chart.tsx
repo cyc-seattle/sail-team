@@ -29,7 +29,7 @@ export function BarLineChart({
   points,
   pointLabel = (name) => name,
 }: {
-  /** What the chart shows, such as Visitors by week. */
+  /** What the chart shows, such as Visitors by week, for a screen reader. */
   label: string;
   /** What the columns count. */
   bar: string;
@@ -83,25 +83,27 @@ export function BarLineChart({
           />
         </ComposedChart>
       </ChartContainer>
-      <table className="sr-only">
-        <caption>{label}</caption>
-        <thead>
-          <tr>
-            <th scope="col">When</th>
-            <th scope="col">{bar}</th>
-            <th scope="col">{line}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {points.map((p) => (
-            <tr key={p.name}>
-              <th scope="row">{pointLabel(p.name)}</th>
-              <td>{count(p.bar)}</td>
-              <td>{count(p.line)}</td>
+      {/* The div hides it: Firefox still shows a hidden table's caption, and the figure names it. */}
+      <div className="sr-only">
+        <table aria-label={label}>
+          <thead>
+            <tr>
+              <th scope="col">When</th>
+              <th scope="col">{bar}</th>
+              <th scope="col">{line}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {points.map((p) => (
+              <tr key={p.name}>
+                <th scope="row">{pointLabel(p.name)}</th>
+                <td>{count(p.bar)}</td>
+                <td>{count(p.line)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }

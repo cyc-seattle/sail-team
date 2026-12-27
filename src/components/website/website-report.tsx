@@ -1,5 +1,5 @@
-import { CheckCircle2Icon, TriangleAlertIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowDownIcon, ArrowUpIcon, CheckCircle2Icon, TriangleAlertIcon } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { BarLineChart } from "@/components/bar-line-chart";
 import { ReportSection, reportSections, SectionPair } from "@/components/plans/reports/report-page";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -20,18 +20,24 @@ function Address({ href, inline = false, children }: { href: string; inline?: bo
   );
 }
 
-/** A problem in words, with the file or address it's about as a link. */
-function ProblemText({ problem, site }: { problem: WebsiteProblem; site: string }) {
-  const { kind, message, source } = problem;
+/** What went wrong, up to the file or address it's about, if any. */
+function problemWords({ kind, message, source }: WebsiteProblem): string {
   if (kind === "not-found") return "Page not found";
   if (kind === "status") return `Error ${message}`;
   if (kind === "script") return `Script error: ${message}`;
-  const picture = /\.(avif|gif|jpe?g|png|svg|webp)$/i.test(source);
-  const what = kind === "blocked" ? "Blocked" : picture ? "Picture didn't load" : "File didn't load";
+  if (kind === "blocked") return "Blocked";
+  return /\.(avif|gif|jpe?g|png|svg|webp)$/i.test(source) ? "Picture didn't load" : "File didn't load";
+}
+
+/** A problem in words, with the file or address it's about as a link. */
+function ProblemText({ problem, site }: { problem: WebsiteProblem; site: string }) {
+  const { kind, source } = problem;
+  const words = problemWords(problem);
+  if (kind !== "file" && kind !== "blocked") return words;
   const href = source.startsWith("/") ? site + source : /^https?:/.test(source) ? source : null;
   return (
     <>
-      {what}:{" "}
+      {words}:{" "}
       {href ? (
         <Address href={href} inline>
           {source}
@@ -43,37 +49,102 @@ function ProblemText({ problem, site }: { problem: WebsiteProblem; site: string 
   );
 }
 
-/** The page that linked to a problem: its path on the website, or another site's name. */
-function Referrer({ referrer, site }: { referrer: string; site: string }) {
+/** The page that linked to a problem, as shown: its path on the website, or another site's name. */
+function referrerName(referrer: string, site: string): string {
   if (!/^https?:/.test(referrer) || !URL.canParse(referrer)) return referrer;
   const url = new URL(referrer);
-  return <Address href={referrer}>{url.origin === site ? url.pathname : url.host}</Address>;
+  return url.origin === site ? url.pathname : url.host;
+}
+
+/** An address on one line, cut short to fit its column. Hovering it shows all of it. */
+function ShortAddress({ href, full, children }: { href: string | null; full: string; children: string }) {
+  return (
+    <span className="block truncate" title={full}>
+      {href ? <Address href={href}>{children}</Address> : children}
+    </span>
+  );
+}
+
+type ProblemKey = "page" | "problem" | "referrer" | "times" | "last_seen";
+interface ProblemSort {
+  key: ProblemKey;
+  descending: boolean;
+}
+
+const problemColumns: { key: ProblemKey; name: string; numeric?: boolean }[] = [
+  { key: "page", name: "Page" },
+  { key: "problem", name: "Problem" },
+  { key: "referrer", name: "Referrer" },
+  { key: "times", name: "Times", numeric: true },
+  { key: "last_seen", name: "Last seen" },
+];
+
+/** Problems by one column, the latest first among equals. One with no referrer comes after those with one. */
+function sortProblems(problems: WebsiteProblem[], { key, descending }: ProblemSort, site: string): WebsiteProblem[] {
+  const latest = (a: WebsiteProblem, b: WebsiteProblem) => b.last_seen.localeCompare(a.last_seen);
+  const words = (p: WebsiteProblem) =>
+    key === "page" ? p.page : key === "problem" ? `${problemWords(p)} ${p.source}` : referrerName(p.referrer, site);
+  const compare = (a: WebsiteProblem, b: WebsiteProblem) => {
+    if (key === "times") return a.times - b.times;
+    if (key === "last_seen") return -latest(a, b);
+    return words(a).localeCompare(words(b));
+  };
+  return [...problems].sort((a, b) => {
+    if (key === "referrer" && !a.referrer !== !b.referrer) return a.referrer ? -1 : 1;
+    return (descending ? -1 : 1) * compare(a, b) || latest(a, b);
+  });
 }
 
 function Problems({ problems, site }: { problems: WebsiteProblem[]; site: string }) {
+  const [sort, setSort] = useState<ProblemSort>({ key: "last_seen", descending: true });
   if (problems.length === 0) return <Empty>No problems.</Empty>;
+  // Words start from A, and counts and times from the most or the latest.
+  const sortBy = (key: ProblemKey) =>
+    setSort({ key, descending: sort.key === key ? !sort.descending : key === "times" || key === "last_seen" });
   return (
     <Table aria-label="Problems" focusable>
       <TableHeader>
-        <TableRow>
-          <TableHead>Page</TableHead>
-          <TableHead>Problem</TableHead>
-          <TableHead>Referrer</TableHead>
-          <TableHead className="text-right">Times</TableHead>
-          <TableHead>Last seen</TableHead>
+        <TableRow highlight={false}>
+          {problemColumns.map(({ key, name, numeric }) => {
+            const active = sort.key === key;
+            const Arrow = sort.descending ? ArrowDownIcon : ArrowUpIcon;
+            return (
+              <TableHead
+                key={key}
+                aria-sort={active ? (sort.descending ? "descending" : "ascending") : undefined}
+                className={cn(numeric && "text-right")}
+              >
+                <button
+                  type="button"
+                  onClick={() => sortBy(key)}
+                  className={cn(
+                    "inline-flex min-h-tap items-center gap-1 rounded-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:min-h-0",
+                    numeric && "flex-row-reverse",
+                  )}
+                >
+                  {name}
+                  <Arrow aria-hidden className={cn("size-3.5", !active && "invisible")} />
+                </button>
+              </TableHead>
+            );
+          })}
         </TableRow>
       </TableHeader>
       <TableBody>
-        {problems.map((p) => (
+        {sortProblems(problems, sort, site).map((p) => (
           <TableRow key={[p.page, p.kind, p.message, p.source, p.referrer].join(" ")}>
-            <TableCell>
-              <Address href={site + p.page}>{p.page}</Address>
+            <TableCell className="max-w-40 md:max-w-64">
+              <ShortAddress href={site + p.page} full={p.page}>
+                {p.page}
+              </ShortAddress>
             </TableCell>
             <TableCell className="min-w-48 whitespace-normal wrap-anywhere">
               <ProblemText problem={p} site={site} />
             </TableCell>
-            <TableCell>
-              <Referrer referrer={p.referrer} site={site} />
+            <TableCell className="max-w-40 md:max-w-48">
+              <ShortAddress href={/^https?:/.test(p.referrer) ? p.referrer : null} full={p.referrer}>
+                {referrerName(p.referrer, site)}
+              </ShortAddress>
             </TableCell>
             <TableCell className={number}>{count(p.times)}</TableCell>
             <TableCell>{formatRecent(p.last_seen)}</TableCell>
@@ -186,7 +257,30 @@ function Answer<T>({ of, children }: { of: T | null; children: (answer: T) => Re
 }
 
 /** `2027-02-01` as Feb 1. */
-const shortWeek = (week: string) => formatDay(week).replace(/, \d+$/, "");
+const shortDay = (day: string) => formatDay(day).replace(/, \d+$/, "");
+
+/** The website's visitors and page views: each day's in a short range, or each week's. */
+function Visitors({
+  weeks,
+  days,
+}: {
+  weeks: NonNullable<WebsiteMonitoring["visitors"]>;
+  days: WebsiteMonitoring["visitors_by_day"];
+}) {
+  return (
+    <BarLineChart
+      label={days ? "Visitors by day" : "Visitors by week"}
+      bar="Visitors"
+      line="Page views"
+      points={
+        days
+          ? days.map((d) => ({ name: shortDay(d.day), bar: d.visitors, line: d.views }))
+          : weeks.map((w) => ({ name: shortDay(w.week), bar: w.visitors, line: w.views }))
+      }
+      pointLabel={(name) => (days ? name : `Week of ${name}`)}
+    />
+  );
+}
 
 const siteOf = (website: WebsiteMonitoring) => `https://${website.domains[0]!.domain}`;
 
@@ -201,17 +295,7 @@ export function MonitoringReport({ website }: { website: WebsiteMonitoring }) {
   return (
     <div className={reportSections}>
       <ReportSection id="visitors" title="Visitors">
-        <Answer of={website.visitors}>
-          {(weeks) => (
-            <BarLineChart
-              label="Visitors by week"
-              bar="Visitors"
-              line="Page views"
-              points={weeks.map((w) => ({ name: shortWeek(w.week), bar: w.visitors, line: w.views }))}
-              pointLabel={(week) => `Week of ${week}`}
-            />
-          )}
-        </Answer>
+        <Answer of={website.visitors}>{(weeks) => <Visitors weeks={weeks} days={website.visitors_by_day} />}</Answer>
       </ReportSection>
       <SectionPair>
         <ReportSection id="pages" title="Pages">

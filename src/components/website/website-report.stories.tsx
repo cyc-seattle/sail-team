@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, userEvent, within } from "storybook/test";
 import type { WebsiteMonitoring } from "@/directus/monitoring";
 import { websiteMonitoring } from "@/mocks/monitoring";
 import { withRouter } from "../../../.storybook/with-router";
@@ -47,6 +47,33 @@ export const Problems: Story = {
     );
     await expect(problems.getByRole("link", { name: "www.google.com" })).toBeVisible();
     await expect(problems.getByRole("link", { name: "/_astro/dock.webp" })).toBeVisible();
+  },
+};
+
+/** A long address stays on one line, cut short, and a column's heading sorts by it, then the other way. */
+export const SortedProblems: Story = {
+  args: { current: "problems" },
+  play: async ({ canvas }) => {
+    const table = await canvas.findByRole("table", { name: "Problems" });
+    const times = () =>
+      within(table)
+        .getAllByRole("row")
+        .slice(1)
+        .map((r) => within(r).getAllByRole("cell")[3]!.textContent);
+    await userEvent.click(within(table).getByRole("button", { name: "Times" }));
+    await expect(times()).toEqual(["6", "4", "3", "2", "1"]);
+    await userEvent.click(within(table).getByRole("button", { name: "Times" }));
+    await expect(times()).toEqual(["1", "2", "3", "4", "6"]);
+    await userEvent.click(within(table).getByRole("button", { name: "Page" }));
+    await expect(within(table).getAllByRole("row")[1]).toHaveTextContent("/calendar");
+  },
+};
+
+/** Four weeks show each day. */
+export const ByDay: Story = {
+  args: { website: websiteMonitoring(4) },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("figure", { name: "Visitors by day" })).toBeVisible();
   },
 };
 
