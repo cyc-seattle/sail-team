@@ -27,6 +27,18 @@ export interface WebsiteDomain {
   renews: string | null;
 }
 
+/** Visits by where they came from and the page they started on, the most first. */
+export interface WebsiteVisits {
+  /** `title` is empty for an address that isn't a page. */
+  pages: { source: string; page: string; title: string; visits: number }[];
+  /** Those that followed a link to another site, by its domain. */
+  links: { source: string; page: string; domain: string; visits: number }[];
+}
+
+/** Whether a problem happened on a page of `site`, or came from a link on it. */
+export const isAbout = (problem: WebsiteProblem, page: string, site: string): boolean =>
+  problem.page === page || problem.referrer.split(/[?#]/)[0] === site + page;
+
 /** How the website is doing, from platform's `monitoring` endpoint. A section Google didn't answer for is null. */
 export interface WebsiteMonitoring {
   problems: WebsiteProblem[] | null;
@@ -34,8 +46,7 @@ export interface WebsiteMonitoring {
   visitors: { week: string; visitors: number; views: number }[] | null;
   /** By day, the oldest first, for a range short enough to show each day. */
   visitors_by_day?: { day: string; visitors: number; views: number }[] | null;
-  pages: { path: string; title: string; views: number }[] | null;
-  referrers: { source: string; visitors: number }[] | null;
+  visits: WebsiteVisits | null;
   /** The website's own domain, then each that redirects to it. */
   domains: WebsiteDomain[];
 }

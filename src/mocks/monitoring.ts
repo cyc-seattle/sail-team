@@ -1,6 +1,48 @@
-import type { WebsiteMonitoring } from "@/directus/monitoring";
+import type { WebsiteMonitoring, WebsiteVisits } from "@/directus/monitoring";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Made-up visits, in any range. */
+const visits: WebsiteVisits = {
+  pages: [
+    { source: "google", page: "/summer-camps", title: "Summer Camps", visits: 612 },
+    { source: "google", page: "/", title: "CYC Community Sailing Center", visits: 431 },
+    { source: "(direct)", page: "/", title: "CYC Community Sailing Center", visits: 318 },
+    { source: "google", page: "/adult-sailing", title: "Adult Sailing Classes", visits: 246 },
+    { source: "(direct)", page: "/calendar", title: "Calendar", visits: 164 },
+    { source: "fb", page: "/summer-camps", title: "Summer Camps", visits: 128 },
+    { source: "google", page: "/race-teams", title: "Junior Race Teams", visits: 91 },
+    { source: "ig", page: "/adult-sailing", title: "Adult Sailing Classes", visits: 77 },
+    { source: "newsletter", page: "/summer-camps", title: "Summer Camps", visits: 61 },
+    { source: "flyer", page: "/", title: "CYC Community Sailing Center", visits: 54 },
+    { source: "flyer", page: "/summer-camps", title: "Summer Camps", visits: 36 },
+    { source: "example.org", page: "/adult-sailing", title: "Adult Sailing Classes", visits: 33 },
+    { source: "newsletter", page: "/donate", title: "Donate", visits: 29 },
+    { source: "(direct)", page: "/donate", title: "Donate", visits: 25 },
+    { source: "google", page: "/event-details/spring-social", title: "", visits: 7 },
+  ],
+  links: [
+    { source: "google", page: "/summer-camps", domain: "theclubspot.com", visits: 161 },
+    { source: "google", page: "/summer-camps", domain: "maps.app.goo.gl", visits: 19 },
+    { source: "google", page: "/", domain: "theclubspot.com", visits: 34 },
+    { source: "google", page: "/", domain: "maps.app.goo.gl", visits: 42 },
+    { source: "google", page: "/", domain: "www.instagram.com", visits: 17 },
+    { source: "google", page: "/adult-sailing", domain: "theclubspot.com", visits: 57 },
+    { source: "google", page: "/race-teams", domain: "theclubspot.com", visits: 18 },
+    { source: "google", page: "/race-teams", domain: "example.com", visits: 6 },
+    { source: "(direct)", page: "/", domain: "theclubspot.com", visits: 21 },
+    { source: "(direct)", page: "/", domain: "maps.app.goo.gl", visits: 18 },
+    { source: "(direct)", page: "/calendar", domain: "calendar.google.com", visits: 49 },
+    { source: "(direct)", page: "/donate", domain: "www.paypal.com", visits: 12 },
+    { source: "fb", page: "/summer-camps", domain: "theclubspot.com", visits: 27 },
+    { source: "ig", page: "/adult-sailing", domain: "theclubspot.com", visits: 9 },
+    { source: "flyer", page: "/", domain: "theclubspot.com", visits: 5 },
+    { source: "flyer", page: "/summer-camps", domain: "theclubspot.com", visits: 9 },
+    { source: "example.org", page: "/adult-sailing", domain: "theclubspot.com", visits: 6 },
+    { source: "newsletter", page: "/summer-camps", domain: "theclubspot.com", visits: 24 },
+    { source: "newsletter", page: "/donate", domain: "www.paypal.com", visits: 16 },
+  ],
+};
 
 /** The website's figures for the last `weeks`, made up, ending at `now`. */
 export function websiteMonitoring(weeks: number, now = new Date()): WebsiteMonitoring {
@@ -11,9 +53,9 @@ export function websiteMonitoring(weeks: number, now = new Date()): WebsiteMonit
     problems: [
       {
         page: "/summer-camps",
-        kind: "file",
+        kind: "blocked",
         message: "",
-        source: "/_astro/dock.webp",
+        source: "https://example.com/widget.js",
         referrer: "",
         times: 6,
         last_seen: ago(0, 5).toISOString(),
@@ -70,21 +112,7 @@ export function websiteMonitoring(weeks: number, now = new Date()): WebsiteMonit
             return { day: day(ago(sinceMonday + 21 - i)), visitors, views: visitors * 3 + ((i * 53) % 40) };
           })
         : null,
-    pages: [
-      { path: "/", title: "Home", views: 2610 },
-      { path: "/summer-camps", title: "Summer Camps", views: 1984 },
-      { path: "/adult-sailing", title: "Adult Sailing", views: 1120 },
-      { path: "/calendar", title: "Calendar", views: 873 },
-      { path: "/race-teams", title: "Race Teams", views: 702 },
-      { path: "/donate", title: "Donate", views: 214 },
-    ],
-    referrers: [
-      { source: "google", visitors: 1320 },
-      { source: "(direct)", visitors: 811 },
-      { source: "newsletter", visitors: 296 },
-      { source: "theclubspot.com", visitors: 184 },
-      { source: "l.instagram.com", visitors: 97 },
-    ],
+    visits,
     domains: [
       {
         domain: "cyccommunitysailing.org",
