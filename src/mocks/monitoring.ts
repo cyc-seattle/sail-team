@@ -45,6 +45,15 @@ export function websiteMonitoring(weeks: number, now = new Date()): WebsiteMonit
         times: 2,
         last_seen: ago(5).toISOString(),
       },
+      {
+        page: "/program-category/summer-sailing-camps-and-clinics/2025/registration/adventure-week-for-teens",
+        kind: "not-found",
+        message: "",
+        source: "",
+        referrer: "https://cyccommunitysailing.org/program/teen-adventure-camp-and-overnight-cruise",
+        times: 3,
+        last_seen: ago(8).toISOString(),
+      },
     ],
     visitors: Array.from({ length: weeks }, (_, i) => {
       const visitors = 260 + ((i * 97) % 240);
@@ -54,6 +63,13 @@ export function websiteMonitoring(weeks: number, now = new Date()): WebsiteMonit
         views: visitors * 3 + ((i * 53) % 190),
       };
     }),
+    visitors_by_day:
+      weeks === 4
+        ? Array.from({ length: sinceMonday + 22 }, (_, i) => {
+            const visitors = 24 + ((i * 37) % 53);
+            return { day: day(ago(sinceMonday + 21 - i)), visitors, views: visitors * 3 + ((i * 53) % 40) };
+          })
+        : null,
     pages: [
       { path: "/", title: "Home", views: 2610 },
       { path: "/summer-camps", title: "Summer Camps", views: 1984 },

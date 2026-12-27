@@ -32,6 +32,8 @@ export interface WebsiteMonitoring {
   problems: WebsiteProblem[] | null;
   /** By week, each from its Monday, the oldest first. */
   visitors: { week: string; visitors: number; views: number }[] | null;
+  /** By day, the oldest first, for a range short enough to show each day. */
+  visitors_by_day?: { day: string; visitors: number; views: number }[] | null;
   pages: { path: string; title: string; views: number }[] | null;
   referrers: { source: string; visitors: number }[] | null;
   /** The website's own domain, then each that redirects to it. */
