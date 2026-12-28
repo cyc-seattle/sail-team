@@ -1,12 +1,20 @@
 import { ArrowDownIcon, ArrowUpIcon, CheckCircle2Icon, TriangleAlertIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { BarLineChart } from "@/components/bar-line-chart";
-import { ReportSection, reportSections, SectionPair } from "@/components/plans/reports/report-page";
+import { Button } from "@/components/ui/button";
+import { ReportSection, reportSections } from "@/components/plans/reports/report-page";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { WebsiteDomain, WebsiteMonitoring, WebsiteProblem } from "@/directus/monitoring";
+import {
+  isAbout,
+  type MonitoringWeeks,
+  type WebsiteDomain,
+  type WebsiteMonitoring,
+  type WebsiteProblem,
+} from "@/directus/monitoring";
 import { cn } from "@/lib/utils";
 import { formatDay, formatRecent } from "@/model/dates";
 import { seattleToday } from "@/model/roster";
+import { VisitLists } from "./visit-lists";
 
 const number = "text-right tabular-nums";
 const count = (value: number) => value.toLocaleString("en-US");
@@ -155,14 +163,6 @@ function Problems({ problems, site }: { problems: WebsiteProblem[]; site: string
   );
 }
 
-/** Google's own names for where a visit came from, as people say them. */
-const sources: Record<string, string> = { "(direct)": "Direct", "(not set)": "Unknown" };
-
-function Source({ source }: { source: string }) {
-  if (/^[\w-]+(\.[\w-]+)+$/.test(source)) return <Address href={`https://${source}`}>{source}</Address>;
-  return sources[source] ?? source.charAt(0).toUpperCase() + source.slice(1);
-}
-
 function Status({ working }: { working: boolean | null }) {
   if (working === null) return "Not checked";
   const Icon = working ? CheckCircle2Icon : TriangleAlertIcon;
@@ -212,37 +212,6 @@ function Domains({ domains }: { domains: WebsiteDomain[] }) {
   );
 }
 
-/** What was counted, such as pages, and how often, the most first. */
-function Counts({
-  label,
-  what,
-  counts,
-}: {
-  label: string;
-  what: [string, string];
-  counts: [string, ReactNode, number][];
-}) {
-  if (counts.length === 0) return <Empty>No visitors yet.</Empty>;
-  return (
-    <Table aria-label={label} focusable>
-      <TableHeader>
-        <TableRow>
-          <TableHead>{what[0]}</TableHead>
-          <TableHead className="text-right">{what[1]}</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {counts.map(([key, name, n]) => (
-          <TableRow key={key}>
-            <TableCell className="whitespace-normal wrap-anywhere">{name}</TableCell>
-            <TableCell className={number}>{count(n)}</TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
-  );
-}
-
 function Empty({ children }: { children: ReactNode }) {
   return <p className="text-sm text-muted-foreground">{children}</p>;
 }
@@ -284,49 +253,54 @@ function Visitors({
 
 const siteOf = (website: WebsiteMonitoring) => `https://${website.domains[0]!.domain}`;
 
-/** What's broken on the website. */
-export function ProblemsReport({ website }: { website: WebsiteMonitoring }) {
-  return <Answer of={website.problems}>{(problems) => <Problems problems={problems} site={siteOf(website)} />}</Answer>;
+/** What's broken on the website, or only on `page` and by its links. */
+export function ProblemsReport({
+  website,
+  page,
+  onShowAll,
+}: {
+  website: WebsiteMonitoring;
+  page?: string | undefined;
+  onShowAll: () => void;
+}) {
+  const site = siteOf(website);
+  return (
+    <Answer of={website.problems}>
+      {(problems) => (
+        <div className="grid gap-4 *:min-w-0">
+          {page !== undefined && (
+            <div className="flex items-center justify-between gap-4 text-sm">
+              <ShortAddress href={site + page} full={page}>
+                {page}
+              </ShortAddress>
+              <Button variant="outline" size="sm" onClick={onShowAll}>
+                Show all problems
+              </Button>
+            </div>
+          )}
+          <Problems
+            problems={page === undefined ? problems : problems.filter((p) => isAbout(p, page, site))}
+            site={site}
+          />
+        </div>
+      )}
+    </Answer>
+  );
 }
 
 /** Who visits the website, how they get there, and whether its domains work. */
-export function MonitoringReport({ website }: { website: WebsiteMonitoring }) {
+export function MonitoringReport({ website, weeks }: { website: WebsiteMonitoring; weeks: MonitoringWeeks }) {
   const site = siteOf(website);
   return (
     <div className={reportSections}>
       <ReportSection id="visitors" title="Visitors">
         <Answer of={website.visitors}>{(weeks) => <Visitors weeks={weeks} days={website.visitors_by_day} />}</Answer>
       </ReportSection>
-      <SectionPair>
-        <ReportSection id="pages" title="Pages">
-          <Answer of={website.pages}>
-            {(pages) => (
-              <Counts
-                label="Pages"
-                what={["Page", "Views"]}
-                counts={pages.map((p) => [
-                  p.path,
-                  <Address key={p.path} href={site + p.path}>
-                    {p.title || p.path}
-                  </Address>,
-                  p.views,
-                ])}
-              />
-            )}
-          </Answer>
-        </ReportSection>
-        <ReportSection id="referrers" title="Referrers">
-          <Answer of={website.referrers}>
-            {(referrers) => (
-              <Counts
-                label="Referrers"
-                what={["Referrer", "Visitors"]}
-                counts={referrers.map((r) => [r.source, <Source key={r.source} source={r.source} />, r.visitors])}
-              />
-            )}
-          </Answer>
-        </ReportSection>
-      </SectionPair>
+      <ReportSection id="visits" title="Visits">
+        <Answer of={website.visits}>
+          {(visits) => <VisitLists visits={visits} problems={website.problems} site={site} weeks={weeks} />}
+        </Answer>
+      </ReportSection>
       <ReportSection id="domains" title="Domains">
         <Domains domains={website.domains} />
       </ReportSection>

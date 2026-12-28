@@ -65,7 +65,7 @@ mise provides the tools. Run `mise trust`, then `mise run install`.
   (`src/components/roster/`).
   `src/components/home/` holds the home page's Announcement List, and `src/components/links/` the Links page's Link
   List. `src/components/website/` holds
-  Website's tabs, Monitoring and Problems, and `src/components/bar-line-chart.tsx` the Bar Line Chart it draws. `src/components/household/` holds the household page's
+  Website's tabs, Monitoring and Problems, with the linked Visit Lists Monitoring shows, and `src/components/bar-line-chart.tsx` the Bar Line Chart it draws. `src/components/household/` holds the household page's
   Share Contact, Member Card, School Field, and Household View, and `src/components/phone-field.tsx` the Phone Field. `src/components/shell/` holds the App Shell around every
   signed-in page: the sidebar on a laptop, and the tab bar on a phone, whose More opens the sidebar. Support, at the
   sidebar's foot, emails the office, and the account menu holds the tools a role gets, such as Directus for Staff

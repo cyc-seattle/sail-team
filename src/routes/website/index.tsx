@@ -17,7 +17,7 @@ function Monitoring() {
       weeks={weeks}
       onWeeksChange={(next) => void navigate({ search: weeksSearch(next), replace: true })}
     >
-      {(website) => <MonitoringReport website={website} />}
+      {(website) => <MonitoringReport website={website} weeks={weeks ?? 8} />}
     </WithWebsite>
   );
 }

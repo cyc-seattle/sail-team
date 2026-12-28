@@ -8,11 +8,14 @@ import { MonitoringReport, ProblemsReport } from "./website-report";
 
 const website = websiteMonitoring(8);
 
-function Page({ current, website }: { current: WebsitePageKey; website: WebsiteMonitoring }) {
-  const Report = current === "problems" ? ProblemsReport : MonitoringReport;
+function Page({ current, website, page }: { current: WebsitePageKey; website: WebsiteMonitoring; page?: string }) {
   return (
     <WebsitePage current={current} weeks={8} onWeeksChange={() => {}}>
-      <Report website={website} />
+      {current === "problems" ? (
+        <ProblemsReport website={website} page={page} onShowAll={() => {}} />
+      ) : (
+        <MonitoringReport website={website} weeks={8} />
+      )}
     </WebsitePage>
   );
 }
@@ -36,6 +39,38 @@ export const Monitoring: Story = {
   },
 };
 
+/** Choosing a referrer shows only the pages its visits started on, and the links they followed. */
+export const ChosenReferrer: Story = {
+  play: async ({ canvas }) => {
+    const list = (name: string) => within(canvas.getByRole("region", { name }));
+    await userEvent.click(await canvas.findByRole("button", { name: /^Flyer/ }));
+    await expect(list("Landing pages").getByRole("button", { name: /^Home/ })).toHaveTextContent("Home54");
+    await expect(list("Outgoing links").getByRole("button", { name: /^theclubspot/ })).toHaveTextContent("14");
+    await expect(list("Outgoing links").getByRole("button", { name: /^paypal/ })).toHaveTextContent("0");
+  },
+};
+
+/** A page counts the problems on it and those its links led to, and links to them. */
+export const PagesWithProblems: Story = {
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("link", { name: "1 problem on Adult Sailing Classes" })).toHaveAttribute(
+      "href",
+      "/website/problems?page=%2Fadult-sailing",
+    );
+    await expect(canvas.getByRole("link", { name: "1 problem on other pages" })).toBeVisible();
+  },
+};
+
+/** Only one page's problems. */
+export const OnePagesProblems: Story = {
+  args: { current: "problems", page: "/adult-sailing" },
+  play: async ({ canvas }) => {
+    const table = await canvas.findByRole("table", { name: "Problems" });
+    await expect(within(table).getAllByRole("row")).toHaveLength(2);
+    await expect(canvas.getByRole("button", { name: "Show all problems" })).toBeVisible();
+  },
+};
+
 /** Every address is a link, and the website's own pages show as paths. */
 export const Problems: Story = {
   args: { current: "problems" },
@@ -46,7 +81,7 @@ export const Problems: Story = {
       "https://cyccommunitysailing.org/adult-sailing",
     );
     await expect(problems.getByRole("link", { name: "www.google.com" })).toBeVisible();
-    await expect(problems.getByRole("link", { name: "/_astro/dock.webp" })).toBeVisible();
+    await expect(problems.getByRole("link", { name: "https://example.com/widget.js" })).toBeVisible();
   },
 };
 
@@ -87,8 +122,7 @@ export const NoVisitors: Story = {
   args: {
     website: {
       ...website,
-      pages: [],
-      referrers: [],
+      visits: { pages: [], links: [] },
       visitors: website.visitors!.map((w) => ({ ...w, visitors: 0, views: 0 })),
     },
   },
@@ -100,13 +134,12 @@ export const NoAnswer: Story = {
     website: {
       problems: null,
       visitors: null,
-      pages: null,
-      referrers: null,
+      visits: null,
       domains: website.domains.map((d) => ({ ...d, working: null, visitors: null, last_visitor: null })),
     },
   },
   play: async ({ canvas }) => {
-    await expect(await canvas.findAllByText("Google didn't answer. Try again soon.")).toHaveLength(3);
+    await expect(await canvas.findAllByText("Google didn't answer. Try again soon.")).toHaveLength(2);
     await expect(canvas.queryByText("Never")).not.toBeInTheDocument();
   },
 };
